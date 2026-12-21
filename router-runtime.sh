@@ -73,7 +73,7 @@ cleanup_fw4_rules() {
 core_matches() {
   pid="$1"
   [ -r "/proc/$pid/cmdline" ] || return 1
-  tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -Fq "$APP/hiddify-core"
+  tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -Fq "$APP/hiddify-core" && tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -Fq -- "--router"
 }
 
 router_watch() {
