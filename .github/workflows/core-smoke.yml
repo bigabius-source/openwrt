@@ -47,3 +47,18 @@ jobs:
           "$CORE" parse /tmp/sample-subscription.txt -o /tmp/parsed.json
           test -s /tmp/parsed.json
           grep -q '"outbounds"' /tmp/parsed.json
+      - name: Smoke test loopback control API
+        run: |
+          set -eu
+          CORE="$(cat /tmp/hiddify-core-path)"
+          "$CORE" grpcweb --connect --grpc 127.0.0.1:17078 --listen 127.0.0.1:18088 --workdir /tmp/hiddify-work >/tmp/grpcweb.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          i=0
+          until curl -fsS http://127.0.0.1:18088/api/status -o /tmp/core-api-status.json; do
+            i=$((i+1))
+            [ "$i" -lt 20 ] || { cat /tmp/grpcweb.log; exit 1; }
+            sleep 1
+          done
+          grep -q '"grpc"' /tmp/core-api-status.json
+          echo "Loopback Core control API responds to HTTP status requests."
