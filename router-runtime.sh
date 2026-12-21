@@ -121,7 +121,7 @@ router_watch() {
     fi
     sleep 2
   done
-  APP="$APP" sh "$APP/router-host-state.sh" restore >> "$LOG" 2>&1 || true
+  APP="$APP" sh "$APP/router-host-state.sh" restore >> "$LOG" 2>&1 || { log_router "router sysctl recovery failed; preserving snapshot and firewall state"; exit 1; }
   cleanup_fw4_rules "$tun"
   rm -f "$APP/router.mode" "$APP/router.tun" "$APP/router-watchdog.pid" "$APP/core.pid"
   log_router "router-mode watchdog exited; no IPv4/IPv6 policy cleanup was attempted"
