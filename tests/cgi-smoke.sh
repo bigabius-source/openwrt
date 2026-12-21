@@ -72,7 +72,8 @@ chmod 0755 "$APP/fakebin/wget"
 cat > "$APP/fakebin/sleep" <<'EOF'
 #!/bin/sh
 # Keep production's 20-second wait in the code, but don't waste CI time waiting.
-[ "\${1:-}" = 20 ] && exit 0
+parent="$(tr '\000' ' ' < "/proc/$PPID/cmdline" 2>/dev/null || true)"
+case "$parent" in *www/cgi-bin/start*) [ "${1:-}" = 20 ] && exit 0;; esac
 exec /bin/sleep "$@"
 EOF
 chmod 0755 "$APP/fakebin/sleep"
