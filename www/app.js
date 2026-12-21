@@ -22,6 +22,7 @@ async function refreshRouterMode(){
   const enabled=!!d.router_mode;
   $('routerModeToggle').dataset.enabled=enabled?'true':'false';
   $('routerModeToggle').textContent=enabled?'Отключить прозрачный режим':'Включить прозрачный режим';
+  $('modeLabel').textContent=enabled?'Прозрачный':'Локальный прокси';
   $('routerModeState').textContent=enabled?'Прозрачный режим включён ('+(d.tun||'TUN')+'). Правила firewall временные.':'Прозрачный режим выключен.';
  }catch(e){$('routerModeState').textContent='Не удалось получить состояние прозрачного режима.'}
 }
