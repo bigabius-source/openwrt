@@ -8,7 +8,7 @@ grep -Fq 'REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/fe
 ! grep -Fq 'rm -f "$APP_DIR/access.txt"' "$INSTALL"
 ! grep -Fq 'rm -rf "$APP_DIR/work" "$APP_DIR/data"' "$INSTALL"
 grep -Fq 'Сохраняю существующие учётные данные панели.' "$INSTALL"
-grep -Fq 'STAGE_DIR="/tmp/sulfat-router.stage.$"' "$INSTALL"
+grep -Fq 'STAGE_DIR="/tmp/sulfat-router.stage.$$"' "$INSTALL"
 grep -Fq 'cp -a "$APP_DIR/." "$STAGE_DIR/"' "$INSTALL"
 grep -Fq 'mv "$APP_DIR" "$OLD_DIR"' "$INSTALL"
 grep -Fq 'mv "$STAGE_DIR" "$APP_DIR"' "$INSTALL"
