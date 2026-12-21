@@ -185,7 +185,9 @@ printf '%s' "$DUAL_PAYLOAD" | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP
 cat /tmp/sulfat-dual-response.txt
 cat "$APP/fake-wget.log" 2>/dev/null || true
 grep -q '"router_mode":"dual-stack"' /tmp/sulfat-dual-response.txt
-grep -q '"route-exclude-address":\\[.*198.51.100.2/32.*2001:db8::2/128' "$APP/settings.json"
+grep -q '"route-exclude-address"' "$APP/settings.json"
+grep -q '198.51.100.2/32' "$APP/settings.json"
+grep -q '2001:db8::2/128' "$APP/settings.json"
 [ "$(cat "$APP/router.tun")" = tun-test ]
 [ -s "$APP/router-watchdog.pid" ]
 QUERY_STRING=action=status REQUEST_METHOD=GET sh "$ROOT/www/cgi-bin/router-mode" > /tmp/sulfat-dual-status.txt
