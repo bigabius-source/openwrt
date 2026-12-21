@@ -62,6 +62,11 @@ done
 case "$args" in
   */api/status*)
     grep -q 'FAIL_RUN' /tmp/sulfat-router/settings.json && exit 1
+    # Simulate a slow but healthy Core: readiness appears only after 13 failed polls.
+    attempts="$(cat /tmp/sulfat-router/readiness-attempts 2>/dev/null || echo 0)"
+    attempts=$((attempts+1))
+    printf '%s\\n' "$attempts" > /tmp/sulfat-router/readiness-attempts
+    [ "$attempts" -le 13 ] && exit 1
     printf '{"core":{"coreState":"STARTED"},"proxies":{"items":[]}}\\n' > "$out"
     ;;
   *)
@@ -86,6 +91,8 @@ grep -q 'vless://relay-test' "$APP/parse-input-snapshot.txt"
 [ ! -e "$APP/subscription-content.candidate.txt" ]
 grep -q 'subscription-parsed.json' "$APP/build-args.txt"
 grep -q '"ok":true' /tmp/sulfat-start-response.txt
+[ "$(cat "$APP/readiness-attempts")" -ge 14 ]
+grep -q 'Core readiness attempts:' "$APP/core.log"
 [ "$(cat "$APP/subscription.txt")" = "$EXPECTED" ]
 [ "$(cat "$APP/settings.json")" = "$SETTINGS" ]
 OLD_PID="$(cat "$APP/core.pid")"
