@@ -6,33 +6,54 @@ rm -rf "$APP"
 mkdir -p "$APP/work"
 cat > "$APP/hiddify-core" <<'EOF'
 #!/bin/sh
-printf '%s\n' "$@" > /tmp/sulfat-router/core-args.txt
-exec sleep 20
+printf '%s\\n' "$@" > /tmp/sulfat-router/last-core-args.txt
+case " $* " in
+  *" build "*)
+    printf '%s\\n' "$@" > /tmp/sulfat-router/build-args.txt
+    while [ "$#" -gt 0 ]; do
+      if [ "$1" = "-o" ]; then shift; printf '{"route":{"final":"select"}}\\n' > "$1"; fi
+      shift
+    done
+    exit 0
+    ;;
+  *)
+    printf '%s\\n' "$@" > /tmp/sulfat-router/run-args.txt
+    exec sleep 20
+    ;;
+esac
 EOF
 chmod 0755 "$APP/hiddify-core"
 EXPECTED='https://example.com/sub?token=abc+/='
-PAYLOAD="$(EXPECTED="$EXPECTED" python3 -c 'import base64,os,urllib.parse; print(urllib.parse.urlencode({"subscription":base64.b64encode(os.environ["EXPECTED"].encode()).decode()}))')"
+SETTINGS='{"remote-dns-address":"https://1.1.1.1/dns-query","direct-dns-address":"1.1.1.1","route-rule":{"rules":[{"list_order":10,"enabled":true,"name":"RU Direct","outbound":"direct","rule_set":["https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geosite-ru.srs","https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geoip-ru.srs"]}]}}'
+PAYLOAD="$(EXPECTED="$EXPECTED" SETTINGS="$SETTINGS" python3 -c 'import base64,os,urllib.parse; print(urllib.parse.urlencode({"subscription":base64.b64encode(os.environ["EXPECTED"].encode()).decode(),"settings":base64.b64encode(os.environ["SETTINGS"].encode()).decode()}))')"
 printf '%s' "$PAYLOAD" | CONTENT_LENGTH="${#PAYLOAD}" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-start-response.txt
 cat /tmp/sulfat-start-response.txt
 [ -s "$APP/subscription.txt" ]
+[ -s "$APP/settings.json" ]
 grep -q '"ok":true' /tmp/sulfat-start-response.txt
 [ "$(cat "$APP/subscription.txt")" = "$EXPECTED" ]
-grep -qx -- '-D' "$APP/core-args.txt"
-[ "$(sed -n '1p' "$APP/core-args.txt")" = '-D' ]
-[ "$(sed -n '2p' "$APP/core-args.txt")" = "$APP/work" ]
-[ "$(sed -n '3p' "$APP/core-args.txt")" = 'run' ]
-[ "$(sed -n '4p' "$APP/core-args.txt")" = '-c' ]
-[ "$(sed -n '5p' "$APP/core-args.txt")" = "$APP/subscription.txt" ]
+[ "$(cat "$APP/settings.json")" = "$SETTINGS" ]
+grep -qx -- '-D' "$APP/run-args.txt"
+[ "$(sed -n '1p' "$APP/run-args.txt")" = '-D' ]
+[ "$(sed -n '2p' "$APP/run-args.txt")" = "$APP/work" ]
+[ "$(sed -n '3p' "$APP/run-args.txt")" = 'run' ]
+[ "$(sed -n '4p' "$APP/run-args.txt")" = '-c' ]
+[ "$(sed -n '5p' "$APP/run-args.txt")" = "$APP/subscription.txt" ]
+[ "$(sed -n '6p' "$APP/run-args.txt")" = '-d' ]
+[ "$(sed -n '7p' "$APP/run-args.txt")" = "$APP/settings.json" ]
+grep -q '127.0.0.1:17078' "$APP/run-args.txt"
+grep -q 'geosite-ru.srs' "$APP/build-args.txt"
+grep -q 'geoip-ru.srs' "$APP/build-args.txt"
 mkdir -p "$APP/fakebin"
 cat > "$APP/fakebin/wget" <<'EOF'
 #!/bin/sh
-printf '%s\n' "$@" > /tmp/sulfat-router/wget-args.txt
+printf '%s\\n' "$@" > /tmp/sulfat-router/wget-args.txt
 case "$*" in
   */api/status*) echo '{"core":{"coreState":"STARTED"},"proxies":{"items":[]}}';;
   *) echo '{"ok":true}';;
 esac
 EOF
-chmod 0755 "$APP/fakebin/wget"
+chmod 0755 "$APP/fakebin"
 PATH="$APP/fakebin:$PATH" QUERY_STRING=action=status REQUEST_METHOD=GET sh "$ROOT/www/cgi-bin/api" > /tmp/sulfat-api-status.txt
 grep -q '"coreState":"STARTED"' /tmp/sulfat-api-status.txt
 grep -q '127.0.0.1:18088/api/status' "$APP/wget-args.txt"
@@ -42,4 +63,4 @@ grep -q '"ok":true' /tmp/sulfat-api-select.txt
 grep -q -- '--post-data={"groupTag":"select","outboundTag":"Node"}' "$APP/wget-args.txt"
 kill "$(cat "$APP/core.pid")" 2>/dev/null || true
 rm -rf "$APP"
-echo "CGI subscription decoding, Core launch, and local API bridge verified."
+echo "CGI subscription decoding, settings validation, Core launch, and local API bridge verified."
