@@ -57,7 +57,7 @@ $('directDns').onchange=()=>{$('directDnsCustom').hidden=$('directDns').value!==
 $('saveSubscription').onclick=async()=>{
  const value=$('subscription').value.trim();if(!value){toast('Сначала вставь ссылку подписки');return}
  try{
-  const r=await fetch('/cgi-bin/save-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'subscription='+encodeURIComponent(value),credentials:'same-origin'});
+  const r=await fetch('/cgi-bin/save-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&subscription='+encodeURIComponent(value),credentials:'same-origin'});
   const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось сохранить ссылку');
   toast('Ссылка сохранена во временную память роутера');
  }catch(e){toast(e.message)}
@@ -68,13 +68,13 @@ $('start').onclick=async()=>{
   const settings=JSON.stringify(makeSettings());
   toast('Проверяю DNS и правила, затем запускаю Core…');
   const enc=v=>encodeURIComponent(v);
-  const body='subscription='+enc(value)+'&settings='+enc(settings);
+  const body='action=1&subscription='+enc(value)+'&settings='+enc(settings);
   const r=await fetch('/cgi-bin/start',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body,credentials:'same-origin'});
   const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось запустить Core');
   toast('Настройки проверены, Core запускается');setTimeout(refresh,1800)
  }catch(e){toast(e.message);refresh()}
 };
-$('stop').onclick=async()=>{try{const r=await fetch('/cgi-bin/stop',{method:'POST',headers:{'X-Sulfat-Action':'1'},credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось остановить Core');toast('Core остановлен');refresh()}catch(e){toast(e.message)}};
+$('stop').onclick=async()=>{try{const r=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось остановить Core');toast('Core остановлен');refresh()}catch(e){toast(e.message)}};
 $('refresh').onclick=refresh;
 $('testAll').onclick=async()=>{try{toast('Проверяю задержку серверов…');await api('urltest',{tag:'select'});setTimeout(refresh,1000)}catch(e){toast(e.message)}};
 $('servers').addEventListener('click',async e=>{
@@ -96,7 +96,7 @@ $('routerModeToggle').onclick=async()=>{
  const button=$('routerModeToggle'),was=button.dataset.enabled==='true',action=was?'disable':'enable';
  button.disabled=true;
  try{
-  const r=await fetch('/cgi-bin/router-mode?action='+action,{method:'POST',headers:{'X-Sulfat-Action':'1'},credentials:'same-origin'});
+  const r=await fetch('/cgi-bin/router-mode?action='+action,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
   const d=await r.json();
   if(!r.ok||d.error)throw new Error(d.error||'Не удалось изменить режим');
   toast(was?'Прозрачный режим отключён':'Прозрачный режим включён');
