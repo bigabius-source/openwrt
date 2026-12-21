@@ -20,9 +20,15 @@ async function refreshRouterMode(){
   const r=await fetch('/cgi-bin/router-mode?action=status',{credentials:'same-origin',cache:'no-store'});
   const d=await r.json();
   const enabled=!!d.router_mode;
-  $('modeLabel').textContent=enabled?'IPv4 + IPv6 через Sulfat':'Локальный прокси';
-  $('routerModeChoice').value=enabled?'dual-stack':'proxy';
-  $('routerModeState').textContent=enabled?'Прозрачный двухстековый режим включён ('+(d.tun||'TUN')+'). Endpoint WireGuard исключён из TUN.':'Прозрачный режим выключен.';
+  if(d.router_error){
+   $('modeLabel').textContent='Требуется восстановление';
+   $('routerModeChoice').value='off';
+   $('routerModeState').textContent='Core не подтвердил штатную остановку. Нажми «Остановить» ещё раз; не перезагружай роутер и не включай режим повторно.';
+  }else{
+   $('modeLabel').textContent=enabled?'IPv4 + IPv6 через Sulfat':'Локальный прокси';
+   $('routerModeChoice').value=enabled?'dual-stack':'proxy';
+   $('routerModeState').textContent=enabled?'Прозрачный двухстековый режим включён ('+(d.tun||'TUN')+'). Endpoint WireGuard исключён из TUN.':'Прозрачный режим выключен.';
+  }
  }catch(e){$('routerModeState').textContent='Не удалось получить состояние прозрачного режима.'}
 }
 async function refresh(){
