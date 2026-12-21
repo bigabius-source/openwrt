@@ -60,7 +60,7 @@ disable_router() {
   fi
   stop_core
   tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
-  [ -n "$tun" ] && sh "$RUNTIME" cleanup "$tun" >/dev/null 2>&1 || true
+  sh "$RUNTIME" cleanup "$tun" >/dev/null 2>&1 || true
   rm -f "$APP/router.mode" "$APP/router.tun" "$APP/tun.before"
 }
 
@@ -139,6 +139,7 @@ for entry in /sys/class/net/*/tun_flags; do
   dir="${entry%/tun_flags}"
   printf '%s\n' "${dir##*/}" >> "$APP/tun.before"
 done
+printf '%s\n' "starting" > "$APP/router.mode"
 cd "$APP"
 nohup env PATH="$APP/bin" "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 --router >> "$APP/core.log" 2>&1 &
 newpid=$!
@@ -164,7 +165,8 @@ done
 
 if [ -z "$TUN" ] || ! kill -0 "$newpid" 2>/dev/null; then
   stop_core
-  rm -f "$APP/tun.before"
+  sh "$RUNTIME" cleanup "" >/dev/null 2>&1 || true
+  rm -f "$APP/router.mode" "$APP/router.tun" "$APP/tun.before"
   if [ "$WAS_RUNNING" -eq 1 ]; then
     nohup "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
     echo $! > "$APP/core.pid"
@@ -177,7 +179,7 @@ printf '%s\n' "$TUN" > "$APP/router.tun"
 if ! sh "$RUNTIME" ensure "$TUN"; then
   stop_core
   sh "$RUNTIME" cleanup "$TUN" >/dev/null 2>&1 || true
-  rm -f "$APP/router.tun" "$APP/tun.before"
+  rm -f "$APP/router.mode" "$APP/router.tun" "$APP/tun.before"
   if [ "$WAS_RUNNING" -eq 1 ]; then
     nohup "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
     echo $! > "$APP/core.pid"
