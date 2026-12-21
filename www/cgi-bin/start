@@ -33,6 +33,23 @@ if ! "$APP/hiddify-core" build -c "$APP/subscription-parsed.json" -d "$APP/setti
   exit 0
 fi
 [ -s "$APP/config-check.json" ] || { echo '{"error":"Core не создал проверочную конфигурацию. Старое подключение не тронуто."}'; exit 0; }
+
+OLD_RUNNING=0
+OLD_CONFIG_BACKED_UP=0
+if [ -s "$APP/core.pid" ] && kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then
+  OLD_RUNNING=1
+  if [ -s "$APP/subscription.txt" ] && [ -s "$APP/settings.json" ]; then
+    cp "$APP/subscription.txt" "$APP/subscription.previous.txt"
+    cp "$APP/settings.json" "$APP/settings.previous.json"
+    if [ -s "$APP/subscription-source.txt" ]; then
+      cp "$APP/subscription-source.txt" "$APP/subscription-source.previous.txt"
+    else
+      rm -f "$APP/subscription-source.previous.txt"
+    fi
+    OLD_CONFIG_BACKED_UP=1
+  fi
+fi
+
 mv "$APP/subscription.candidate.txt" "$APP/subscription.txt"
 mv "$APP/settings.candidate.json" "$APP/settings.json"
 case "$subscription" in
@@ -46,7 +63,8 @@ case "$subscription" in
     CONFIG_ARG="$APP/subscription.txt"
     ;;
 esac
-if [ -s "$APP/core.pid" ] && kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then
+
+if [ "$OLD_RUNNING" -eq 1 ]; then
   wget -qO- -T 5 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop >/dev/null 2>&1 || true
   oldpid="$(cat "$APP/core.pid")"
   kill "$oldpid" 2>/dev/null || true
@@ -54,13 +72,40 @@ if [ -s "$APP/core.pid" ] && kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then
   while kill -0 "$oldpid" 2>/dev/null && [ "$n" -lt 5 ]; do sleep 1; n=$((n+1)); done
   kill -9 "$oldpid" 2>/dev/null || true
 fi
+
 cd "$APP"
 nohup "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
-echo $! > "$APP/core.pid"
+newpid=$!
+echo "$newpid" > "$APP/core.pid"
 sleep 2
-if kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then
+if kill -0 "$newpid" 2>/dev/null; then
+  rm -f "$APP/subscription.previous.txt" "$APP/settings.previous.json" "$APP/subscription-source.previous.txt"
   echo '{"ok":true,"validated":true}'
-else
-  rm -f "$APP/core.pid"
-  echo '{"error":"Core завершился при запуске. Открой core.log и validate.log."}'
+  exit 0
 fi
+
+rm -f "$APP/core.pid"
+if [ "$OLD_RUNNING" -eq 1 ] && [ "$OLD_CONFIG_BACKED_UP" -eq 1 ]; then
+  mv "$APP/subscription.previous.txt" "$APP/subscription.txt"
+  mv "$APP/settings.previous.json" "$APP/settings.json"
+  if [ -s "$APP/subscription-source.previous.txt" ]; then
+    mv "$APP/subscription-source.previous.txt" "$APP/subscription-source.txt"
+    RESTORE_ARG="http://127.0.0.1:18089/cgi-bin/subscription"
+  else
+    rm -f "$APP/subscription-source.txt" "$APP/subscription-source.previous.txt"
+    RESTORE_ARG="$APP/subscription.txt"
+  fi
+  nohup "$APP/hiddify-core" -D "$APP/work" run -c "$RESTORE_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
+  restorepid=$!
+  echo "$restorepid" > "$APP/core.pid"
+  sleep 2
+  if kill -0 "$restorepid" 2>/dev/null; then
+    echo '{"error":"Новая конфигурация не запустилась. Предыдущее подключение восстановлено."}'
+    exit 0
+  fi
+  rm -f "$APP/core.pid"
+  echo '{"error":"Новая конфигурация не запустилась, и предыдущее подключение тоже не удалось восстановить. Проверь core.log."}'
+  exit 0
+fi
+
+echo '{"error":"Core завершился при запуске. Открой core.log и validate.log."}'
