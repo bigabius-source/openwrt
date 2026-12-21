@@ -167,7 +167,6 @@ if [ "$READY" -eq 1 ] && [ "$ROUTER_MODE" -eq 1 ]; then
   elif ! APP="$APP" sh "$APP/router-runtime.sh" ensure "$tun" >> "$APP/router-mode.log" 2>&1; then
     READY=0
     ROUTER_START_ERROR="Не удалось добавить временные правила firewall4 для TUN."
-    APP="$APP" sh "$APP/router-runtime.sh" cleanup "$tun" >/dev/null 2>&1 || true
   else
     printf '%s\n' "$tun" > "$APP/router.tun"
     printf 'dual-stack\n' > "$APP/router.mode"
@@ -179,8 +178,6 @@ if [ "$READY" -eq 1 ] && [ "$ROUTER_MODE" -eq 1 ]; then
       READY=0
       ROUTER_START_ERROR="Watchdog прозрачного режима не подтвердил запуск."
       kill "$watchdog_pid" 2>/dev/null || true
-      APP="$APP" sh "$APP/router-runtime.sh" cleanup "$tun" >/dev/null 2>&1 || true
-      rm -f "$APP/router.mode" "$APP/router.tun" "$APP/router-watchdog.pid"
     fi
   fi
 fi
@@ -193,21 +190,38 @@ if [ "$READY" -eq 1 ]; then
   fi
   exit 0
 fi
-if [ -s "$APP/router.mode" ]; then
+if [ "$ROUTER_MODE" -eq 1 ]; then
   wp="$(cat "$APP/router-watchdog.pid" 2>/dev/null || true)"
   case "$wp" in ''|*[!0-9]*) ;; *) kill "$wp" 2>/dev/null || true;; esac
-  tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
+  if kill -0 "$newpid" 2>/dev/null && [ -r "/proc/$newpid/cmdline" ] && tr '\000' ' ' < "/proc/$newpid/cmdline" | grep -Fq "$APP/hiddify-core"; then
+    kill -INT "$newpid" 2>/dev/null || true
+    n=0
+    while kill -0 "$newpid" 2>/dev/null && [ -r "/proc/$newpid/cmdline" ] && tr '\000' ' ' < "/proc/$newpid/cmdline" | grep -Fq "$APP/hiddify-core" && [ "$n" -lt 15 ]; do sleep 1; n=$((n+1)); done
+    if kill -0 "$newpid" 2>/dev/null && [ -r "/proc/$newpid/cmdline" ] && tr '\000' ' ' < "/proc/$newpid/cmdline" | grep -Fq "$APP/hiddify-core"; then
+      kill -TERM "$newpid" 2>/dev/null || true
+      n=0
+      while kill -0 "$newpid" 2>/dev/null && [ -r "/proc/$newpid/cmdline" ] && tr '\000' ' ' < "/proc/$newpid/cmdline" | grep -Fq "$APP/hiddify-core" && [ "$n" -lt 5 ]; do sleep 1; n=$((n+1)); done
+    fi
+    if kill -0 "$newpid" 2>/dev/null && [ -r "/proc/$newpid/cmdline" ] && tr '\000' ' ' < "/proc/$newpid/cmdline" | grep -Fq "$APP/hiddify-core"; then
+      [ -s "$APP/router.mode" ] || printf 'startup-failed\n' > "$APP/router.mode"
+      [ -n "${tun:-}" ] && [ -s "$APP/router.tun" ] || [ -z "${tun:-}" ] || printf '%s\n' "$tun" > "$APP/router.tun"
+      echo '{"error":"Core не остановился штатно. Прозрачный режим и временные firewall4-правила оставлены для безопасного ручного восстановления; не перезагружай роутер."}'
+      exit 0
+    fi
+  fi
+  tun="${tun:-$(cat "$APP/router.tun" 2>/dev/null || true)}"
   [ -n "$tun" ] && APP="$APP" sh "$APP/router-runtime.sh" cleanup "$tun" >/dev/null 2>&1 || true
   rm -f "$APP/router.mode" "$APP/router.tun" "$APP/router-watchdog.pid"
-fi
-if kill -0 "$newpid" 2>/dev/null; then
-  kill -INT "$newpid" 2>/dev/null || true
-  n=0
-  while kill -0 "$newpid" 2>/dev/null && [ "$n" -lt 10 ]; do sleep 1; n=$((n+1)); done
-  if kill -0 "$newpid" 2>/dev/null; then kill -TERM "$newpid" 2>/dev/null || true; fi
-  n=0
-  while kill -0 "$newpid" 2>/dev/null && [ "$n" -lt 5 ]; do sleep 1; n=$((n+1)); done
-  if kill -0 "$newpid" 2>/dev/null; then kill -9 "$newpid" 2>/dev/null || true; fi
+else
+  if kill -0 "$newpid" 2>/dev/null; then
+    kill -INT "$newpid" 2>/dev/null || true
+    n=0
+    while kill -0 "$newpid" 2>/dev/null && [ "$n" -lt 10 ]; do sleep 1; n=$((n+1)); done
+    if kill -0 "$newpid" 2>/dev/null; then kill -TERM "$newpid" 2>/dev/null || true; fi
+    n=0
+    while kill -0 "$newpid" 2>/dev/null && [ "$n" -lt 5 ]; do sleep 1; n=$((n+1)); done
+    if kill -0 "$newpid" 2>/dev/null; then kill -9 "$newpid" 2>/dev/null || true; fi
+  fi
 fi
 rm -f "$APP/core.pid"
 if [ "$OLD_RUNNING" -eq 1 ] && [ "$OLD_CONFIG_BACKED_UP" -eq 1 ]; then
