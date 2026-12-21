@@ -136,8 +136,8 @@ fi
 : > "$APP/tun.before"
 for entry in /sys/class/net/*/tun_flags; do
   [ -r "$entry" ] || continue
-  dir="\${entry%/tun_flags}"
-  printf '%s\n' "\${dir##*/}" >> "$APP/tun.before"
+  dir="${entry%/tun_flags}"
+  printf '%s\n' "${dir##*/}" >> "$APP/tun.before"
 done
 cd "$APP"
 nohup env PATH="$APP/bin" "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 --router >> "$APP/core.log" 2>&1 &
@@ -150,8 +150,11 @@ while [ "$n" -lt 30 ]; do
   for entry in /sys/class/net/*/tun_flags; do
     [ -r "$entry" ] || continue
     dir="${entry%/tun_flags}"
-    TUN="${dir##*/}"
-    break
+    candidate="${dir##*/}"
+    if ! grep -Fxq "$candidate" "$APP/tun.before"; then
+      TUN="$candidate"
+      break
+    fi
   done
   [ -n "$TUN" ] && break
   kill -0 "$newpid" 2>/dev/null || break
