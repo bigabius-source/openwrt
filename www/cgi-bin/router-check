@@ -1,0 +1,15 @@
+#!/bin/sh
+APP=/tmp/sulfat-router
+has_nft=false
+has_ip=false
+has_tun=false
+has_nfqueue=false
+has_core=false
+[ -x "$APP/hiddify-core" ] && has_core=true
+command -v nft >/dev/null 2>&1 && has_nft=true
+command -v ip >/dev/null 2>&1 && has_ip=true
+[ -c /dev/net/tun ] && has_tun=true
+[ -d /sys/module/nfnetlink_queue ] && has_nfqueue=true
+printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
+printf '{"nftables":%s,"iproute2":%s,"tun_device":%s,"nfnetlink_queue_loaded":%s,"hiddify_core":%s,"router_mode_enabled":false,"rollback_ready":false}\n' \
+  "$has_nft" "$has_ip" "$has_tun" "$has_nfqueue" "$has_core"
