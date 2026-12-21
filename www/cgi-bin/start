@@ -4,15 +4,23 @@ printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 [ -x "$APP/hiddify-core" ] || { echo '{"error":"Hiddify Core не найден. Повторно запусти install.sh."}'; exit 0; }
 len="${CONTENT_LENGTH:-0}"
 case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный запрос"}'; exit 0;; esac
+[ "$len" -gt 0 ] && [ "$len" -le 1048576 ] || { echo '{"error":"Размер запроса должен быть от 1 байта до 1 МиБ"}'; exit 0; }
 body="$(dd bs=1 count="$len" 2>/dev/null)"
-encoded="$(printf '%s' "$body" | sed -n 's/^subscription=//p' | tr -d '\r\n')"
-[ -n "$encoded" ] || { echo '{"error":"Не указана подписка"}'; exit 0; }
+case "$body" in subscription=*) encoded="${body#subscription=}";; *) echo '{"error":"Ожидалось поле subscription"}'; exit 0;; esac
+# Decode application/x-www-form-urlencoded before decoding Base64.
+encoded="$(printf '%s' "$encoded" | sed 's/+/ /g; s/%/\\x/g')"
+encoded="$(printf '%b' "$encoded")"
 subscription="$(printf '%s' "$encoded" | base64 -d 2>/dev/null)" || { echo '{"error":"Не удалось декодировать подписку"}'; exit 0; }
-case "$subscription" in http://*|https://*|hiddify://*|vless://*|vmess://*|trojan://*|ss://*|tuic://*|hy2://*|hysteria2://*) ;; *) echo '{"error":"Неподдерживаемый формат ссылки"}'; exit 0;; esac
+[ -n "$subscription" ] || { echo '{"error":"Подписка пуста"}'; exit 0; }
+case "$subscription" in
+  http://*|https://*|hiddify://*|vless://*|vmess://*|trojan://*|ss://*|tuic://*|hy2://*|hysteria2://*) ;;
+  *) echo '{"error":"Неподдерживаемый формат ссылки"}'; exit 0;;
+esac
 if [ -s "$APP/core.pid" ] && kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then echo '{"error":"Core уже запущен"}'; exit 0; fi
 printf '%s\n' "$subscription" > "$APP/subscription.txt"
-# Deliberately start in proxy mode first. Router-mode nftables changes are not enabled yet.
-nohup "$APP/hiddify-core" run -c "$APP/subscription.txt" -D "$APP/work" >> "$APP/core.log" 2>&1 &
+# Core run accepts a file of share links or a subscription URL in that file.
+# Keep router mode disabled until firewall4/nftables rollback is implemented.
+nohup "$APP/hiddify-core" -D "$APP/work" run -c "$APP/subscription.txt" >> "$APP/core.log" 2>&1 &
 echo $! > "$APP/core.pid"
 sleep 1
-if kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then echo '{"ok":true}'; else echo '{"error":"Core завершился при запуске. Открой журнал для подробностей."}'; fi
+if kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then echo '{"ok":true}'; else rm -f "$APP/core.pid"; echo '{"error":"Core завершился при запуске. Открой журнал для подробностей."}'; fi
