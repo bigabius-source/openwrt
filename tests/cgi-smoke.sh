@@ -9,6 +9,8 @@ cat > "$APP/hiddify-core" <<'EOF'
 case " $* " in
   *" parse "*)
     printf '%s\n' "$@" > /tmp/sulfat-router/parse-args.txt
+    parse_input="$2"
+    cat "$parse_input" > /tmp/sulfat-router/parse-input-snapshot.txt
     while [ "$#" -gt 0 ]; do
       if [ "$1" = "-o" ]; then shift; printf '{"outbounds":[{"tag":"sample"}]}\n' > "$1"; fi
       shift
@@ -41,10 +43,24 @@ case " $* " in
 esac
 EOF
 chmod 0755 "$APP/hiddify-core"
+mkdir -p "$APP/fakebin"
+cat > "$APP/fakebin/wget" <<'EOF'
+#!/bin/sh
+out=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -qO) shift; out="$1" ;;
+  esac
+  shift
+done
+[ -n "$out" ] || exit 1
+printf 'vless://relay-test\\n' > "$out"
+EOF
+chmod 0755 "$APP/fakebin/wget"
 EXPECTED='https://example.com/sub?token=abc+/='
 SETTINGS='{"remote-dns-address":"https://1.1.1.1/dns-query","direct-dns-address":"1.1.1.1","route-rule":{"rules":[{"list_order":10,"enabled":true,"name":"RU Direct","outbound":"direct","rule_set":["https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geosite-ru.srs","https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geoip-ru.srs"]}]}}'
 PAYLOAD="$(EXPECTED="$EXPECTED" SETTINGS="$SETTINGS" python3 -c 'import base64,os,urllib.parse; print(urllib.parse.urlencode({"subscription":os.environ["EXPECTED"],"settings":os.environ["SETTINGS"]}))')"
-printf '%s' "$PAYLOAD" | REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$PAYLOAD" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-start-response.txt
+printf '%s' "$PAYLOAD" | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$PAYLOAD" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-start-response.txt
 cat /tmp/sulfat-start-response.txt
 [ -s "$APP/subscription.txt" ]
 [ -s "$APP/settings.json" ]
@@ -52,7 +68,9 @@ cat /tmp/sulfat-start-response.txt
 [ "$(cat "$APP/subscription-source.txt")" = "$EXPECTED" ]
 [ -s "$APP/subscription-parsed.json" ]
 grep -q 'parse' "$APP/parse-args.txt"
-grep -q 'subscription.candidate.txt' "$APP/parse-args.txt"
+grep -q 'subscription-content.candidate.txt' "$APP/parse-args.txt"
+grep -q 'vless://relay-test' "$APP/parse-input-snapshot.txt"
+[ ! -e "$APP/subscription-content.candidate.txt" ]
 grep -q 'subscription-parsed.json' "$APP/build-args.txt"
 grep -q '"ok":true' /tmp/sulfat-start-response.txt
 [ "$(cat "$APP/subscription.txt")" = "$EXPECTED" ]
