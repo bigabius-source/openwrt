@@ -135,7 +135,7 @@ READY=0
 n=0
 while [ "$n" -lt 12 ]; do
   if ! kill -0 "$newpid" 2>/dev/null; then break; fi
-  if wget -qO "$APP/core-api-check.tmp" -T 2 http://127.0.0.1:18088/api/status 2>/dev/null && [ -s "$APP/core-api-check.tmp" ]; then
+  if wget -qO "$APP/core-api-check.tmp" -T 2 http://127.0.0.1:18088/api/status 2>/dev/null && grep -q '"coreState":"STARTED"' "$APP/core-api-check.tmp"; then
     READY=1
     break
   fi
