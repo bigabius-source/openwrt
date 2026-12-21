@@ -1,11 +1,8 @@
 #!/bin/sh
 APP=/tmp/sulfat-router
 printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
-if [ -f "$APP/core.log" ]; then
-  echo "=== Hiddify Core ==="
-  tail -n 70 "$APP/core.log"
-fi
-if [ -f "$APP/grpcweb.log" ]; then
-  echo "=== Core control API ==="
-  tail -n 30 "$APP/grpcweb.log"
-fi
+for spec in 'core.log:120' 'grpcweb.log:80' 'validate.log:100' 'router-mode.log:80' 'stop-api.log:40'; do
+  file="${spec%%:*}"; count="${spec#*:}"
+  echo "========== $file =========="
+  if [ -s "$APP/$file" ]; then tail -n "$count" "$APP/$file"; else echo '(empty or absent)'; fi
+done
