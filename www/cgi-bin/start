@@ -78,9 +78,10 @@ esac
 umask 077
 printf '%s\n' "$subscription" > "$APP/subscription.candidate.txt"
 printf '%s' "$settings" > "$APP/settings.candidate.json"
-ROUTER_MODE=0
+ROUTER_MODE=1
+# Every Core start is a dual-stack transparent-router start; no proxy-only mode.
+grep -Eq '"router-mode"[[:space:]]*:[[:space:]]*true' "$APP/settings.candidate.json" || { echo '{"error":"Настройки запуска не включают обязательный прозрачный режим. Обнови панель и повтори запуск."}'; exit 0; }
 if grep -Eq '"router-mode"[[:space:]]*:[[:space:]]*true' "$APP/settings.candidate.json"; then
-  ROUTER_MODE=1
   grep -Eq '"ipv6-mode"[[:space:]]*:[[:space:]]*"prefer_ipv4"' "$APP/settings.candidate.json" || { echo '{"error":"Для двухстекового режима требуется ipv6-mode=prefer_ipv4."}'; exit 0; }
   grep -q '"route-exclude-address"' "$APP/settings.candidate.json" && { echo '{"error":"route-exclude-address задаётся только сервером по endpoint WireGuard."}'; exit 0; }
   [ -x "$APP/router-endpoints.sh" ] || { echo '{"error":"Не найден сборщик endpoint WireGuard. Повтори установку Sulfat."}'; exit 0; }
