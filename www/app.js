@@ -20,10 +20,8 @@ async function refreshRouterMode(){
   const r=await fetch('/cgi-bin/router-mode?action=status',{credentials:'same-origin',cache:'no-store'});
   const d=await r.json();
   const enabled=!!d.router_mode;
-  $('routerModeToggle').dataset.enabled=enabled?'true':'false';
-  $('routerModeToggle').textContent=enabled?'Отключить прозрачный режим':'Включить прозрачный режим';
-  $('modeLabel').textContent=enabled?'Прозрачный':'Локальный прокси';
-  $('routerModeState').textContent=enabled?'Прозрачный режим включён ('+(d.tun||'TUN')+'). Правила firewall временные.':'Прозрачный режим выключен.';
+  $('modeLabel').textContent=enabled?'IPv4 + IPv6 через Sulfat':'Локальный прокси';
+  $('routerModeState').textContent=enabled?'Прозрачный двухстековый режим включён ('+(d.tun||'TUN')+'). Endpoint WireGuard исключён из TUN.':'Прозрачный режим выключен.';
  }catch(e){$('routerModeState').textContent='Не удалось получить состояние прозрачного режима.'}
 }
 async function refresh(){
@@ -74,7 +72,12 @@ function makeSettings(){
   {list_order:10,enabled:true,name:'RU Direct',outbound:'direct',rule_set:['https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geosite-ru.srs','https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geoip-ru.srs']},
   {list_order:20,enabled:true,name:'Sulfat — вручную напрямую',outbound:'direct',domain_suffixes:directDomains,ip_cidrs:directIps}
  ].filter(rule=>rule.rule_set?.length||rule.domain_suffixes?.length||rule.ip_cidrs?.length);
- return {'remote-dns-address':remote,'direct-dns-address':direct,'remote-dns-domain-strategy':'prefer_ipv4','direct-dns-domain-strategy':'prefer_ipv4','route-rule':{rules}};
+ const settings={'remote-dns-address':remote,'direct-dns-address':direct,'remote-dns-domain-strategy':'prefer_ipv4','direct-dns-domain-strategy':'prefer_ipv4','route-rule':{rules}};
+ const mode=$('routerModeChoice').value;
+ if(mode==='ipv4-only')throw new Error('Режим IPv4-only ещё не реализован и поэтому недоступен.');
+ if(mode==='dual-stack'){settings['router-mode']=true;settings['ipv6-mode']='prefer_ipv4';}
+ else settings['router-mode']=false;
+ return settings;
 }
 $('remoteDns').onchange=()=>{$('remoteDnsCustom').hidden=$('remoteDns').value!=='custom'};
 $('directDns').onchange=()=>{$('directDnsCustom').hidden=$('directDns').value!=='custom'};
@@ -87,6 +90,8 @@ $('saveSubscription').onclick=async()=>{
  }catch(e){toast(e.message)}
 };
 $('start').onclick=async()=>{
+ const mode=$('routerModeChoice').value;
+ if(mode==='off'){try{const r=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось остановить Core');toast('Прокси выключен');refresh()}catch(e){toast(e.message)}return}
  const value=$('subscription').value.trim();if(!value){toast('Сначала добавь ссылку подписки');return}
  try{
   const settings=JSON.stringify(makeSettings());
@@ -112,22 +117,11 @@ $('routerCheck').onclick=async()=>{
  const root=$('routerCheckResult');root.textContent='Проверяю системные компоненты…';
  try{
   const r=await fetch('/cgi-bin/router-check',{credentials:'same-origin',cache:'no-store'});const d=await r.json();
-  const items=[['nftables',d.nftables],['firewall4',d.fw4_available],['iproute2',d.iproute2],['iptables (только проверка)',d.iptables],['ip6tables',d.ip6tables],['root',d.root],['/dev/net/tun',d.tun_device],['nfnetlink_queue + nft_queue',d.nfqueue_ready],['Таблица маршрутов 2022 свободна',d.route_table_2022_free],['Приоритеты 9000–9010 / 32768 свободны',d.route_rule_priorities_free],['Hiddify Core',d.hiddify_core],['IPv4-only transparent backend (IPv6 untouched)',d.ipv4_only_router_ready]];
-  root.innerHTML=items.map(([name,ok])=>'<div class="check-item"><span>'+esc(name)+'</span><b class="'+(ok?'yes':'no')+'">'+(ok?'есть':'не найдено')+'</b></div>').join('')+'<div class="router-check-note">'+(d.router_mode_enabled?'Прозрачный режим включён.':'Прозрачный режим выключен. IPv6 не изменяется. Штатный Core router mode пока заблокирован: нужен отдельный IPv4-only backend.')+'</div>';
+  const items=[['nftables',d.nftables],['firewall4',d.fw4_available],['iproute2',d.iproute2],['iptables (только проверка)',d.iptables],['ip6tables',d.ip6tables],['root',d.root],['/dev/net/tun',d.tun_device],['nfnetlink_queue + nft_queue',d.nfqueue_ready],['Таблица маршрутов 2022 свободна',d.route_table_2022_free],['Приоритеты 9000–9010 / 32768 свободны',d.route_rule_priorities_free],['Hiddify Core',d.hiddify_core],['Внешний endpoint WireGuard доступен в обход туннеля',d.wg_endpoint_ready],['IPv4-only transparent backend (IPv6 untouched)',d.ipv4_only_router_ready]];
+  root.innerHTML=items.map(([name,ok])=>'<div class="check-item"><span>'+esc(name)+'</span><b class="'+(ok?'yes':'no')+'">'+(ok?'есть':'не найдено')+'</b></div>').join('')+'<div class="router-check-note">'+(d.router_mode_enabled?'Прозрачный режим включён.':'Двухстековый режим требует независимый маршрут к endpoint wg0. IPv4-only пока недоступен; если endpoint отсутствует или маршрут идёт через туннель, запуск будет отклонён.')+'</div>';
  }catch(e){root.textContent='Не удалось проверить компоненты: '+e.message}
 };
-$('routerModeToggle').onclick=async()=>{
- const button=$('routerModeToggle'),was=button.dataset.enabled==='true',action=was?'disable':'enable';
- button.disabled=true;
- try{
-  const r=await fetch('/cgi-bin/router-mode?action='+action,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
-  const d=await r.json();
-  if(!r.ok||d.error)throw new Error(d.error||'Не удалось изменить режим');
-  toast(was?'Прозрачный режим отключён':'Прозрачный режим включён');
-  await refreshRouterMode();refresh();
- }catch(e){toast(e.message);await refreshRouterMode()}
- finally{button.disabled=false}
-};
+
 async function restoreSubscription(){
  try{const r=await fetch('/cgi-bin/subscription-info',{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(d.subscription){$('subscription').value=d.subscription}}catch{}
 }
