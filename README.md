@@ -16,7 +16,7 @@ Implemented in this snapshot:
 - RU Direct rules for Russian domains and IP ranges, plus manual domain/IP overrides for direct and proxy routing;
 - subscription and settings are parsed/built by Hiddify Core before replacing the active profile; invalid settings leave the current Core process untouched;
 - the Core control API is bound to loopback (`127.0.0.1`) and reached only through the authenticated LAN panel;
-- initial Core launch is deliberately **proxy-only**. It does not enable transparent router mode or modify firewall, DNS, LAN addressing, UCI, or persistent storage.
+- read-only router-mode prerequisite check for nftables, iproute2, TUN and nfnetlink_queue;\n- initial Core launch is deliberately **proxy-only**. It does not enable transparent router mode or modify firewall, DNS, LAN addressing, UCI, or persistent storage.
 
 Not implemented yet:
 - a manual refresh button in the panel; URL subscriptions are fetched through a loopback relay every 8 hours (three times per day), while individual share links have no upstream refresh URL;
