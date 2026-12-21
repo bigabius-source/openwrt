@@ -35,6 +35,17 @@ fi
 [ -s "$APP/config-check.json" ] || { echo '{"error":"Core не создал проверочную конфигурацию. Старое подключение не тронуто."}'; exit 0; }
 mv "$APP/subscription.candidate.txt" "$APP/subscription.txt"
 mv "$APP/settings.candidate.json" "$APP/settings.json"
+case "$subscription" in
+  http://*|https://*)
+    printf '%s\n' "$subscription" > "$APP/subscription-source.candidate.txt"
+    mv "$APP/subscription-source.candidate.txt" "$APP/subscription-source.txt"
+    CONFIG_ARG="http://127.0.0.1:18089/cgi-bin/subscription"
+    ;;
+  *)
+    rm -f "$APP/subscription-source.candidate.txt" "$APP/subscription-source.txt" "$APP/subscription-cache.txt"
+    CONFIG_ARG="$APP/subscription.txt"
+    ;;
+esac
 if [ -s "$APP/core.pid" ] && kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then
   wget -qO- -T 5 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop >/dev/null 2>&1 || true
   oldpid="$(cat "$APP/core.pid")"
@@ -44,7 +55,7 @@ if [ -s "$APP/core.pid" ] && kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then
   kill -9 "$oldpid" 2>/dev/null || true
 fi
 cd "$APP"
-nohup "$APP/hiddify-core" -D "$APP/work" run -c "$APP/subscription.txt" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
+nohup "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
 echo $! > "$APP/core.pid"
 sleep 2
 if kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then
