@@ -8,14 +8,18 @@ has_iptables=false
 has_ip6tables=false
 has_root=false
 has_core=false
+has_fw4=false
+router_enabled=false
 if [ -x "$APP/hiddify-core" ]; then has_core=true; fi
 if command -v nft >/dev/null 2>&1; then has_nft=true; fi
+if command -v fw4 >/dev/null 2>&1; then has_fw4=true; fi
 if command -v ip >/dev/null 2>&1; then has_ip=true; fi
 if command -v iptables >/dev/null 2>&1; then has_iptables=true; fi
 if command -v ip6tables >/dev/null 2>&1; then has_ip6tables=true; fi
 if [ "$(id -u 2>/dev/null)" = "0" ]; then has_root=true; fi
 if [ -c /dev/net/tun ]; then has_tun=true; fi
-if [ -d /sys/module/nfnetlink_queue ]; then has_nfqueue=true; fi
+if [ -d /sys/module/nfnetlink_queue ] && [ -d /sys/module/nft_queue ]; then has_nfqueue=true; fi
+if [ -s "$APP/router.mode" ] && [ -s "$APP/core.pid" ] && kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then router_enabled=true; fi
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
-printf '{"nftables":%s,"iproute2":%s,"iptables":%s,"ip6tables":%s,"root":%s,"tun_device":%s,"nfnetlink_queue_loaded":%s,"hiddify_core":%s,"router_mode_enabled":false,"rollback_ready":false}\n' \
-  "$has_nft" "$has_ip" "$has_iptables" "$has_ip6tables" "$has_root" "$has_tun" "$has_nfqueue" "$has_core"
+printf '{"nftables":%s,"iproute2":%s,"iptables":%s,"ip6tables":%s,"root":%s,"tun_device":%s,"nfnetlink_queue_loaded":%s,"hiddify_core":%s,"fw4_available":%s,"nfqueue_ready":%s,"router_mode_enabled":%s,"rollback_ready":%s}\n' \
+  "$has_nft" "$has_ip" "$has_iptables" "$has_ip6tables" "$has_root" "$has_tun" "$has_nfqueue" "$has_core" "$has_fw4" "$has_nfqueue" "$router_enabled" "$router_enabled"
