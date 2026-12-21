@@ -2,43 +2,55 @@
 
 Standalone web application for OpenWrt 25.12+ (x86_64), using Hiddify Core as the proxy engine.
 
-> **Development status:** initial project documentation. The application and bootstrap script are not yet published.
+## Current development snapshot
 
-## Goals
+The repository now contains an initial runtime bootstrap and a separate dark web panel. This is an **early development build**, not yet a production-ready router replacement.
 
-- Provide a standalone web panel instead of LuCI.
-- Use Hiddify Core for proxy processing.
-- Support OpenWrt 25.12+ on x86_64.
-- Run the application and its working data from `/tmp`.
-- Keep the router clean after reboot: no persistent installation, configuration, subscriptions, or selected server.
-- Allow the user to start the application manually with a bootstrap script that downloads the required release files from this GitHub repository.
-- Provide subscription import, server selection, connection status, DNS settings, and routing controls in the web panel.
+Implemented in this snapshot:
+- runtime bootstrap downloads the Hiddify Core Linux x86_64 musl release and panel files;
+- BusyBox HTTP server and CGI endpoints run from `/tmp`;
+- subscription URL entry in the web panel;
+- start/stop controls and process/log status;
+- initial Core launch is deliberately **proxy-only**. It does not enable transparent router mode or modify firewall, DNS, LAN addressing, UCI, or persistent storage.
 
-## Runtime model
+Not implemented yet:
+- outbound/server list and server selection;
+- subscription parsing/refresh UI;
+- DNS and RU/direct routing rules;
+- transparent router mode with verified rollback;
+- authentication and hardening of the web panel;
+- end-to-end validation on the target router.
 
-The intended workflow is:
+## Quick start
 
-1. The user runs the bootstrap script on the router.
-2. The script downloads the published application bundle and the compatible Hiddify Core build.
-3. Runtime files are prepared under `/tmp`.
-4. The user opens the web panel and imports a subscription or configuration.
-5. The user selects a server and starts or stops the proxy.
-6. A router reboot clears the runtime installation and user configuration.
+Run as root on OpenWrt 25.12+ x86_64:
 
-The bootstrap command and download URLs will be documented here after the first working release is published.
+```sh
+wget -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh && sh /tmp/sulfat-router-install.sh
+```
 
-## Target platform
+Then open:
 
-- OpenWrt 25.12 or newer
-- x86_64
-- Hiddify Core Linux x86_64 musl build
+```
+http://192.168.80.100:8088
+```
 
-## Safety and network access
+Change the address to the router's current LAN address if it differs. The bootstrap checks the platform, downloads the official Hiddify Core `v6.1.1` musl x86_64 archive, and places the runtime under `/tmp/sulfat-router`.
 
-The application must not overwrite the router's LAN address or existing network configuration during startup. Router-mode networking changes must be explicit, reversible, and validated before they are applied.
+## Runtime and persistence
 
-## Project status
+- OpenWrt 25.12 or newer, x86_64 only.
+- Hiddify Core Linux x86_64 musl build.
+- Panel, core, work files, subscription and logs are stored under `/tmp/sulfat-router`.
+- No APK/IPK is installed and no UCI configuration is written.
+- Reboot clears the runtime application and all entered settings.
 
-This repository is the dedicated home for the new standalone OpenWrt application. It is separate from the earlier Sulfat package project.
+## Safety
 
-No production installer or release is available yet.
+The first snapshot starts Core without `--router`. Do not treat this as transparent LAN-wide proxying. Router mode will be introduced only after firewall4/nftables behavior, DNS handling, management access, and rollback are tested on the target OpenWrt release.
+
+The panel currently listens on port 8088 on all interfaces. It should only be used on a trusted LAN until authentication and access controls are implemented. Do not expose this port to the internet.
+
+## Project separation
+
+This is the dedicated repository for the new standalone application. It is separate from the earlier Sulfat package repository.
