@@ -145,6 +145,13 @@ BODY='{"groupTag":"select","outboundTag":"Node"}'
 printf '%s' "$BODY" | PATH="$APP/fakebin:$PATH" QUERY_STRING=action=select REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$BODY" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/api" > /tmp/sulfat-api-select.txt
 grep -q '"ok":true' /tmp/sulfat-api-select.txt
 grep -q -- '--post-data={"groupTag":"select","outboundTag":"Node"}' "$APP/wget-args.txt"
+# A dual-stack request must fail closed when WireGuard endpoint discovery is unavailable.
+NO_ENDPOINT_PID="$(cat "$APP/core.pid")"
+NO_ENDPOINT_SETTINGS='{"remote-dns-address":"https://1.1.1.1/dns-query","direct-dns-address":"1.1.1.1","router-mode":true,"ipv6-mode":"prefer_ipv4","route-rule":{"rules":[]}}'
+NO_ENDPOINT_PAYLOAD="$(NO_ENDPOINT_SETTINGS="$NO_ENDPOINT_SETTINGS" EXPECTED="$EXPECTED" python3 -c 'import os,urllib.parse; print(urllib.parse.urlencode({"subscription":os.environ["EXPECTED"],"settings":os.environ["NO_ENDPOINT_SETTINGS"]}))')"
+printf '%s' "$NO_ENDPOINT_PAYLOAD" | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$NO_ENDPOINT_PAYLOAD" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-no-endpoint-response.txt
+grep -q 'WireGuard' /tmp/sulfat-no-endpoint-response.txt
+[ "$(cat "$APP/core.pid")" = "$NO_ENDPOINT_PID" ]
 # Exercise the guarded dual-stack launch path with mocked endpoint and TUN helpers.
 cat > "$APP/router-endpoints.sh" <<'EOF'
 #!/bin/sh
