@@ -6,6 +6,11 @@ printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store
 action="${QUERY_STRING#action=}"
 case "$QUERY_STRING" in action=enable|action=disable|action=status) ;; *) echo '{"error":"Неизвестное действие"}'; exit 0;; esac
 
+if [ "$action" != status ] && [ "\${REQUEST_METHOD:-GET}" != POST ]; then
+  echo '{"error":"Для изменения режима требуется POST-запрос."}'
+  exit 0
+fi
+
 if [ "$action" = status ]; then
   pid="$(cat "$APP/core.pid" 2>/dev/null || true)"
   wp="$(cat "$APP/router-watchdog.pid" 2>/dev/null || true)"
