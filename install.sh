@@ -51,7 +51,7 @@ case "$LAN_IP" in *[!0-9.]*|'') die "Некорректный LAN IPv4: $LAN_IP"
 if [ -f "$APP_DIR/grpcweb.pid" ] && kill -0 "$(cat "$APP_DIR/grpcweb.pid")" 2>/dev/null; then
   kill "$(cat "$APP_DIR/grpcweb.pid")" 2>/dev/null || true
 fi
-nohup "$APP_DIR/hiddify-core" grpcweb --listen 127.0.0.1:18088 --workdir "$APP_DIR/work" --mixed-port 12334 >> "$APP_DIR/grpcweb.log" 2>&1 &
+nohup "$APP_DIR/hiddify-core" grpcweb --connect --grpc 127.0.0.1:17078 --listen 127.0.0.1:18088 --workdir "$APP_DIR/work" >> "$APP_DIR/grpcweb.log" 2>&1 &
 echo $! > "$APP_DIR/grpcweb.pid"
 sleep 2
 wget -q -O /dev/null http://127.0.0.1:18088/api/status || die "Локальный Hiddify Core API не запустился; смотри $APP_DIR/grpcweb.log."
