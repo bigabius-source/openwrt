@@ -40,10 +40,19 @@ chmod 0755 "$APP_DIR/hiddify-core"
 rm -f core.tar.gz
 
 say "Загружаю файлы панели…"
-for f in index.html style.css app.js cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log; do
+for f in index.html style.css app.js cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/subscription; do
   wget -q -O "$APP_DIR/www/$f" "$REPO_RAW/$f" || die "Не удалось загрузить $f."
 done
 chmod 0755 "$APP_DIR/www/cgi-bin/"*
+
+# A loopback-only subscription relay enforces an 8-hour refresh interval (about 3/day).
+if [ -f "$APP_DIR/subscription-httpd.pid" ] && kill -0 "$(cat "$APP_DIR/subscription-httpd.pid")" 2>/dev/null; then
+  kill "$(cat "$APP_DIR/subscription-httpd.pid")" 2>/dev/null || true
+fi
+httpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -f &
+echo $! > "$APP_DIR/subscription-httpd.pid"
+sleep 1
+kill -0 "$(cat "$APP_DIR/subscription-httpd.pid")" 2>/dev/null || die "Не запустился локальный сервер обновления подписки."
 
 # Read the existing LAN address; never change network/UCI settings.
 LAN_IP="$(uci -q get network.lan.ipaddr 2>/dev/null || true)"
