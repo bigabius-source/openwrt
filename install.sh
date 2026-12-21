@@ -122,7 +122,7 @@ LAN_IP="$(uci -q get network.lan.ipaddr 2>/dev/null || true)"
 case "$LAN_IP" in *[!0-9.]*|'') die "Некорректный LAN IPv4: $LAN_IP";; esac
 
 # Keep the Core gRPC/HTTP control API on loopback only. The authenticated
-# BusyBox panel is the only LAN-facing entry point.
+# authenticated Sulfat panel is the only LAN-facing entry point.
 nohup "$APP_DIR/hiddify-core" grpcweb --connect --grpc 127.0.0.1:17078 --listen 127.0.0.1:18088 --workdir "$APP_DIR/work" >> "$APP_DIR/grpcweb.log" 2>&1 &
 echo $! > "$APP_DIR/grpcweb.pid"
 sleep 2
@@ -150,9 +150,10 @@ else
 fi
 echo $! > "$APP_DIR/httpd.pid"
 sleep 1
-kill -0 "$(cat "$APP_DIR/httpd.pid")" 2>/dev/null || die "BusyBox httpd не запустился с Basic Auth; панель не открыта."
+kill -0 "$(cat "$APP_DIR/httpd.pid")" 2>/dev/null || die "Веб-сервер не запустился с Basic Auth; панель не открыта."
 
-say "Веб-сервер: $HTTPD_KIND"\nsay "Панель запущена: http://$LAN_IP:8088"
+say "Веб-сервер: $HTTPD_KIND"
+say "Панель запущена: http://$LAN_IP:8088"
 say "Логин: $AUTH_USER"
 say "Пароль: $AUTH_PASS"
 say "Доступ ограничен LAN-интерфейсом; порт нельзя публиковать в интернет."
