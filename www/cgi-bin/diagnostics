@@ -19,7 +19,7 @@ for name in hiddify-core grpcweb panel subscription-httpd; do
   for f in /proc/[0-9]*/cmdline; do
     [ -r "$f" ] || continue
     cmd="$(tr '\000' ' ' < "$f" 2>/dev/null)"
-    case "$cmd" in *"$pattern"*) echo "PID ${f#/proc/}" | sed 's#/cmdline##'; found=1;; esac
+    case "$cmd" in *"$pattern"*) pid="${f#/proc/}"; pid="${pid%/cmdline}"; printf 'PID %s: %s\\n' "$pid" "$cmd"; found=1;; esac
   done
   [ "$found" = 1 ] || echo 'not found'
 done
@@ -30,8 +30,14 @@ elif command -v ss >/dev/null 2>&1; then ss -lntp 2>&1 | grep -E '(:8088|:18088|
 else echo 'netstat/ss unavailable'; fi
 echo
 echo '========== CORE API PROBE =========='
-wget -S -O /tmp/sulfat-diag-api.$$ -T 4 http://127.0.0.1:18088/api/status 2>&1 | tail -n 12
-[ ! -f /tmp/sulfat-diag-api.$$ ] || { head -c 4000 /tmp/sulfat-diag-api.$$; rm -f /tmp/sulfat-diag-api.$$; }
+if wget -q -O /tmp/sulfat-diag-api.$ http://127.0.0.1:18088/api/status 2>/dev/null; then
+  echo 'HTTP endpoint reachable; response:'
+  head -c 4000 /tmp/sulfat-diag-api.$
+  rm -f /tmp/sulfat-diag-api.$
+else
+  echo 'API probe failed or endpoint returned an error.'
+  rm -f /tmp/sulfat-diag-api.$
+fi
 echo
 for spec in 'core.log:120' 'grpcweb.log:80' 'validate.log:100' 'router-mode.log:80' 'stop-api.log:40'; do
   file="${spec%%:*}"; count="${spec#*:}"
