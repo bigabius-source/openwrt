@@ -42,6 +42,31 @@ stop_managed() {
   rm -f "$pidfile"
 }
 
+
+# Recover orphaned daemons whose PID files were lost. Match only processes
+# whose live argv contains this exact runtime path; never kill by port alone.
+stop_matching() {
+  needle="$1"
+  for proc in /proc/[0-9]*/cmdline; do
+    [ -r "$proc" ] || continue
+    p="${proc#/proc/}"; p="${p%/cmdline}"
+    [ "$p" = "$$" ] && continue
+    cmdline="$(tr '\\000' ' ' < "$proc" 2>/dev/null || true)"
+    case "$cmdline" in *"$needle"*) ;; *) continue;; esac
+    kill "$p" 2>/dev/null || true
+    n=0
+    while [ -r "/proc/$p/cmdline" ] && [ "$n" -lt 5 ]; do
+      cmdline="$(tr '\\000' ' ' < "/proc/$p/cmdline" 2>/dev/null || true)"
+      case "$cmdline" in *"$needle"*) sleep 1;; *) break;; esac
+      n=$((n+1))
+    done
+    if [ -r "/proc/$p/cmdline" ]; then
+      cmdline="$(tr '\\000' ' ' < "/proc/$p/cmdline" 2>/dev/null || true)"
+      case "$cmdline" in *"$needle"*) kill -9 "$p" 2>/dev/null || true;; esac
+    fi
+  done
+}
+
 [ "$(id -u)" = "0" ] || die "Запусти скрипт от root."
 [ -r /etc/openwrt_release ] || die "Это не OpenWrt."
 . /etc/openwrt_release
@@ -115,9 +140,9 @@ if [ "$router_state" -eq 1 ] && [ -x "$APP_DIR/router-runtime.sh" ]; then
   sh "$APP_DIR/router-runtime.sh" cleanup "$tun" >/dev/null 2>&1 || true
 fi
 rm -f "$APP_DIR/router.mode" "$APP_DIR/router.tun" "$APP_DIR/tun.before"
-stop_managed "$APP_DIR/grpcweb.pid" "$APP_DIR/hiddify-core"
-stop_managed "$APP_DIR/subscription-httpd.pid" "$APP_DIR/www"
-stop_managed "$APP_DIR/httpd.pid" "$APP_DIR/www"
+# Recover old Core/control and web daemons even if their PID files vanished.
+stop_matching "$APP_DIR/hiddify-core"
+stop_matching "$APP_DIR/www"
 
 # A reinstall starts from a clean runtime state while preserving only the downloaded
 # Core binary, panel assets, license and runtime controller.
