@@ -65,7 +65,7 @@ case "$*" in
   *) echo '{"ok":true}';;
 esac
 EOF
-chmod 0755 "$APP/fakebin"
+chmod 0755 "$APP/fakebin/wget"
 PATH="$APP/fakebin:$PATH" QUERY_STRING=action=status REQUEST_METHOD=GET sh "$ROOT/www/cgi-bin/api" > /tmp/sulfat-api-status.txt
 grep -q '"coreState":"STARTED"' /tmp/sulfat-api-status.txt
 grep -q '127.0.0.1:18088/api/status' "$APP/wget-args.txt"
