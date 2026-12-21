@@ -7,9 +7,8 @@ case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный запро�
 [ "$len" -gt 0 ] && [ "$len" -le 1048576 ] || { echo '{"error":"Размер запроса должен быть от 1 байта до 1 МиБ"}'; exit 0; }
 body="$(dd bs=1 count="$len" 2>/dev/null)"
 case "$body" in subscription=*) encoded="${body#subscription=}";; *) echo '{"error":"Ожидалось поле subscription"}'; exit 0;; esac
-# Decode application/x-www-form-urlencoded before decoding Base64.
-encoded="$(printf '%s' "$encoded" | sed 's/+/ /g; s/%/\\x/g')"
-encoded="$(printf '%b' "$encoded")"
+# Base64 uses only three characters that encodeURIComponent escapes.
+encoded="$(printf '%s' "$encoded" | sed 's/%2[Bb]/+/g; s/%2[Ff]/\\//g; s/%3[Dd]/=/g')"
 subscription="$(printf '%s' "$encoded" | base64 -d 2>/dev/null)" || { echo '{"error":"Не удалось декодировать подписку"}'; exit 0; }
 [ -n "$subscription" ] || { echo '{"error":"Подписка пуста"}'; exit 0; }
 case "$subscription" in
