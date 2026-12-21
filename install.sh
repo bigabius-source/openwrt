@@ -61,6 +61,7 @@ wget -q --header="Accept: application/octet-stream" -O core.tar.gz "$CORE_URL" |
 CORE_ACTUAL_SHA256="$(sha256sum core.tar.gz | cut -d ' ' -f 1)"
 [ "$CORE_ACTUAL_SHA256" = "$CORE_SHA256" ] || die "SHA-256 Core не совпадает."
 tar -tzf core.tar.gz >/dev/null 2>&1 || die "Архив Core повреждён."
+rm -f "$STAGE_DIR/hiddify-core"
 tar -xzf core.tar.gz
 CORE_BIN="$(find "$STAGE_DIR" -type f -name hiddify-core | head -n 1)"
 [ -n "$CORE_BIN" ] || die "В архиве не найден hiddify-core."
