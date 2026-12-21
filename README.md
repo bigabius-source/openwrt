@@ -19,7 +19,7 @@ Implemented in this snapshot:
 - initial Core launch is deliberately **proxy-only**. It does not enable transparent router mode or modify firewall, DNS, LAN addressing, UCI, or persistent storage.
 
 Not implemented yet:
-- manual subscription refresh controls in the panel (Core can follow the provider's subscription update interval);
+- a manual refresh button in the panel; URL subscriptions are fetched through a loopback relay every 8 hours (three times per day), while individual share links have no upstream refresh URL;
 - transparent router mode with verified rollback;
 - end-to-end validation on the target router.
 
@@ -43,7 +43,7 @@ The installer prints the panel URL and temporary login/password after startup. I
 
 ## Safety
 
-The panel writes a temporary Hiddify settings file containing the chosen DNS servers and ordered route rules, then runs `hiddify-core parse` and `hiddify-core build` to validate the subscription and settings before it stops/replaces an existing Core process. The normal `hiddify-core run` process then receives the original subscription URL and the settings file, so provider update intervals continue to work. A separate `grpcweb --connect` control process attaches to the Core gRPC listener on loopback and exposes server groups/selection only through the authenticated panel. The Core gRPC and control HTTP ports are not bound to LAN. RU Direct uses the Hiddify geo rule sets for Russian domains and IP ranges. Manual proxy rules have priority over RU Direct; manual direct rules follow RU Direct. All other traffic uses the selected proxy as the final outbound. The first snapshot starts Core without `--router`. Do not treat this as transparent LAN-wide proxying. Router mode will be introduced only after firewall4/nftables behavior, DNS handling, management access, and rollback are tested on the target OpenWrt release.
+The panel writes a temporary Hiddify settings file containing the chosen DNS servers and ordered route rules, then runs `hiddify-core parse` and `hiddify-core build` to validate the subscription and settings before it stops/replaces an existing Core process. The normal `hiddify-core run` process then receives a loopback subscription URL and the settings file. The loopback relay fetches the upstream URL and sets `profile-update-interval: 8`, so URL subscriptions refresh every eight hours without storing data persistently. A separate `grpcweb --connect` control process attaches to the Core gRPC listener on loopback and exposes server groups/selection only through the authenticated panel. The Core gRPC and control HTTP ports are not bound to LAN. RU Direct uses the Hiddify geo rule sets for Russian domains and IP ranges. Manual proxy rules have priority over RU Direct; manual direct rules follow RU Direct. All other traffic uses the selected proxy as the final outbound. The first snapshot starts Core without `--router`. Do not treat this as transparent LAN-wide proxying. Router mode will be introduced only after firewall4/nftables behavior, DNS handling, management access, and rollback are tested on the target OpenWrt release.
 
 The panel binds to the LAN IPv4 address read from `network.lan.ipaddr` and requires a temporary Basic Authentication login generated on each install. The installer prints the credentials and also stores them in `/tmp/sulfat-router/access.txt` (mode `0600`). The password is lost on reboot. Basic Authentication over HTTP is not encrypted: use this only on a trusted LAN, never expose port 8088 to the internet, and do not use it over an untrusted network.
 
