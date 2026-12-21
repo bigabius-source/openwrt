@@ -1,6 +1,7 @@
 #!/bin/sh
 APP=/tmp/sulfat-router
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
+[ ! -s "$APP/router.mode" ] || { echo '{"error":"Сначала отключи прозрачный режим, затем меняй подписку или настройки."}'; exit 0; }
 [ -x "$APP/hiddify-core" ] || { echo '{"error":"Hiddify Core не найден. Повторно запусти install.sh."}'; exit 0; }
 len="${CONTENT_LENGTH:-0}"
 case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный запрос"}'; exit 0;; esac
