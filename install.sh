@@ -7,7 +7,7 @@ CORE_VERSION="v6.1.1"
 CORE_URL="https://github.com/hiddify/hiddify-core/releases/download/${CORE_VERSION}/hiddify-core-linux-amd64-musl.tar.gz"
 REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/main"
 
-say() { printf '%s\\n' "[router-panel] $*"; }
+say() { printf '%s\n' "[router-panel] $*"; }
 die() { say "ОШИБКА: $*" >&2; exit 1; }
 
 # Only stop processes whose live command line proves they belong to this runtime.
@@ -19,7 +19,7 @@ stop_managed() {
   pid="$(cat "$pidfile" 2>/dev/null || true)"
   case "$pid" in ''|*[!0-9]*) rm -f "$pidfile"; return 0;; esac
   if [ -r "/proc/$pid/cmdline" ]; then
-    cmdline="$(tr '\\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)"
+    cmdline="$(tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)"
     case "$cmdline" in
       *"$needle"*)
         kill "$pid" 2>/dev/null || true
@@ -29,7 +29,7 @@ stop_managed() {
           n=$((n+1))
         done
         if kill -0 "$pid" 2>/dev/null; then
-          cmdline="$(tr '\\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)"
+          cmdline="$(tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)"
           case "$cmdline" in *"$needle"*) kill -9 "$pid" 2>/dev/null || true;; esac
         fi
         ;;
