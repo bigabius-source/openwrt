@@ -84,7 +84,7 @@ newpid=$!
 echo "$newpid" > "$APP/core.pid"
 sleep 2
 if kill -0 "$newpid" 2>/dev/null; then
-  rm -f "$APP/subscription.previous.txt" "$APP/settings.previous.json" "$APP/subscription-source.previous.txt"
+  rm -f "$APP/subscription.previous.txt" "$APP/settings.previous.json" "$APP/subscription-source.previous.txt" "$APP/subscription-pending.txt" "$APP/subscription-pending-source.txt"
   echo '{"ok":true,"validated":true}'
   exit 0
 fi
