@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark">
   <title>Sulfat Router</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/style.css?v=20261221-1">
+  <link rel="stylesheet" href="/style.css?v=20261221-3">
 </head>
 <body>
   <div class="shell">
@@ -24,6 +24,14 @@
           <div class="card-head"><div><div class="eyebrow">ПОДКЛЮЧЕНИЕ</div><h2>Подписка</h2></div><span class="tag">ВРЕМЕННОЕ ХРАНЕНИЕ</span></div>
           <label for="subscription">Ссылка подписки или конфигурации</label>
           <textarea id="subscription" rows="3" placeholder="https://… или ссылка конфигурации"></textarea>
+          <label for="routerModeChoice">Режим маршрутизации</label>
+          <select id="routerModeChoice">
+            <option value="proxy">Локальный прокси — только устройства с настройками прокси</option>
+            <option value="dual-stack">IPv4 + IPv6 через Sulfat — прозрачный режим всей сети</option>
+            <option value="ipv4-only" disabled>Только IPv4 через Sulfat — пока недоступен</option>
+            <option value="off">Прокси выключен</option>
+          </select>
+          <p class="hint">В двухстековом режиме весь IPv4- и IPv6-трафик LAN идёт через Sulfat. Endpoint WireGuard автоматически исключается из TUN. Если peer сменит внешний адрес или маршрут начнёт идти через туннель, watchdog штатно остановит прозрачный режим.</p>
           <div class="actions"><button class="secondary" id="saveSubscription">Сохранить ссылку</button><button class="primary" id="start">Загрузить подписку и запустить Core</button><button class="secondary" id="stop">Остановить</button></div>
           <p class="hint">Подписки по URL обновляются автоматически каждые 8 часов (примерно 3 раза в сутки). Отдельные VLESS/VMess-ссылки без URL обновляются только при повторном запуске. Данные хранятся в /tmp и очищаются после перезагрузки.</p>
         </article>
@@ -33,8 +41,8 @@
           <div class="statline"><span>Режим</span><b id="modeLabel">Локальный прокси</b></div>
         </article>
         <article class="card wide router-card">
-          <div class="card-head"><div><div class="eyebrow">ПРОЗРАЧНАЯ МАРШРУТИЗАЦИЯ</div><h2>Проверка готовности роутера</h2></div><div class="actions"><button class="ghost" id="routerCheck">Проверить</button><button class="secondary" id="routerModeToggle" data-enabled="false">Включить прозрачный режим</button></div></div>
-          <p class="hint">Проверка только читает состояние системы. Firewall, маршруты и настройки OpenWrt не изменяются. Сам режим пока выключен — сначала подготовим безопасный откат.</p>
+          <div class="card-head"><div><div class="eyebrow">ПРОЗРАЧНАЯ МАРШРУТИЗАЦИЯ</div><h2>Проверка готовности роутера</h2></div><div class="actions"><button class="ghost" id="routerCheck">Проверить</button><span class="tag">РЕЖИМ ВЫБИРАЕТСЯ В БЛОКЕ ПОДКЛЮЧЕНИЯ</span></div></div>
+          <p class="hint">Проверка только читает состояние системы. Firewall, маршруты и настройки OpenWrt не изменяются. Прозрачный режим запускается только после выбора двухстекового режима и успешной проверки WireGuard endpoint. Отключение выполняется кнопкой «Остановить».</p>
           <div id="routerModeState" class="router-check-note">Прозрачный режим выключен.</div><div id="routerCheckResult" class="router-check-result">Проверка ещё не выполнялась.</div>
         </article>
         <article class="card wide settings-card">
@@ -63,14 +71,14 @@
           <pre id="logs">Журнал пока пуст.</pre>
         </article>
         <article class="card warning">
-          <div class="eyebrow">БЕЗОПАСНЫЙ ПЕРВЫЙ ЭТАП</div><h2>Прозрачная маршрутизация выключена</h2><p>Сейчас Core запускается в режиме локального прокси. Панель не меняет firewall, DNS, IP-адрес LAN или таблицы маршрутизации. Прозрачный режим для всей сети добавим отдельным переключателем после проверки firewall4 и сценария отката.</p>
+          <div class="eyebrow">БЕЗОПАСНЫЙ ПЕРВЫЙ ЭТАП</div><h2>Прозрачная маршрутизация</h2><p>Режим выбирается в блоке «Подключение». IPv4-only пока недоступен. Перед включением двухстекового режима проверяются endpoint WireGuard, маршрут до него и firewall4. Если проверка не проходит, Sulfat не переключает маршрутизацию.</p>
         </article>
       </section>
     </main>
     <footer>Hiddify Core · OpenWrt 25.12+ · x86_64 · Runtime: /tmp</footer>
   </div>
   <div id="toast" role="status"></div>
-  <script src="/app.js?v=20261221-1"></script>
+  <script src="/app.js?v=20261221-3"></script>
   <script src="/diagnostics.js?v=20261221-1"></script>
 </body>
 </html>
