@@ -5,11 +5,11 @@ has_ip=false
 has_tun=false
 has_nfqueue=false
 has_core=false
-[ -x "$APP/hiddify-core" ] && has_core=true
-command -v nft >/dev/null 2>&1 && has_nft=true
-command -v ip >/dev/null 2>&1 && has_ip=true
-[ -c /dev/net/tun ] && has_tun=true
-[ -d /sys/module/nfnetlink_queue ] && has_nfqueue=true
+if [ -x "$APP/hiddify-core" ]; then has_core=true; fi
+if command -v nft >/dev/null 2>&1; then has_nft=true; fi
+if command -v ip >/dev/null 2>&1; then has_ip=true; fi
+if [ -c /dev/net/tun ]; then has_tun=true; fi
+if [ -d /sys/module/nfnetlink_queue ]; then has_nfqueue=true; fi
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 printf '{"nftables":%s,"iproute2":%s,"tun_device":%s,"nfnetlink_queue_loaded":%s,"hiddify_core":%s,"router_mode_enabled":false,"rollback_ready":false}\n' \
   "$has_nft" "$has_ip" "$has_tun" "$has_nfqueue" "$has_core"
