@@ -50,6 +50,8 @@ stop_core() {
 }
 
 disable_router() {
+  had_router_state=0
+  if [ -s "$APP/router.mode" ] || [ -s "$APP/router.tun" ] || [ -s "$APP/router-watchdog.pid" ]; then had_router_state=1; fi
   if [ -s "$APP/router-watchdog.pid" ]; then
     wp="$(cat "$APP/router-watchdog.pid" 2>/dev/null || true)"
     case "$wp" in ''|*[!0-9]*) ;; *)
@@ -58,10 +60,12 @@ disable_router() {
     esac
     rm -f "$APP/router-watchdog.pid"
   fi
-  stop_core
-  tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
-  sh "$RUNTIME" cleanup "$tun" >/dev/null 2>&1 || true
-  rm -f "$APP/router.mode" "$APP/router.tun" "$APP/tun.before"
+  if [ "$had_router_state" -eq 1 ]; then
+    stop_core
+    tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
+    sh "$RUNTIME" cleanup "$tun" >/dev/null 2>&1 || true
+    rm -f "$APP/router.mode" "$APP/router.tun" "$APP/tun.before"
+  fi
 }
 
 if [ "$action" = disable ]; then
@@ -112,6 +116,11 @@ if ! sh "$RUNTIME" prepare-path; then
   exit 0
 fi
 [ ! -e "$APP/bin/fw4" ] || { json_error "Изолированный PATH содержит fw4; запуск запрещён."; exit 0; }
+
+if ! sh "$RUNTIME" preflight; then
+  json_error "Конфликт маршрутизации: таблица 2022 или приоритеты правил 9000–9010/32768 уже используются. Ничего не изменено."
+  exit 0
+fi
 
 WAS_RUNNING=0
 if [ -s "$APP/core.pid" ]; then
