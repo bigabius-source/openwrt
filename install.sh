@@ -41,13 +41,33 @@ for f in index.html style.css app.js cgi-bin/status cgi-bin/start cgi-bin/stop c
 done
 chmod 0755 "$APP_DIR/www/cgi-bin/"*
 
+# Read the existing LAN address; never change network/UCI settings.
+LAN_IP="$(uci -q get network.lan.ipaddr 2>/dev/null || true)"
+[ -n "$LAN_IP" ] || die "Не удалось определить LAN IP через UCI; веб-панель не запущена."
+case "$LAN_IP" in *[!0-9.]*|'') die "Некорректный LAN IPv4: $LAN_IP";; esac
+
+# Generate a temporary per-install password and protect every panel/CGI URL.
+AUTH_USER="sulfat"
+AUTH_PASS="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
+[ "${#AUTH_PASS}" -ge 32 ] || die "Не удалось создать пароль панели."
+AUTH_HASH="$(httpd -m "$AUTH_PASS" 2>/dev/null || true)"
+case "$AUTH_HASH" in \$1\$*) AUTH_SECRET="$AUTH_HASH";; *) AUTH_SECRET="$AUTH_PASS";; esac
+printf '/:%s:%s\n' "$AUTH_USER" "$AUTH_SECRET" > "$APP_DIR/httpd.conf"
+printf 'user=%s\npassword=%s\n' "$AUTH_USER" "$AUTH_PASS" > "$APP_DIR/access.txt"
+chmod 0600 "$APP_DIR/httpd.conf" "$APP_DIR/access.txt"
+
 # Do not alter UCI, firewall, LAN address, or persistent filesystem.
 if [ -f "$APP_DIR/httpd.pid" ] && kill -0 "$(cat "$APP_DIR/httpd.pid")" 2>/dev/null; then
   kill "$(cat "$APP_DIR/httpd.pid")" 2>/dev/null || true
 fi
-httpd -p 0.0.0.0:8088 -h "$APP_DIR/www" -c "$APP_DIR/httpd.conf" -f &
+httpd -p "$LAN_IP:8088" -r "Sulfat Router" -h "$APP_DIR/www" -c "$APP_DIR/httpd.conf" -f &
 echo $! > "$APP_DIR/httpd.pid"
+sleep 1
+kill -0 "$(cat "$APP_DIR/httpd.pid")" 2>/dev/null || die "BusyBox httpd не запустился с Basic Auth; панель не открыта."
 
-say "Панель запущена: http://192.168.80.100:8088"
+say "Панель запущена: http://$LAN_IP:8088"
+say "Логин: $AUTH_USER"
+say "Пароль: $AUTH_PASS"
+say "Доступ ограничен LAN-интерфейсом; порт нельзя публиковать в интернет."
 say "Все файлы и настройки находятся в $APP_DIR и исчезнут после перезагрузки."
 say "Пока запущен только веб-интерфейс. Прозрачная маршрутизация не включается автоматически."
