@@ -58,7 +58,7 @@
           <div id="servers" class="servers"><p class="muted">Добавь подписку и запусти Core, чтобы загрузить список серверов.</p></div>
         </article>
         <article class="card wide">
-          <div class="card-head"><div><div class="eyebrow">ЖУРНАЛ</div><h2>Последние события</h2></div><button class="ghost" id="refresh">Обновить</button></div>
+          <div class="card-head"><div><div class="eyebrow">ЖУРНАЛ</div><h2>Последние события</h2></div><div class="actions"><button class="ghost" id="refresh">Обновить</button><button class="primary" id="collectDiagnostics">Скопировать все логи ошибок</button></div></div>
           <pre id="logs">Журнал пока пуст.</pre>
         </article>
         <article class="card warning">
@@ -70,5 +70,6 @@
   </div>
   <div id="toast" role="status"></div>
   <script src="/app.js"></script>
+  <script src="/diagnostics.js"></script>
 </body>
 </html>
