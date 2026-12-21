@@ -53,7 +53,8 @@ jobs:
           CORE="$(cat /tmp/hiddify-core-path)"
           "$CORE" grpcweb --connect --grpc 127.0.0.1:17078 --listen 127.0.0.1:18088 --workdir /tmp/hiddify-work >/tmp/grpcweb.log 2>&1 &
           PID=$!
-          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          CORE_PID=""
+          trap 'if [ -n "$CORE_PID" ]; then kill "$CORE_PID" 2>/dev/null || true; fi; kill "$PID" 2>/dev/null || true' EXIT
           i=0
           until curl -fsS http://127.0.0.1:18088/api/status -o /tmp/core-api-status.json; do
             i=$((i+1))
@@ -61,4 +62,15 @@ jobs:
             sleep 1
           done
           grep -q '"grpc"' /tmp/core-api-status.json
-          echo "Loopback Core control API responds to HTTP status requests."
+          cat > /tmp/sample-links.txt <<'EOF'
+          vless://11111111-1111-1111-1111-111111111111@1.2.3.4:443?security=reality&pbk=7j3hmlHrEDk3Kjx-dFG3E3jf0c6PZF45trIPFsuKWmI&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=dl.google.com#smoke-test
+          EOF
+          "$CORE" -D /tmp/hiddify-run run -c /tmp/sample-links.txt >/tmp/core-run.log 2>&1 &
+          CORE_PID=$!
+          i=0
+          until curl -fsS http://127.0.0.1:18088/api/status -o /tmp/core-api-status.json && grep -Eq '"coreState":"(STARTED|WAITING|NO_AVAILABLE_PROXIES)"' /tmp/core-api-status.json; do
+            i=$((i+1))
+            [ "$i" -lt 30 ] || { cat /tmp/core-run.log /tmp/grpcweb.log; exit 1; }
+            sleep 1
+          done
+          echo "Loopback control API attaches to a running Core process and reports its state."
