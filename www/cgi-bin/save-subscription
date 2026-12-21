@@ -1,0 +1,17 @@
+#!/bin/sh
+APP=/tmp/sulfat-router
+printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
+[ "${REQUEST_METHOD:-GET}" = POST ] && [ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Требуется защищённый POST-запрос."}'; exit 0; }
+len="${CONTENT_LENGTH:-0}"
+case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный запрос"}'; exit 0;; esac
+[ "$len" -gt 0 ] && [ "$len" -le 16384 ] || { echo '{"error":"Размер запроса должен быть от 1 байта до 16 КиБ"}'; exit 0; }
+body="$(dd bs=1 count="$len" 2>/dev/null)"
+case "$body" in subscription=*) encoded="${body#subscription=}";; *) echo '{"error":"Не найдена ссылка подписки"}'; exit 0;; esac
+subscription="$(printf '%b' "$(printf '%s' "$encoded" | sed 's/+/ /g; s/%/\\x/g')")"
+case "$subscription" in http://*|https://*) ;; *) echo '{"error":"Для сохранения нужна ссылка http:// или https://"}'; exit 0;; esac
+case "$subscription" in *'
+'*) echo '{"error":"Ссылка содержит недопустимый перенос строки"}'; exit 0;; esac
+umask 077
+printf '%s\n' "$subscription" > "$APP/subscription.txt" || { echo '{"error":"Не удалось сохранить ссылку"}'; exit 0; }
+printf '%s\n' "$subscription" > "$APP/subscription-source.txt" || { echo '{"error":"Не удалось сохранить источник подписки"}'; exit 0; }
+echo '{"ok":true}'
