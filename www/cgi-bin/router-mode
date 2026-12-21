@@ -6,8 +6,8 @@ printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store
 action="${QUERY_STRING#action=}"
 case "$QUERY_STRING" in action=enable|action=disable|action=status) ;; *) echo '{"error":"Неизвестное действие"}'; exit 0;; esac
 
-if [ "$action" != status ] && [ "\${REQUEST_METHOD:-GET}" != POST ]; then
-  echo '{"error":"Для изменения режима требуется POST-запрос."}'
+if [ "$action" != status ] && { [ "\${REQUEST_METHOD:-GET}" != POST ] || [ "\${HTTP_X_SULFAT_ACTION:-}" != 1 ]; }; then
+  echo '{"error":"Для изменения режима требуется защищённый POST-запрос."}'
   exit 0
 fi
 
