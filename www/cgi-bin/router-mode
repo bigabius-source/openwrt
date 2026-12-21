@@ -8,7 +8,8 @@ case "$QUERY_STRING" in action=enable|action=disable) ;; *) echo '{"error":"Не
 
 json_error() {
   message="$1"
-  MESSAGE="$message" python3 -c 'import json,os; print(json.dumps({"error":os.environ["MESSAGE"]},ensure_ascii=False))'
+  escaped="$(printf '%s' "$message" | sed 's/\/\\/g; s/"/\"/g')"
+  printf '{"error":"%s"}\n' "$escaped"
 }
 
 stop_core() {
@@ -75,8 +76,13 @@ modprobe nft_queue >/dev/null 2>&1 || true
 [ -d /sys/module/nfnetlink_queue ] || { json_error "Не загружен nfnetlink_queue. Нужен kmod-nft-queue."; exit 0; }
 
 if [ -s "$APP/router.mode" ]; then
-  echo '{"ok":true,"router_mode":true,"message":"Прозрачный режим уже включён."}'
-  exit 0
+  current="$(cat "$APP/core.pid" 2>/dev/null || true)"
+  case "$current" in ''|*[!0-9]*) current="";; esac
+  if [ -n "$current" ] && kill -0 "$current" 2>/dev/null; then
+    echo '{"ok":true,"router_mode":true,"message":"Прозрачный режим уже включён."}'
+    exit 0
+  fi
+  disable_router
 fi
 
 # Keep all required utilities reachable while hiding fw4 from Core's PATH.
@@ -102,7 +108,7 @@ else
   CONFIG_ARG="$APP/subscription.txt"
 fi
 cd "$APP"
-nohup env PATH="$APP/bin" "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --router >> "$APP/core.log" 2>&1 &
+nohup env PATH="$APP/bin" "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 --router >> "$APP/core.log" 2>&1 &
 newpid=$!
 echo "$newpid" > "$APP/core.pid"
 
