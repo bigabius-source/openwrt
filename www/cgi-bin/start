@@ -64,7 +64,7 @@ if grep -Eq '"router-mode"[[:space:]]*:[[:space:]]*true' "$APP/settings.candidat
   grep -q '"route-exclude-address"' "$APP/settings.candidate.json" && { echo '{"error":"route-exclude-address задаётся только сервером по endpoint WireGuard."}'; exit 0; }
   [ -x "$APP/router-endpoints.sh" ] || { echo '{"error":"Не найден сборщик endpoint WireGuard. Повтори установку Sulfat."}'; exit 0; }
   endpoint_excludes="$(sh "$APP/router-endpoints.sh" wg0 2>/dev/null)" || { echo '{"error":"Не удалось безопасно определить внешний endpoint wg0 или независимый маршрут к нему. Прозрачный режим не запущен."}'; exit 0; }
-  sed "s/}$/ ,\"route-exclude-address\":$endpoint_excludes}/" "$APP/settings.candidate.json" > "$APP/settings.with-endpoint.json" || exit 0
+  sed "s|}$| ,\"route-exclude-address\":$endpoint_excludes}|" "$APP/settings.candidate.json" > "$APP/settings.with-endpoint.json" || exit 0
   mv "$APP/settings.with-endpoint.json" "$APP/settings.candidate.json"
 fi
 # A subscription URL is a source, not a config file: download its actual profile before parsing.
