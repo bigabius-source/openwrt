@@ -27,10 +27,10 @@ parser = PanelParser()
 parser.feed(html)
 duplicates = sorted({item for item in parser.ids if parser.ids.count(item) > 1})
 assert not duplicates, f"Duplicate HTML ids: {duplicates}"
-missing = sorted(set(re.findall(r"\\$\\('([^']+)'\\)", js)) - set(parser.ids))
+missing = sorted(set(re.findall(r"\$\('([^']+)'\)", js)) - set(parser.ids))
 assert not missing, f"app.js references missing HTML ids: {missing}"
 assert parser.targets == parser.panels, f"Navigation targets do not match views: {parser.targets ^ parser.panels}"
-assert not re.search(r"@import\\s+url\\(", css, re.I), "Panel CSS must not depend on remote imports"
+assert not re.search(r"@import\s+url\(", css, re.I), "Panel CSS must not depend on remote imports"
 assert "/tmp/sulfat-router" in html, "Panel must communicate temporary-runtime architecture"
 assert "panel-settings" in js, "Panel must restore last applied runtime settings"
 print("Panel structure, navigation, DOM references and offline asset checks passed.")
