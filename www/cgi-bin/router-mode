@@ -62,20 +62,20 @@ stop_core() {
 disable_router() {
   had_router_state=0
   if [ -s "$APP/router.mode" ] || [ -s "$APP/router.tun" ] || [ -s "$APP/router-watchdog.pid" ]; then had_router_state=1; fi
+  [ "$had_router_state" -eq 1 ] || return 0
+  # Let Core handle its own graceful shutdown and restore the sysctls it changed.
+  # Keep the watchdog alive until Core exits; it will clean up if the process stops first.
+  stop_core || return 1
   if [ -s "$APP/router-watchdog.pid" ]; then
     wp="$(cat "$APP/router-watchdog.pid" 2>/dev/null || true)"
     case "$wp" in ''|*[!0-9]*) ;; *)
       if [ -r "/proc/$wp/cmdline" ] && tr '\000' ' ' < "/proc/$wp/cmdline" | grep -Fq "$RUNTIME watch"; then kill "$wp" 2>/dev/null || true; fi
       ;;
     esac
-    rm -f "$APP/router-watchdog.pid"
   fi
-  if [ "$had_router_state" -eq 1 ]; then
-    stop_core || return 1
-    tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
-    sh "$RUNTIME" cleanup "$tun" >/dev/null 2>&1 || true
-    rm -f "$APP/router.mode" "$APP/router.tun" "$APP/tun.before"
-  fi
+  tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
+  sh "$RUNTIME" cleanup "$tun" >/dev/null 2>&1 || true
+  rm -f "$APP/router.mode" "$APP/router.tun" "$APP/router-watchdog.pid" "$APP/tun.before"
 }
 
 if [ "$action" = disable ]; then
