@@ -15,6 +15,7 @@ jobs:
         run: |
           sh -n install.sh
           sh -n router-runtime.sh
+          sh -n router-endpoints.sh
           sh -n www/cgi-bin/status
           sh -n www/cgi-bin/api
           sh -n www/cgi-bin/start
@@ -28,6 +29,8 @@ jobs:
           if grep -R -n 'nohup' install.sh router-runtime.sh www/cgi-bin; then echo 'Unexpected nohup dependency'; exit 1; fi
       - name: Test runtime-only router firewall helpers
         run: sh tests/router-runtime-smoke.sh
+      - name: Test WireGuard endpoint exclusions
+        run: sh tests/router-endpoints-smoke.sh
       - name: Check panel JavaScript
         run: node --check www/app.js
       - name: Exercise CGI subscription launch
