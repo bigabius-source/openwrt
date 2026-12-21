@@ -1,0 +1,46 @@
+#!/bin/sh
+APP=/tmp/sulfat-router
+printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+
+action="${QUERY_STRING#action=}"
+case "$QUERY_STRING" in action=*) ;; *) echo '{"error":"Не задано действие"}'; exit 0;; esac
+case "$action" in
+  status) endpoint="/api/status"; method="GET";;
+  settings) endpoint="/api/settings"; method="${REQUEST_METHOD:-GET}";;
+  start) endpoint="/api/start"; method="POST";;
+  stop) endpoint="/api/stop"; method="POST";;
+  select) endpoint="/api/select"; method="POST";;
+  urltest) endpoint="/api/urltest"; method="POST";;
+  urltest-active) endpoint="/api/urltest-active"; method="POST";;
+  resolve) endpoint="/api/resolve"; method="POST";;
+  *) echo '{"error":"Неизвестное действие"}'; exit 0;;
+esac
+
+case "$method" in
+  GET) ;;
+  POST)
+    len="${CONTENT_LENGTH:-0}"
+    case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный размер запроса"}'; exit 0;; esac
+    [ "$len" -le 1048576 ] || { echo '{"error":"Запрос превышает 1 МиБ"}'; exit 0; }
+    body="$(dd bs=1 count="$len" 2>/dev/null)"
+    [ -n "$body" ] || body='{}'
+    if [ "$action" = start ]; then
+      umask 077
+      printf '%s' "$body" > "$APP/last-start.json"
+    fi
+    ;;
+  *) echo '{"error":"Метод не поддерживается"}'; exit 0;;
+esac
+
+URL="http://127.0.0.1:18088$endpoint"
+if [ "$method" = POST ]; then
+  response="$(wget -qO- --timeout=120 --header='Content-Type: application/json' --post-data="$body" "$URL" 2>/dev/null)" || {
+    echo '{"error":"Core API не ответил или отклонил запрос; смотри журнал."}'; exit 0;
+  }
+else
+  response="$(wget -qO- --timeout=10 "$URL" 2>/dev/null)" || {
+    echo '{"error":"Локальный Core API недоступен."}'; exit 0;
+  }
+fi
+[ -n "$response" ] || { echo '{"error":"Core API вернул пустой ответ"}'; exit 0; }
+printf '%s\n' "$response"
