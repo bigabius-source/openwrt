@@ -43,6 +43,8 @@ async function refresh(){
  let s={},apiError='';
  try{s=await api('status')}catch(e){apiError=e.message}
  const running=local?.running===true;
+ const overviewStatus=$('overviewStatus');
+ if(overviewStatus){overviewStatus.textContent=running?'РАБОТАЕТ':local?'ОСТАНОВЛЕН':'НЕТ СВЯЗИ';overviewStatus.classList.toggle('status-live',running);}
  if(local){
   $('state').textContent=running?'Core работает':'Core остановлен';
   $('dot').parentElement.classList.toggle('online',running);
