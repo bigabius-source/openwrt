@@ -63,4 +63,12 @@ $('servers').addEventListener('click',async e=>{
   else if(test){await api('urltest',{tag:test.dataset.testGroup});toast('Проверка задержки запущена');setTimeout(refresh,1200)}
  }catch(err){toast(err.message)}
 });
+$('routerCheck').onclick=async()=>{
+ const root=$('routerCheckResult');root.textContent='Проверяю системные компоненты…';
+ try{
+  const r=await fetch('/cgi-bin/router-check',{credentials:'same-origin',cache:'no-store'});const d=await r.json();
+  const items=[['nftables',d.nftables],['iproute2',d.iproute2],['/dev/net/tun',d.tun_device],['nfnetlink_queue',d.nfnetlink_queue_loaded],['Hiddify Core',d.hiddify_core]];
+  root.innerHTML=items.map(([name,ok])=>'<div class="check-item"><span>'+esc(name)+'</span><b class="'+(ok?'yes':'no')+'">'+(ok?'есть':'не найдено')+'</b></div>').join('')+'<div class="router-check-note">'+(d.rollback_ready?'Откат подготовлен.':'Прозрачный режим пока не разрешён: сначала нужно подготовить и проверить автоматический откат.')+'</div>';
+ }catch(e){root.textContent='Не удалось проверить компоненты: '+e.message}
+};
 refresh();setInterval(refresh,5000);
