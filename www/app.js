@@ -60,13 +60,13 @@ async function refresh(){
  if(s.proxies)renderServers(s.proxies);
  await Promise.allSettled([logTask,routerTask]);
 }
-function lines(id){return $(id).value.split(/[\\r\\n,]+/).map(x=>x.trim()).filter(Boolean)}
+function lines(id){return $(id).value.split(/[\r\n,]+/).map(x=>x.trim()).filter(Boolean)}
 function selectedDns(selectId,customId){return $(selectId).value==='custom'?$(customId).value.trim():$(selectId).value}
 function makeSettings(){
  const remote=selectedDns('remoteDns','remoteDnsCustom'),direct=selectedDns('directDns','directDnsCustom');
  if(!remote||!direct)throw new Error('Укажи оба DNS-сервера');
  const proxyDomains=lines('proxyDomains'),proxyIps=lines('proxyIps'),directDomains=lines('directDomains'),directIps=lines('directIps');
- for(const [label,items] of [['Домены прокси',proxyDomains],['IP прокси',proxyIps],['Домены direct',directDomains],['IP direct',directIps]])if(items.some(x=>/\\s/.test(x)))throw new Error(label+': одна запись на строку, без пробелов');
+ for(const [label,items] of [['Домены прокси',proxyDomains],['IP прокси',proxyIps],['Домены direct',directDomains],['IP direct',directIps]])if(items.some(x=>/\s/.test(x)))throw new Error(label+': одна запись на строку, без пробелов');
  const rules=[
   {list_order:1,enabled:true,name:'Локальные имена напрямую',outbound:'direct',domain_suffixes:['lan','local','home.arpa']},
   {list_order:2,enabled:true,name:'Локальные сети напрямую',outbound:'direct',ip_cidrs:['10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','127.0.0.0/8','169.254.0.0/16','100.64.0.0/10','::1/128','fc00::/7','fe80::/10','ff00::/8']},
