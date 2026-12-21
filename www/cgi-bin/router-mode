@@ -27,7 +27,7 @@ if [ "$action" = status ]; then
   if [ -s "$APP/router.mode" ] && [ -n "$pid" ] && [ -n "$wp" ] && kill -0 "$pid" 2>/dev/null && kill -0 "$wp" 2>/dev/null && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core" && grep -Eq '"router-mode"[[:space:]]*:[[:space:]]*true' "$APP/settings.json" && [ -r "/proc/$wp/cmdline" ] && tr '\000' ' ' < "/proc/$wp/cmdline" | grep -Fq "$RUNTIME watch"; then
     tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
     printf '{"ok":true,"router_mode":true,"tun":"%s"}\n' "$tun"
-  elif [ -s "$APP/router.mode" ]; then
+  elif [ -s "$APP/router.mode" ] || [ -s "$APP/router-host.before" ]; then
     echo '{"ok":true,"router_mode":false,"router_error":true}'
   else
     echo '{"ok":true,"router_mode":false,"router_error":false}'
@@ -63,7 +63,7 @@ stop_core() {
 
 disable_router() {
   had_router_state=0
-  if [ -s "$APP/router.mode" ] || [ -s "$APP/router.tun" ] || [ -s "$APP/router-watchdog.pid" ]; then had_router_state=1; fi
+  if [ -s "$APP/router.mode" ] || [ -s "$APP/router.tun" ] || [ -s "$APP/router-watchdog.pid" ] || [ -s "$APP/router-host.before" ]; then had_router_state=1; fi
   [ "$had_router_state" -eq 1 ] || return 0
   # Let Core handle its own graceful shutdown and restore the sysctls it changed.
   # Keep the watchdog alive until Core exits; it will clean up if the process stops first.
@@ -75,6 +75,7 @@ disable_router() {
       ;;
     esac
   fi
+  APP="$APP" sh "$APP/router-host-state.sh" restore >/dev/null 2>&1 || true
   tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
   sh "$RUNTIME" cleanup "$tun" >/dev/null 2>&1 || true
   rm -f "$APP/router.mode" "$APP/router.tun" "$APP/router-watchdog.pid" "$APP/tun.before"
