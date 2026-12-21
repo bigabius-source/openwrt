@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 INSTALL="install.sh"
-grep -Fq 'REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/feature/router-dualstack-clean"' "$INSTALL"
+grep -Fq 'REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/3397a9818553f5623f7a92b4a5c064a122f3d192"' "$INSTALL"
 ! grep -Fq 'REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/main"' "$INSTALL"
 ! grep -Fq '"$APP_DIR"/subscription*.txt' "$INSTALL"
 ! grep -Fq '"$APP_DIR"/settings*.json' "$INSTALL"
