@@ -112,7 +112,7 @@ PATH="$APP/fakebin:$PATH" sh "$ROOT/www/cgi-bin/subscription" > /tmp/sulfat-rela
 grep -q 'Profile-Update-Interval: 8' /tmp/sulfat-relay-response.txt
 grep -q 'vless://relay-test' /tmp/sulfat-relay-response.txt
 BODY='{"groupTag":"select","outboundTag":"Node"}'
-printf '%s' "$BODY" | PATH="$APP/fakebin:$PATH" QUERY_STRING=action=select REQUEST_METHOD=POST REQUEST_METHOD=POST HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$BODY" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/api" > /tmp/sulfat-api-select.txt
+printf '%s' "$BODY" | PATH="$APP/fakebin:$PATH" QUERY_STRING=action=select REQUEST_METHOD=POST HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$BODY" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/api" > /tmp/sulfat-api-select.txt
 grep -q '"ok":true' /tmp/sulfat-api-select.txt
 grep -q -- '--post-data={"groupTag":"select","outboundTag":"Node"}' "$APP/wget-args.txt"
 sh "$ROOT/www/cgi-bin/router-check" | sed '1,3d' > /tmp/sulfat-router-check.json
