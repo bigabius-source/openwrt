@@ -2,6 +2,7 @@ const $=id=>document.getElementById(id);
 // Do not let background status polling overwrite a mode the user is choosing or starting.
 let routerModeSelectionTouched=false;
 let routerModePending=false;
+let routerModeExpected=null;
 function toast(s){const t=$('toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function api(action,body){const options={method:body===undefined?'GET':'POST',credentials:'same-origin'};if(body!==undefined){options.headers={'Content-Type':'application/json'};options.body=JSON.stringify(body)}const r=await fetch('/cgi-bin/api?action='+encodeURIComponent(action),options);const t=await r.text();let j;try{j=JSON.parse(t)}catch{throw new Error(t||'Некорректный ответ сервера')}if(!r.ok||j.error)throw new Error(j.error||'Ошибка запроса');return j}
@@ -23,6 +24,7 @@ async function refreshRouterMode(){
   const r=await fetch('/cgi-bin/router-mode?action=status',{credentials:'same-origin',cache:'no-store'});
   const d=await r.json();
   const enabled=!!d.router_mode;
+  if(!routerModePending&&routerModeExpected!==null&&enabled===routerModeExpected){routerModeSelectionTouched=false;routerModeExpected=null;}
   if(d.router_error){
    $('modeLabel').textContent='Требуется восстановление';
    if(!routerModePending&&!routerModeSelectionTouched)$('routerModeChoice').value='off';
@@ -102,7 +104,7 @@ $('saveSubscription').onclick=async()=>{
 };
 $('start').onclick=async()=>{
  const mode=$('routerModeChoice').value;
- if(mode==='off'){routerModePending=true;try{const r=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось остановить Core');routerModePending=false;routerModeSelectionTouched=false;toast('Прокси выключен');refresh()}catch(e){routerModePending=false;toast(e.message);refresh()}return}
+ if(mode==='off'){routerModePending=true;try{const r=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось остановить Core');routerModePending=false;routerModeExpected=false;toast('Прокси выключен');refresh()}catch(e){routerModePending=false;toast(e.message);refresh()}return}
  const value=$('subscription').value.trim();if(!value){toast('Сначала добавь ссылку подписки');return}
  try{
   routerModePending=true;
@@ -112,11 +114,11 @@ $('start').onclick=async()=>{
   const body='action=1&subscription='+enc(value)+'&settings='+enc(settings);
   const r=await fetch('/cgi-bin/start',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body,credentials:'same-origin'});
   const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось запустить Core');
-  routerModePending=false;routerModeSelectionTouched=false;
+  routerModePending=false;routerModeExpected=out.router_mode==='dual-stack';
   toast(out.router_mode==='dual-stack'?'Прозрачный режим запущен':'Core запущен в режиме локального прокси');setTimeout(refresh,500)
- }catch(e){routerModePending=false;toast(e.message);refresh()}
+ }catch(e){routerModePending=false;routerModeExpected=null;toast(e.message);refresh()}
 };
-$('stop').onclick=async()=>{routerModePending=true;try{const r=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось остановить Core');routerModePending=false;routerModeSelectionTouched=false;toast('Core остановлен');refresh()}catch(e){routerModePending=false;toast(e.message);refresh()}};
+$('stop').onclick=async()=>{routerModePending=true;try{const r=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось остановить Core');routerModePending=false;routerModeExpected=false;toast('Core остановлен');refresh()}catch(e){routerModePending=false;routerModeExpected=null;toast(e.message);refresh()}};
 $('refresh').onclick=refresh;
 $('testAll').onclick=async()=>{try{toast('Проверяю задержку серверов…');await api('urltest',{tag:'select'});setTimeout(refresh,1000)}catch(e){toast(e.message)}};
 $('servers').addEventListener('click',async e=>{
