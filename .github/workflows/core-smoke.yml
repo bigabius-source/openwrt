@@ -68,7 +68,7 @@ jobs:
           "$CORE" -D /tmp/hiddify-run run -c /tmp/sample-links.txt >/tmp/core-run.log 2>&1 &
           CORE_PID=$!
           i=0
-          until curl -fsS http://127.0.0.1:18088/api/status -o /tmp/core-api-status.json && grep -Eq '"coreState":"(STARTED|WAITING|NO_AVAILABLE_PROXIES)"' /tmp/core-api-status.json; do
+          until curl -fsS http://127.0.0.1:18088/api/status -o /tmp/core-api-status.json && python3 -c 'import json; c=json.load(open("/tmp/core-api-status.json")).get("core") or {}; assert (c.get("coreState") or c.get("core_state")) in {"STARTED","WAITING","NO_AVAILABLE_PROXIES","HOT_RELOADING"}'; do
             i=$((i+1))
             [ "$i" -lt 30 ] || { cat /tmp/core-run.log /tmp/grpcweb.log; exit 1; }
             sleep 1
