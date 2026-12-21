@@ -76,6 +76,15 @@ wget -q -O "$STAGE_DIR/router-runtime.sh" "$REPO_RAW/router-runtime.sh" || die "
 wget -q -O "$STAGE_DIR/router-endpoints.sh" "$REPO_RAW/router-endpoints.sh" || die "Не удалось загрузить router-endpoints.sh."
 wget -q -O "$STAGE_DIR/router-host-state.sh" "$REPO_RAW/router-host-state.sh" || die "Не удалось загрузить router-host-state.sh."
 chmod 0755 "$STAGE_DIR/router-runtime.sh" "$STAGE_DIR/router-endpoints.sh" "$STAGE_DIR/router-host-state.sh" "$STAGE_DIR/www/cgi-bin/"*
+say "Проверяю загруженные файлы…"
+for f in "$STAGE_DIR/hiddify-core" "$STAGE_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$STAGE_DIR/www/index.html" "$STAGE_DIR/www/style.css" "$STAGE_DIR/www/app.js" "$STAGE_DIR/router-runtime.sh" "$STAGE_DIR/router-endpoints.sh" "$STAGE_DIR/router-host-state.sh"; do
+  [ -s "$f" ] || die "Не найден или пустой файл: $f."
+done
+for f in "$STAGE_DIR"/www/cgi-bin/* "$STAGE_DIR"/router-runtime.sh "$STAGE_DIR"/router-endpoints.sh "$STAGE_DIR"/router-host-state.sh; do
+  [ -f "$f" ] || continue
+  case "$f" in *.js|*.css|*.html) continue;; esac
+  sh -n "$f" || die "Синтаксическая ошибка в $f."
+done
 router_state=0
 if [ -s "$APP_DIR/router.mode" ] || [ -s "$APP_DIR/router.tun" ] || [ -s "$APP_DIR/router-watchdog.pid" ] || [ -s "$APP_DIR/router-host.before" ] || [ -s "$APP_DIR/router-endpoints.json" ]; then router_state=1; fi
 if [ "$router_state" -eq 1 ]; then
@@ -86,15 +95,6 @@ fi
 stop_managed "$APP_DIR/core.pid" "$APP_DIR/hiddify-core"
 rm -f "$APP_DIR/router.mode" "$APP_DIR/router.tun" "$APP_DIR/tun.before"
 stop_matching "$APP_DIR/hiddify-core"; stop_matching "$APP_DIR/www"
-say "Проверяю загруженные файлы…"
-for f in "$STAGE_DIR/hiddify-core" "$STAGE_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$STAGE_DIR/www/index.html" "$STAGE_DIR/www/style.css" "$STAGE_DIR/www/app.js" "$STAGE_DIR/router-runtime.sh" "$STAGE_DIR/router-endpoints.sh" "$STAGE_DIR/router-host-state.sh"; do
-  [ -s "$f" ] || die "Не найден или пустой файл: $f."
-done
-for f in "$STAGE_DIR"/www/cgi-bin/* "$STAGE_DIR"/router-runtime.sh "$STAGE_DIR"/router-endpoints.sh "$STAGE_DIR"/router-host-state.sh; do
-  [ -f "$f" ] || continue
-  case "$f" in *.js|*.css|*.html) continue;; esac
-  sh -n "$f" || die "Синтаксическая ошибка в $f."
-done
 say "Очищаю старые временные настройки и подписки…"
 rm -f "$STAGE_DIR"/*.pid "$STAGE_DIR"/core-api-check.tmp "$STAGE_DIR"/router.mode "$STAGE_DIR"/router.tun "$STAGE_DIR"/tun.before "$STAGE_DIR"/router-watchdog.pid "$STAGE_DIR"/router-host.before "$STAGE_DIR"/router-endpoints.json
 mkdir -p "$STAGE_DIR/work" "$STAGE_DIR/data"
