@@ -16,6 +16,7 @@ jobs:
           sh -n install.sh
           sh -n router-runtime.sh
           sh -n router-endpoints.sh
+          sh -n router-host-state.sh
           sh -n www/cgi-bin/status
           sh -n www/cgi-bin/api
           sh -n www/cgi-bin/start
@@ -31,6 +32,8 @@ jobs:
         run: sh tests/router-runtime-smoke.sh
       - name: Test WireGuard endpoint exclusions
         run: sh tests/router-endpoints-smoke.sh
+      - name: Test router-mode sysctl recovery
+        run: sh tests/router-host-state-smoke.sh
       - name: Check panel JavaScript
         run: node --check www/app.js
       - name: Exercise CGI subscription launch
