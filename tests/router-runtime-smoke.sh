@@ -36,6 +36,13 @@ case "$1 $2 $3" in
 esac
 EOF
 chmod 0755 "$BIN/ip"
+mkdir -p "$APP/sysfs/tun0"
+: > "$APP/sysfs/tun0/tun_flags"
+[ "$(APP="$APP" TUN_SYSFS="$APP/sysfs" sh "$ROOT/router-runtime.sh" detect)" = tun0 ]
+mkdir -p "$APP/sysfs/tun1"
+: > "$APP/sysfs/tun1/tun_flags"
+if APP="$APP" TUN_SYSFS="$APP/sysfs" sh "$ROOT/router-runtime.sh" detect >/dev/null 2>&1; then echo "detect guessed among multiple TUN interfaces" >&2; exit 1; fi
+rm -rf "$APP/sysfs"
 : > "$APP/ip4-rules"; : > "$APP/ip4-routes"
 PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" preflight
 printf '9001: from all lookup main\n' > "$APP/ip4-rules"
