@@ -71,7 +71,7 @@ disable_router() {
     rm -f "$APP/router-watchdog.pid"
   fi
   if [ "$had_router_state" -eq 1 ]; then
-    stop_core
+    stop_core || return 1
     tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
     sh "$RUNTIME" cleanup "$tun" >/dev/null 2>&1 || true
     rm -f "$APP/router.mode" "$APP/router.tun" "$APP/tun.before"
@@ -79,7 +79,7 @@ disable_router() {
 }
 
 if [ "$action" = disable ]; then
-  disable_router
+  disable_router || { json_error "Не удалось штатно остановить Hiddify Core; временные правила оставлены для безопасного восстановления."; exit 0; }
   echo '{"ok":true,"router_mode":false}'
   exit 0
 fi
