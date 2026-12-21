@@ -23,7 +23,7 @@ Implemented in this snapshot:
 Not implemented yet:
 - end-to-end validation of transparent router mode on the target OpenWrt 25.12.2 device, including SSH/LuCI reachability, port forwards, IPv4/IPv6, DNS, RU Direct, and stop/crash recovery.
 
-The transparent-mode toggle is deliberately separate from the normal proxy start button. It checks `/dev/net/tun`, `nfnetlink_queue`, `nft_queue`, `nftables`, and firewall4 before starting. It refuses to run if the upstream persistent include file already exists or if the `inet sing-box` table is already present. The router-mode controller has not yet been validated on the target router; treat it as an experimental prototype, not as a guaranteed working VPN gateway. The temporary firewall4 rules are reinserted by a watchdog after `fw4 reload` and removed when the mode is stopped or Core exits.
+The transparent-mode toggle is deliberately separate from the normal proxy start button. It checks `/dev/net/tun`, `nfnetlink_queue`, `nft_queue`, `nftables`, and firewall4 before starting. It refuses to run if the upstream persistent include file or `inet sing-box` table already exists, or if sing-tun's route table 2022 / rule priorities 9000–9010 / fallback priority 32768 are occupied. Those routing identifiers are reserved while Sulfat runs; the watchdog also removes residual `inet sing-box`, table 2022 routes, and those policy rules if Core exits unexpectedly. The router-mode controller has not yet been validated on the target router; treat it as an experimental prototype, not as a guaranteed working VPN gateway. The temporary firewall4 rules are reinserted by a watchdog after `fw4 reload` and removed when the mode is stopped or Core exits.
 
 ## Quick start
 
