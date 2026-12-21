@@ -171,8 +171,8 @@ chmod 0755 "$APP/router-endpoints.sh" "$APP/router-runtime.sh"
 cat > "$APP/router-host-state.sh" <<'EOF'
 #!/bin/sh
 case "$1" in
-  snapshot) printf 'mock\\n' > "$APP/router-host.before";;
-  restore) rm -f "$APP/router-host.before";;
+  snapshot) echo snapshot >> "$APP/host-state.log"; printf 'mock\\n' > "$APP/router-host.before";;
+  restore) echo restore >> "$APP/host-state.log"; rm -f "$APP/router-host.before";;
   *) exit 2;;
 esac
 EOF
@@ -206,6 +206,7 @@ grep -q '"router_mode":true' /tmp/sulfat-dual-status.txt
 # Stop must signal the managed run supervisor and clear its PID without calling grpcweb /api/stop.
 printf 'action=1' | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 CONTENT_LENGTH=8 sh "$ROOT/www/cgi-bin/stop" > /tmp/sulfat-stop-response.txt
 grep -q '"ok":true' /tmp/sulfat-stop-response.txt
+grep -q restore "$APP/host-state.log"
 [ ! -e "$APP/router-host.before" ]
 [ ! -e "$APP/core.pid" ]
 grep -q "SIGINT requested" "$APP/stop-api.log"
