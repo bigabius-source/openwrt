@@ -112,8 +112,8 @@ $('routerCheck').onclick=async()=>{
  const root=$('routerCheckResult');root.textContent='Проверяю системные компоненты…';
  try{
   const r=await fetch('/cgi-bin/router-check',{credentials:'same-origin',cache:'no-store'});const d=await r.json();
-  const items=[['nftables',d.nftables],['firewall4',d.fw4_available],['iproute2',d.iproute2],['iptables (только проверка)',d.iptables],['ip6tables',d.ip6tables],['root',d.root],['/dev/net/tun',d.tun_device],['nfnetlink_queue + nft_queue',d.nfqueue_ready],['Таблица маршрутов 2022 свободна',d.route_table_2022_free],['Приоритеты 9000–9010 / 32768 свободны',d.route_rule_priorities_free],['Hiddify Core',d.hiddify_core]];
-  root.innerHTML=items.map(([name,ok])=>'<div class="check-item"><span>'+esc(name)+'</span><b class="'+(ok?'yes':'no')+'">'+(ok?'есть':'не найдено')+'</b></div>').join('')+'<div class="router-check-note">'+(d.router_mode_enabled?'Прозрачный режим включён.':'Прозрачный режим выключен. Он использует временные правила; проверка на целевом роутере ещё обязательна.')+'</div>';
+  const items=[['nftables',d.nftables],['firewall4',d.fw4_available],['iproute2',d.iproute2],['iptables (только проверка)',d.iptables],['ip6tables',d.ip6tables],['root',d.root],['/dev/net/tun',d.tun_device],['nfnetlink_queue + nft_queue',d.nfqueue_ready],['Таблица маршрутов 2022 свободна',d.route_table_2022_free],['Приоритеты 9000–9010 / 32768 свободны',d.route_rule_priorities_free],['Hiddify Core',d.hiddify_core],['IPv4-only transparent backend (IPv6 untouched)',d.ipv4_only_router_ready]];
+  root.innerHTML=items.map(([name,ok])=>'<div class="check-item"><span>'+esc(name)+'</span><b class="'+(ok?'yes':'no')+'">'+(ok?'есть':'не найдено')+'</b></div>').join('')+'<div class="router-check-note">'+(d.router_mode_enabled?'Прозрачный режим включён.':'Прозрачный режим выключен. IPv6 не изменяется. Штатный Core router mode пока заблокирован: нужен отдельный IPv4-only backend.')+'</div>';
  }catch(e){root.textContent='Не удалось проверить компоненты: '+e.message}
 };
 $('routerModeToggle').onclick=async()=>{
