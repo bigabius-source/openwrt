@@ -16,7 +16,7 @@ case "$subscription" in
   *) echo '{"error":"Неподдерживаемый формат ссылки"}'; exit 0;;
 esac
 if [ -s "$APP/core.pid" ] && kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then
-  wget -qO- --timeout=5 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop >/dev/null 2>&1 || true
+  wget -qO- -T 5 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop >/dev/null 2>&1 || true
   oldpid="$(cat "$APP/core.pid")"
   kill "$oldpid" 2>/dev/null || true
   n=0
