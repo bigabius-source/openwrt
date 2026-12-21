@@ -171,10 +171,11 @@ chmod 0755 "$APP/router-endpoints.sh" "$APP/router-runtime.sh"
 cat > "$APP/fakebin/wget" <<'EOF'
 #!/bin/sh
 args="$*"
+printf 'args=%s\\n' "$args" >> /tmp/sulfat-router/fake-wget.log
 case "$args" in
-  *api/status*) printf '{"core":{"coreState":"STARTED"},"proxies":{"items":[]}}\\n' > /tmp/sulfat-router/core-api-check.tmp;;
-  *https://example.com/sub*) printf 'vless://relay-test\\n' > /tmp/sulfat-router/subscription-content.candidate.txt;;
-  *) :;;
+  *api/status*) echo api-status >> /tmp/sulfat-router/fake-wget.log; printf '{"core":{"coreState":"STARTED"},"proxies":{"items":[]}}\\n' > /tmp/sulfat-router/core-api-check.tmp;;
+  *https://example.com/sub*) echo subscription >> /tmp/sulfat-router/fake-wget.log; printf 'vless://relay-test\\n' > /tmp/sulfat-router/subscription-content.candidate.txt;;
+  *) echo other >> /tmp/sulfat-router/fake-wget.log;;
 esac
 EOF
 chmod 0755 "$APP/fakebin/wget"
