@@ -21,6 +21,7 @@ jobs:
           sh -n www/cgi-bin/log
           sh -n www/cgi-bin/subscription
           sh -n www/cgi-bin/router-check
+          sh -n www/cgi-bin/subscription-info
           sh -n tests/cgi-smoke.sh
       - name: Check panel JavaScript
         run: node --check www/app.js
