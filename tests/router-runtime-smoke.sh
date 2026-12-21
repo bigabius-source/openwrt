@@ -36,7 +36,7 @@ if [ "$1" = -a ] && [ "$2" = list ] && [ "$3" = chain ]; then
   exit 0
 fi
 if [ "$1" = delete ] && [ "$2" = table ]; then
-  printf '%s\\n' "$*" >> /tmp/sulfat-router-runtime-test/nft-cleanup.log
+  printf '%s\n' "$*" >> /tmp/sulfat-router-runtime-test/nft-cleanup.log
   exit 0
 fi
 if [ "$1" = insert ] && [ "$2" = rule ]; then
@@ -73,7 +73,7 @@ case "$1 $2 $3" in
   "-4 route show") cat "$STATE/ip4-routes";;
   "-6 route show") cat "$STATE/ip6-routes";;
   "-4 rule del"|"-6 rule del"|"-4 route flush"|"-6 route flush")
-    printf '%s\\n' "$*" >> "$STATE/ip-cleanup.log"
+    printf '%s\n' "$*" >> "$STATE/ip-cleanup.log"
     ;;
   *) echo "unexpected ip invocation: $*" >&2; exit 2;;
 esac
@@ -84,7 +84,7 @@ chmod 0755 "$BIN/ip"
 : > "$APP/ip4-routes"
 : > "$APP/ip6-routes"
 PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" preflight
-printf '9001: from all lookup main\\n' > "$APP/ip4-rules"
+printf '9001: from all lookup main\n' > "$APP/ip4-rules"
 if PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" preflight; then
   echo "preflight accepted an occupied sing-tun rule priority" >&2
   exit 1
