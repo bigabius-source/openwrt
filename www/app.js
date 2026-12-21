@@ -66,7 +66,7 @@ $('start').onclick=async()=>{
   toast('Настройки проверены, Core запускается');setTimeout(refresh,1800)
  }catch(e){toast(e.message);refresh()}
 };
-$('stop').onclick=async()=>{try{const r=await fetch('/cgi-bin/stop',{method:'POST',credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось остановить Core');toast('Core остановлен');refresh()}catch(e){toast(e.message)}};
+$('stop').onclick=async()=>{try{const r=await fetch('/cgi-bin/stop',{method:'POST',headers:{'X-Sulfat-Action':'1'},credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось остановить Core');toast('Core остановлен');refresh()}catch(e){toast(e.message)}};
 $('refresh').onclick=refresh;
 $('testAll').onclick=async()=>{try{toast('Проверяю задержку серверов…');await api('urltest',{tag:'select'});setTimeout(refresh,1000)}catch(e){toast(e.message)}};
 $('servers').addEventListener('click',async e=>{
