@@ -3,6 +3,10 @@
 set -eu
 trap '' HUP
 APP_DIR="/tmp/sulfat-router"
+STAGE_DIR="/tmp/sulfat-router.stage.$"
+OLD_DIR="/tmp/sulfat-router.previous.$"
+cleanup_stage() { [ ! -d "$STAGE_DIR" ] || rm -rf "$STAGE_DIR"; }
+trap cleanup_stage EXIT
 CORE_VERSION="v6.1.1"
 CORE_URL="https://api.github.com/repos/bigabius-source/openwrt/releases/assets/914538586"
 CORE_SHA256="51ebaf9f7bd3b7dbaf67f23fb4f027228f8ea25d6a8d230efbb09d21ea25f7fb"
@@ -49,27 +53,29 @@ if command -v httpd >/dev/null 2>&1; then HTTPD_KIND=busybox; elif command -v uh
 [ -r /proc/sys/kernel/random/uuid ] || die "Не доступен генератор UUID."
 command -v uci >/dev/null 2>&1 || die "Не найдена uci."
 command -v sha256sum >/dev/null 2>&1 || die "Не найдена sha256sum."
-mkdir -p "$APP_DIR/www/cgi-bin" "$APP_DIR/work" "$APP_DIR/data"; cd "$APP_DIR"
+mkdir -p "$STAGE_DIR"
+if [ -d "$APP_DIR" ]; then cp -a "$APP_DIR/." "$STAGE_DIR/" || die "Не удалось подготовить копию текущих данных." ; fi
+mkdir -p "$STAGE_DIR/www/cgi-bin" "$STAGE_DIR/work" "$STAGE_DIR/data"; cd "$STAGE_DIR"
 say "Загружаю Hiddify Core $CORE_VERSION…"
 wget -q --header="Accept: application/octet-stream" -O core.tar.gz "$CORE_URL" || die "Не удалось скачать Hiddify Core."
 CORE_ACTUAL_SHA256="$(sha256sum core.tar.gz | cut -d ' ' -f 1)"
 [ "$CORE_ACTUAL_SHA256" = "$CORE_SHA256" ] || die "SHA-256 Core не совпадает."
 tar -tzf core.tar.gz >/dev/null 2>&1 || die "Архив Core повреждён."
 tar -xzf core.tar.gz
-CORE_BIN="$(find "$APP_DIR" -type f -name hiddify-core | head -n 1)"
+CORE_BIN="$(find "$STAGE_DIR" -type f -name hiddify-core | head -n 1)"
 [ -n "$CORE_BIN" ] || die "В архиве не найден hiddify-core."
-[ "$CORE_BIN" = "$APP_DIR/hiddify-core" ] || cp "$CORE_BIN" "$APP_DIR/hiddify-core"
-chmod 0755 "$APP_DIR/hiddify-core"; rm -f core.tar.gz
+[ "$CORE_BIN" = "$STAGE_DIR/hiddify-core" ] || cp "$CORE_BIN" "$STAGE_DIR/hiddify-core"
+chmod 0755 "$STAGE_DIR/hiddify-core"; rm -f core.tar.gz
 say "Загружаю лицензию Hiddify Core…"
-wget -q -O "$APP_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$REPO_RAW/licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" || die "Не удалось загрузить лицензию."
+wget -q -O "$STAGE_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$REPO_RAW/licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" || die "Не удалось загрузить лицензию."
 say "Загружаю файлы панели…"
 for f in index.html style.css app.js diagnostics.js cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/save-subscription cgi-bin/router-check cgi-bin/router-mode; do
-  wget -q -O "$APP_DIR/www/$f" "$REPO_RAW/www/$f" || die "Не удалось загрузить $f."
+  wget -q -O "$STAGE_DIR/www/$f" "$REPO_RAW/www/$f" || die "Не удалось загрузить $f."
 done
-wget -q -O "$APP_DIR/router-runtime.sh" "$REPO_RAW/router-runtime.sh" || die "Не удалось загрузить router-runtime.sh."
-wget -q -O "$APP_DIR/router-endpoints.sh" "$REPO_RAW/router-endpoints.sh" || die "Не удалось загрузить router-endpoints.sh."
-wget -q -O "$APP_DIR/router-host-state.sh" "$REPO_RAW/router-host-state.sh" || die "Не удалось загрузить router-host-state.sh."
-chmod 0755 "$APP_DIR/router-runtime.sh" "$APP_DIR/router-endpoints.sh" "$APP_DIR/router-host-state.sh" "$APP_DIR/www/cgi-bin/"*
+wget -q -O "$STAGE_DIR/router-runtime.sh" "$REPO_RAW/router-runtime.sh" || die "Не удалось загрузить router-runtime.sh."
+wget -q -O "$STAGE_DIR/router-endpoints.sh" "$REPO_RAW/router-endpoints.sh" || die "Не удалось загрузить router-endpoints.sh."
+wget -q -O "$STAGE_DIR/router-host-state.sh" "$REPO_RAW/router-host-state.sh" || die "Не удалось загрузить router-host-state.sh."
+chmod 0755 "$STAGE_DIR/router-runtime.sh" "$STAGE_DIR/router-endpoints.sh" "$STAGE_DIR/router-host-state.sh" "$STAGE_DIR/www/cgi-bin/"*
 router_state=0
 if [ -s "$APP_DIR/router.mode" ] || [ -s "$APP_DIR/router.tun" ] || [ -s "$APP_DIR/router-watchdog.pid" ] || [ -s "$APP_DIR/router-host.before" ] || [ -s "$APP_DIR/router-endpoints.json" ]; then router_state=1; fi
 if [ "$router_state" -eq 1 ]; then
@@ -80,9 +86,25 @@ fi
 stop_managed "$APP_DIR/core.pid" "$APP_DIR/hiddify-core"
 rm -f "$APP_DIR/router.mode" "$APP_DIR/router.tun" "$APP_DIR/tun.before"
 stop_matching "$APP_DIR/hiddify-core"; stop_matching "$APP_DIR/www"
+say "Проверяю загруженные файлы…"
+for f in "$STAGE_DIR/hiddify-core" "$STAGE_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$STAGE_DIR/www/index.html" "$STAGE_DIR/www/style.css" "$STAGE_DIR/www/app.js" "$STAGE_DIR/router-runtime.sh" "$STAGE_DIR/router-endpoints.sh" "$STAGE_DIR/router-host-state.sh"; do
+  [ -s "$f" ] || die "Не найден или пустой файл: $f."
+done
+for f in "$STAGE_DIR"/www/cgi-bin/* "$STAGE_DIR"/router-runtime.sh "$STAGE_DIR"/router-endpoints.sh "$STAGE_DIR"/router-host-state.sh; do
+  [ -f "$f" ] || continue
+  case "$f" in *.js|*.css|*.html) continue;; esac
+  sh -n "$f" || die "Синтаксическая ошибка в $f."
+done
 say "Очищаю старые временные настройки и подписки…"
-rm -f "$APP_DIR"/*.pid "$APP_DIR"/core-api-check.tmp "$APP_DIR"/router.mode "$APP_DIR"/router.tun "$APP_DIR"/tun.before
-mkdir -p "$APP_DIR/work" "$APP_DIR/data"
+rm -f "$STAGE_DIR"/*.pid "$STAGE_DIR"/core-api-check.tmp "$STAGE_DIR"/router.mode "$STAGE_DIR"/router.tun "$STAGE_DIR"/tun.before "$STAGE_DIR"/router-watchdog.pid "$STAGE_DIR"/router-host.before "$STAGE_DIR"/router-endpoints.json
+mkdir -p "$STAGE_DIR/work" "$STAGE_DIR/data"
+say "Переключаю проверенную версию; предыдущая копия останется для отката…"
+if [ -d "$APP_DIR" ]; then mv "$APP_DIR" "$OLD_DIR" || die "Не удалось сохранить предыдущую версию."; fi
+if ! mv "$STAGE_DIR" "$APP_DIR"; then
+  [ ! -d "$OLD_DIR" ] || mv "$OLD_DIR" "$APP_DIR"
+  die "Не удалось активировать новую версию; предыдущая папка восстановлена."
+fi
+cd "$APP_DIR"
 if [ "$HTTPD_KIND" = busybox ]; then httpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -f </dev/null >/dev/null 2>&1 & else uhttpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -x /cgi-bin -f </dev/null >/dev/null 2>&1 & fi
 echo $! > "$APP_DIR/subscription-httpd.pid"; sleep 1
 kill -0 "$(cat "$APP_DIR/subscription-httpd.pid")" 2>/dev/null || die "Не запустился локальный сервер подписки."
