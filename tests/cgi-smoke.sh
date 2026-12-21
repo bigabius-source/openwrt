@@ -201,6 +201,7 @@ grep -q '2001:db8::2/128' "$APP/settings.json"
 [ "$(cat "$APP/router.tun")" = tun-test ]
 [ -s "$APP/router-watchdog.pid" ]
 [ -s "$APP/router-host.before" ]
+[ -s "$APP/router.mode" ]
 QUERY_STRING=action=status REQUEST_METHOD=GET sh "$ROOT/www/cgi-bin/router-mode" > /tmp/sulfat-dual-status.txt
 grep -q '"router_mode":true' /tmp/sulfat-dual-status.txt
 # Stop must signal the managed run supervisor and clear its PID without calling grpcweb /api/stop.
