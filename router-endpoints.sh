@@ -2,6 +2,7 @@
 # Resolve WireGuard peer endpoints into CIDRs safe to exclude from the Hiddify TUN.
 # Prints a JSON array. Never prints public keys or raw wg output.
 set -eu
+umask 077
 iface="${1:-wg0}"
 command -v wg >/dev/null 2>&1 || { echo "wg utility is unavailable" >&2; exit 1; }
 command -v ip >/dev/null 2>&1 || { echo "ip utility is unavailable" >&2; exit 1; }
@@ -20,6 +21,7 @@ while IFS=' ' read -r peer endpoint rest; do
       port="${endpoint##*\]:}"
       case "$host" in *%*|*\[*|*\]*) echo "Invalid IPv6 WireGuard endpoint" >&2; exit 1;; esac
       case "$port" in ''|*[!0-9]*) echo "Invalid WireGuard endpoint port" >&2; exit 1;; esac
+      [ "$port" -ge 1 ] 2>/dev/null && [ "$port" -le 65535 ] 2>/dev/null || { echo "Invalid WireGuard endpoint port" >&2; exit 1; }
       route="$(ip -6 route get "$host" 2>/dev/null)" || { echo "No independent IPv6 route to WireGuard endpoint" >&2; exit 1; }
       cidr="$host/128"
       ;;
