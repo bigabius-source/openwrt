@@ -32,9 +32,9 @@
           <div class="statline"><span>Режим</span><b>Локальный прокси</b></div>
         </article>
         <article class="card wide router-card">
-          <div class="card-head"><div><div class="eyebrow">ПРОЗРАЧНАЯ МАРШРУТИЗАЦИЯ</div><h2>Проверка готовности роутера</h2></div><button class="ghost" id="routerCheck">Проверить</button></div>
+          <div class="card-head"><div><div class="eyebrow">ПРОЗРАЧНАЯ МАРШРУТИЗАЦИЯ</div><h2>Проверка готовности роутера</h2></div><div class="actions"><button class="ghost" id="routerCheck">Проверить</button><button class="secondary" id="routerModeToggle" data-enabled="false">Включить прозрачный режим</button></div></div>
           <p class="hint">Проверка только читает состояние системы. Firewall, маршруты и настройки OpenWrt не изменяются. Сам режим пока выключен — сначала подготовим безопасный откат.</p>
-          <div id="routerCheckResult" class="router-check-result">Проверка ещё не выполнялась.</div>
+          <div id="routerModeState" class="router-check-note">Прозрачный режим выключен.</div><div id="routerCheckResult" class="router-check-result">Проверка ещё не выполнялась.</div>
         </article>
         <article class="card wide settings-card">
           <div class="card-head"><div><div class="eyebrow">DNS</div><h2>DNS-серверы</h2></div><span class="tag">НАСТРОЙКИ CORE</span></div>
