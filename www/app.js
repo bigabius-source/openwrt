@@ -24,10 +24,33 @@ async function refresh(){
   const lr=await fetch('/cgi-bin/log',{credentials:'same-origin'});$('logs').textContent=lr.ok?(await lr.text()):'Журнал недоступен.';
  }catch(e){$('state').textContent='Нет связи с панелью';$('coreMessage').textContent=e.message}
 }
+function lines(id){return $(id).value.split(/[\\r\\n,]+/).map(x=>x.trim()).filter(Boolean)}
+function selectedDns(selectId,customId){return $(selectId).value==='custom'?$(customId).value.trim():$(selectId).value}
+function makeSettings(){
+ const remote=selectedDns('remoteDns','remoteDnsCustom'),direct=selectedDns('directDns','directDnsCustom');
+ if(!remote||!direct)throw new Error('Укажи оба DNS-сервера');
+ const proxyDomains=lines('proxyDomains'),proxyIps=lines('proxyIps'),directDomains=lines('directDomains'),directIps=lines('directIps');
+ for(const [label,items] of [['Домены прокси',proxyDomains],['IP прокси',proxyIps],['Домены direct',directDomains],['IP direct',directIps]])if(items.some(x=>/\\s/.test(x)))throw new Error(label+': одна запись на строку, без пробелов');
+ const rules=[
+  {list_order:5,enabled:true,name:'Sulfat — вручную через прокси',outbound:'proxy',domain_suffix:proxyDomains,ip_cidr:proxyIps},
+  {list_order:10,enabled:true,name:'RU Direct',outbound:'direct',rule_set:['https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geosite-ru.srs','https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geoip-ru.srs']},
+  {list_order:20,enabled:true,name:'Sulfat — вручную напрямую',outbound:'direct',domain_suffix:directDomains,ip_cidr:directIps}
+ ].filter(rule=>rule.rule_set||rule.domain_suffix.length||rule.ip_cidr.length);
+ return {'remote-dns-address':remote,'direct-dns-address':direct,'remote-dns-domain-strategy':'prefer_ipv4','direct-dns-domain-strategy':'prefer_ipv4','route-rule':{rules}};
+}
+$('remoteDns').onchange=()=>{$('remoteDnsCustom').hidden=$('remoteDns').value!=='custom'};
+$('directDns').onchange=()=>{$('directDnsCustom').hidden=$('directDns').value!=='custom'};
 $('start').onclick=async()=>{
  const value=$('subscription').value.trim();if(!value){toast('Сначала добавь ссылку подписки');return}
- try{toast('Запускаю Hiddify Core…');const body='subscription='+encodeURIComponent(btoa(unescape(encodeURIComponent(value))));const r=await fetch('/cgi-bin/start',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body,credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось запустить Core');toast('Команда запуска отправлена');setTimeout(refresh,1800)}
- catch(e){toast(e.message);refresh()}
+ try{
+  const settings=JSON.stringify(makeSettings());
+  toast('Проверяю DNS и правила, затем запускаю Core…');
+  const enc=v=>encodeURIComponent(btoa(unescape(encodeURIComponent(v))));
+  const body='subscription='+enc(value)+'&settings='+enc(settings);
+  const r=await fetch('/cgi-bin/start',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body,credentials:'same-origin'});
+  const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось запустить Core');
+  toast('Настройки проверены, Core запускается');setTimeout(refresh,1800)
+ }catch(e){toast(e.message);refresh()}
 };
 $('stop').onclick=async()=>{try{const r=await fetch('/cgi-bin/stop',{method:'POST',credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось остановить Core');toast('Core остановлен');refresh()}catch(e){toast(e.message)}};
 $('refresh').onclick=refresh;
