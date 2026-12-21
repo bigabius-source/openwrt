@@ -10,7 +10,7 @@ if ! mkdir "$LOCK_DIR" 2>/dev/null; then
   owner="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
   case "$owner" in
     ''|*[!0-9]*) echo '{"error":"Предыдущий запуск ещё проверяется; повтори попытку через несколько секунд."}'; exit 0;;
-    *) if kill -0 "$owner" 2>/dev/null; then echo '{"error":"Core уже запускается. Дождись результата первой попытки."}'; exit 0; fi;;
+    *) if kill -0 "$owner" 2>/dev/null && [ -s "/proc/$owner/cmdline" ] && tr '\000' ' ' < "/proc/$owner/cmdline" 2>/dev/null | grep -Fq "$APP/www/cgi-bin/start"; then echo '{"error":"Core уже запускается. Дождись результата первой попытки."}'; exit 0; fi;;
   esac
   rm -f "$LOCK_DIR/pid"
   rmdir "$LOCK_DIR" 2>/dev/null || { echo '{"error":"Не удалось освободить блокировку запуска."}'; exit 0; }
