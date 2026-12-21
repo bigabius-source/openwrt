@@ -28,13 +28,21 @@ async function refreshRouterMode(){
 }
 async function refresh(){
  try{
-  const s=await api('status'),core=s.core||{},state=core.coreState||core.core_state||'STOPPED',running=state!=='STOPPED'&&state!=='';
+  const localResponse=await fetch('/cgi-bin/status',{credentials:'same-origin',cache:'no-store'});
+  if(!localResponse.ok)throw new Error('Не удалось проверить процесс Core');
+  const local=await localResponse.json();
+  let s={},apiError='';
+  try{s=await api('status')}catch(e){apiError=e.message}
+  const core=s.core||{},apiState=core.coreState||core.core_state||'';
+  const running=local.running===true;
   refreshRouterMode();
   $('state').textContent=running?'Core работает':'Core остановлен';$('dot').parentElement.classList.toggle('online',running);$('start').textContent=running?'Обновить подписку / перезапустить':'Запустить Core';
-  $('coreState').textContent=running?state:'Не запущен';$('coreMessage').textContent=running?'Получены данные от Hiddify Core':'Ожидание запуска';
-  $('process').textContent=running?'Активен':'Нет';renderServers(s.proxies||{});
+  $('coreState').textContent=running?(apiState||'Процесс запущен'):'Не запущен';
+  $('coreMessage').textContent=running?(apiError?'Процесс запущен, но API недоступен: '+apiError:'Основной процесс Hiddify Core подтверждён'):'Основной процесс Hiddify Core не запущен';
+  $('process').textContent=running?'Активен':'Нет';
+  if(s.proxies)renderServers(s.proxies);
   const lr=await fetch('/cgi-bin/log',{credentials:'same-origin'});$('logs').textContent=lr.ok?(await lr.text()):'Журнал недоступен.';
- }catch(e){$('state').textContent='Нет связи с панелью';$('coreMessage').textContent=e.message}
+ }catch(e){$('state').textContent='Ошибка проверки состояния';$('dot').parentElement.classList.remove('online');$('coreMessage').textContent=e.message}
 }
 function lines(id){return $(id).value.split(/[\r\n,]+/).map(x=>x.trim()).filter(Boolean)}
 function selectedDns(selectId,customId){return $(selectId).value==='custom'?$(customId).value.trim():$(selectId).value}
