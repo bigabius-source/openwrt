@@ -162,3 +162,4 @@ say "Панель запущена: http://$LAN_IP:8088"
 say "Логин: $AUTH_USER"; say "Пароль сохранён в $APP_DIR/access.txt."
 say "Сетевые настройки, firewall, LAN IP и WireGuard не изменялись."
 say "Прозрачная маршрутизация включается автоматически при запуске Core."
+INSTALL_SWITCHED=0
