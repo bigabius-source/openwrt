@@ -95,7 +95,7 @@ BODY='{"groupTag":"select","outboundTag":"Node"}'
 printf '%s' "$BODY" | PATH="$APP/fakebin:$PATH" QUERY_STRING=action=select REQUEST_METHOD=POST CONTENT_LENGTH="$(printf '%s' "$BODY" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/api" > /tmp/sulfat-api-select.txt
 grep -q '"ok":true' /tmp/sulfat-api-select.txt
 grep -q -- '--post-data={"groupTag":"select","outboundTag":"Node"}' "$APP/wget-args.txt"
-sh "$ROOT/www/cgi-bin/router-check" > /tmp/sulfat-router-check.json
+sh "$ROOT/www/cgi-bin/router-check" | sed '1,3d' > /tmp/sulfat-router-check.json
 python3 - <<'PY'
 import json
 d=json.load(open("/tmp/sulfat-router-check.json"))
