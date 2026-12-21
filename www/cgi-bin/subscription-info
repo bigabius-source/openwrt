@@ -2,8 +2,8 @@
 APP=/tmp/sulfat-router
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 if [ -s "$APP/subscription.txt" ]; then
-  encoded="$(base64 < "$APP/subscription.txt" | tr -d '\r\n')"
-  printf '{"subscription_b64":"%s"}\n' "$encoded"
+  value="$(cat "$APP/subscription.txt" | sed 's/\\/\\\\/g; s/"/\\"/g; :a;N;$!ba;s/\n/\\n/g')"
+  printf '{"subscription":"%s"}\n' "$value"
 else
-  printf '{"subscription_b64":""}\n'
+  printf '{"subscription":""}\n'
 fi
