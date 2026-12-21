@@ -75,7 +75,7 @@ disable_router() {
       ;;
     esac
   fi
-  APP="$APP" sh "$APP/router-host-state.sh" restore >/dev/null 2>&1 || true
+  APP="$APP" sh "$APP/router-host-state.sh" restore >/dev/null 2>&1 || return 1
   tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
   sh "$RUNTIME" cleanup "$tun" >/dev/null 2>&1 || true
   rm -f "$APP/router.mode" "$APP/router.tun" "$APP/router-watchdog.pid" "$APP/tun.before"
