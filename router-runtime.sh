@@ -7,7 +7,12 @@ log_router() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo
 
 prepare_router_path() {
   mkdir -p "$APP/bin"
-  for dir in /bin /usr/bin /sbin /usr/sbin; do
+  if [ -n "\${ROUTER_PATH_SOURCE_DIRS:-}" ]; then
+    set -- $ROUTER_PATH_SOURCE_DIRS
+  else
+    set -- /bin /usr/bin /sbin /usr/sbin
+  fi
+  for dir do
     [ -d "$dir" ] || continue
     for src in "$dir"/*; do
       [ -x "$src" ] && [ ! -d "$src" ] || continue
