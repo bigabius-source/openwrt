@@ -31,6 +31,11 @@
           <div class="statline"><span>Процесс</span><b id="process">—</b></div>
           <div class="statline"><span>Режим</span><b>Локальный прокси</b></div>
         </article>
+        <article class="card wide router-card">
+          <div class="card-head"><div><div class="eyebrow">ПРОЗРАЧНАЯ МАРШРУТИЗАЦИЯ</div><h2>Проверка готовности роутера</h2></div><button class="ghost" id="routerCheck">Проверить</button></div>
+          <p class="hint">Проверка только читает состояние системы. Firewall, маршруты и настройки OpenWrt не изменяются. Сам режим пока выключен — сначала подготовим безопасный откат.</p>
+          <div id="routerCheckResult" class="router-check-result">Проверка ещё не выполнялась.</div>
+        </article>
         <article class="card wide settings-card">
           <div class="card-head"><div><div class="eyebrow">DNS</div><h2>DNS-серверы</h2></div><span class="tag">НАСТРОЙКИ CORE</span></div>
           <div class="settings-grid">
