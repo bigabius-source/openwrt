@@ -1,12 +1,13 @@
 #!/bin/sh
 APP=/tmp/sulfat-router
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
-[ "${REQUEST_METHOD:-GET}" = POST ] && [ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Требуется защищённый POST-запрос."}'; exit 0; }
+[ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется POST-запрос."}'; exit 0; }
 len="${CONTENT_LENGTH:-0}"
 case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный запрос"}'; exit 0;; esac
 [ "$len" -gt 0 ] && [ "$len" -le 16384 ] || { echo '{"error":"Размер запроса должен быть от 1 байта до 16 КиБ"}'; exit 0; }
 body="$(dd bs=1 count="$len" 2>/dev/null)"
-case "$body" in subscription=*) encoded="${body#subscription=}";; *) echo '{"error":"Не найдена ссылка подписки"}'; exit 0;; esac
+case "$body" in action=1\&subscription=*) encoded="${body#action=1\&subscription=}";; subscription=*) [ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Нет маркера защищённого действия"}'; exit 0; }; encoded="${body#subscription=}";; *) echo '{"error":"Не найдена ссылка подписки"}'; exit 0;; esac
+[ -n "${HTTP_ORIGIN:-}" ] && [ "$HTTP_ORIGIN" = "http://${HTTP_HOST:-}" ] || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }
 subscription="$(printf '%b' "$(printf '%s' "$encoded" | sed 's/+/ /g; s/%/\\x/g')")"
 case "$subscription" in http://*|https://*) ;; *) echo '{"error":"Для сохранения нужна ссылка http:// или https://"}'; exit 0;; esac
 case "$subscription" in *'
