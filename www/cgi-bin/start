@@ -16,7 +16,7 @@ if ! mkdir "$LOCK_DIR" 2>/dev/null; then
   rmdir "$LOCK_DIR" 2>/dev/null || { echo '{"error":"Не удалось освободить блокировку запуска."}'; exit 0; }
   mkdir "$LOCK_DIR" 2>/dev/null || { echo '{"error":"Запуск уже выполняется. Повтори попытку позже."}'; exit 0; }
 fi
-printf '%s\n' "$" > "$LOCK_DIR/pid"
+printf '%s\n' "$$" > "$LOCK_DIR/pid"
 trap 'rm -f "$LOCK_DIR/pid"; rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
 [ ! -s "$APP/router.mode" ] && [ ! -s "$APP/router-host.before" ] && [ ! -s "$APP/router-endpoints.json" ] || { echo '{"error":"Сначала штатно останови прозрачный режим и очисти состояние Core."}'; exit 0; }
 [ -x "$APP/hiddify-core" ] || { echo '{"error":"Hiddify Core не найден. Повторно запусти install.sh."}'; exit 0; }
