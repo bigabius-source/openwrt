@@ -9,8 +9,8 @@ The repository now contains an initial runtime bootstrap and a separate dark web
 Implemented in this snapshot:
 - runtime bootstrap downloads the Hiddify Core Linux x86_64 musl release and panel files;
 - BusyBox HTTP server and CGI endpoints run from `/tmp`, bound to the configured LAN IPv4 address;
-- subscription URL entry in the web panel;
-- start/stop controls and process/log status;
+- subscription URL entry in the web panel, restored from `/tmp` after a panel reload;
+- start/stop controls, process/log status, and a manual subscription refresh/restart action;
 - live proxy-group/server list, server selection, and latency-test controls through Hiddify Core's local gRPC web API;
 - separate remote DNS (through the selected proxy) and direct DNS settings;
 - RU Direct rules for Russian domains and IP ranges, plus manual domain/IP overrides for direct and proxy routing;
@@ -20,7 +20,6 @@ Implemented in this snapshot:
 - initial Core launch is deliberately **proxy-only**. It does not enable transparent router mode or modify firewall, DNS, LAN addressing, UCI, or persistent storage.
 
 Not implemented yet:
-- a manual refresh button for individual share links;
 - transparent router mode with verified rollback;
 - end-to-end validation on the target router.
 
