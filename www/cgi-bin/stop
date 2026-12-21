@@ -1,6 +1,6 @@
 #!/bin/sh
 APP=/tmp/sulfat-router
-if [ -s "$APP/router.mode" ] || [ -s "$APP/router.tun" ] || [ -s "$APP/router-watchdog.pid" ]; then QUERY_STRING=action=disable REQUEST_METHOD=POST sh "$APP/www/cgi-bin/router-mode" >/dev/null 2>&1 || true; fi
+if [ -s "$APP/router.mode" ] || [ -s "$APP/router.tun" ] || [ -s "$APP/router-watchdog.pid" ]; then QUERY_STRING=action=disable REQUEST_METHOD=POST HTTP_X_SULFAT_ACTION=1 sh "$APP/www/cgi-bin/router-mode" >/dev/null 2>&1 || true; fi
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 # Notify the Core control API first so its live status changes to STOPPED.
 wget -qO- -T 5 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop >/dev/null 2>&1 || true
