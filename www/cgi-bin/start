@@ -4,7 +4,7 @@ APP=/tmp/sulfat-router
 trap '' HUP
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 [ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется POST-запрос."}'; exit 0; }
-[ ! -s "$APP/router.mode" ] || { echo '{"error":"Сначала отключи прозрачный режим, затем меняй подписку или настройки."}'; exit 0; }
+[ ! -s "$APP/router.mode" ] && [ ! -s "$APP/router-host.before" ] || { echo '{"error":"Сначала штатно останови прозрачный режим и очисти состояние Core."}'; exit 0; }
 [ -x "$APP/hiddify-core" ] || { echo '{"error":"Hiddify Core не найден. Повторно запусти install.sh."}'; exit 0; }
 len="${CONTENT_LENGTH:-0}"
 case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный запрос"}'; exit 0;; esac
@@ -127,6 +127,10 @@ case "$subscription" in
     ;;
 esac
 
+if [ "$ROUTER_MODE" -eq 1 ]; then
+  [ -x "$APP/router-host-state.sh" ] || { echo '{"error":"Не найден модуль резервирования sysctl. Повтори установку Sulfat."}'; exit 0; }
+  APP="$APP" sh "$APP/router-host-state.sh" snapshot || { echo '{"error":"Не удалось сохранить исходные IPv4/IPv6 sysctl. Прозрачный режим не запущен."}'; exit 0; }
+fi
 if [ "$OLD_RUNNING" -eq 1 ]; then
   wget -qO- -T 5 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop >/dev/null 2>&1 || true
   oldpid="$(cat "$APP/core.pid")"
@@ -209,6 +213,7 @@ if [ "$ROUTER_MODE" -eq 1 ]; then
       exit 0
     fi
   fi
+  APP="$APP" sh "$APP/router-host-state.sh" restore >/dev/null 2>&1 || true
   tun="${tun:-$(cat "$APP/router.tun" 2>/dev/null || true)}"
   [ -n "$tun" ] && APP="$APP" sh "$APP/router-runtime.sh" cleanup "$tun" >/dev/null 2>&1 || true
   rm -f "$APP/router.mode" "$APP/router.tun" "$APP/router-watchdog.pid"
