@@ -3,8 +3,8 @@
 set -eu
 trap '' HUP
 APP_DIR="/tmp/sulfat-router"
-STAGE_DIR="/tmp/sulfat-router.stage.$"
-OLD_DIR="/tmp/sulfat-router.previous.$"
+STAGE_DIR="/tmp/sulfat-router.stage.$$"
+OLD_DIR="/tmp/sulfat-router.previous.$$"
 cleanup_stage() { [ ! -d "$STAGE_DIR" ] || rm -rf "$STAGE_DIR"; }
 trap cleanup_stage EXIT
 CORE_VERSION="v6.1.1"
