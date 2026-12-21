@@ -57,7 +57,15 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 [ -n "$out" ] || exit 1
-printf 'vless://relay-test\\n' > "$out"
+case "$*" in
+  */api/status*)
+    grep -q 'FAIL_RUN' /tmp/sulfat-router/settings.json && exit 1
+    printf '{"core":{"coreState":"STARTED"},"proxies":{"items":[]}}\\n' > "$out"
+    ;;
+  *)
+    printf 'vless://relay-test\\n' > "$out"
+    ;;
+esac
 EOF
 chmod 0755 "$APP/fakebin/wget"
 EXPECTED='https://example.com/sub?token=abc+/='
