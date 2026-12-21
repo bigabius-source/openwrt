@@ -132,8 +132,9 @@ wget -q -O /dev/null http://127.0.0.1:18088/api/status || die "Локальны�
 AUTH_USER="sulfat"
 AUTH_PASS="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
 [ "${#AUTH_PASS}" -ge 32 ] || die "Не удалось создать пароль панели."
-AUTH_HASH="$("$HTTPD_KIND" -m "$AUTH_PASS" 2>/dev/null || true)"
-if [ "$HTTPD_KIND" = "uhttpd" ]; then
+if [ "$HTTPD_KIND" = "busybox" ]; then
+  AUTH_HASH="$(httpd -m "$AUTH_PASS" 2>/dev/null || true)"
+else
   AUTH_HASH="$(uhttpd -m "$AUTH_PASS" 2>/dev/null || true)"
 fi
 case "$AUTH_HASH" in \$1\$*) AUTH_SECRET="$AUTH_HASH";; *) AUTH_SECRET="$AUTH_PASS";; esac
