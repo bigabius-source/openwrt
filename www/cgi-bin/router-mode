@@ -32,13 +32,10 @@ stop_core() {
     cmdline="$(tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)"
     case "$cmdline" in *"$APP/hiddify-core"*)
       wget -qO- -T 5 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop >/dev/null 2>&1 || true
-      kill "$pid" 2>/dev/null || true
+      if [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core"; then kill "$pid" 2>/dev/null || true; fi
       n=0
-      while kill -0 "$pid" 2>/dev/null && [ "$n" -lt 8 ]; do sleep 1; n=$((n+1)); done
-      if kill -0 "$pid" 2>/dev/null; then
-        cmdline="$(tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)"
-        case "$cmdline" in *"$APP/hiddify-core"*) kill -9 "$pid" 2>/dev/null || true;; esac
-      fi
+      while kill -0 "$pid" 2>/dev/null && [ "$n" -lt 8 ] && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core"; do sleep 1; n=$((n+1)); done
+      if kill -0 "$pid" 2>/dev/null && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core"; then kill -9 "$pid" 2>/dev/null || true; fi
       ;;
     esac
   fi
@@ -111,7 +108,12 @@ WAS_RUNNING=0
 if [ -s "$APP/core.pid" ]; then
   oldpid="$(cat "$APP/core.pid" 2>/dev/null || true)"
   case "$oldpid" in ''|*[!0-9]*) rm -f "$APP/core.pid";; *)
-    if kill -0 "$oldpid" 2>/dev/null; then WAS_RUNNING=1; stop_core; fi
+    if kill -0 "$oldpid" 2>/dev/null && [ -r "/proc/$oldpid/cmdline" ] && tr '\000' ' ' < "/proc/$oldpid/cmdline" | grep -Fq "$APP/hiddify-core"; then
+      WAS_RUNNING=1
+      stop_core
+    else
+      rm -f "$APP/core.pid"
+    fi
     ;;
   esac
 fi
