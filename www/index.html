@@ -31,6 +31,23 @@
           <div class="statline"><span>Процесс</span><b id="process">—</b></div>
           <div class="statline"><span>Режим</span><b>Локальный прокси</b></div>
         </article>
+        <article class="card wide settings-card">
+          <div class="card-head"><div><div class="eyebrow">DNS</div><h2>DNS-серверы</h2></div><span class="tag">НАСТРОЙКИ CORE</span></div>
+          <div class="settings-grid">
+            <div><label for="remoteDns">Удалённый DNS — через прокси</label><select id="remoteDns"><option value="https://1.1.1.1/dns-query">Cloudflare DoH</option><option value="https://8.8.8.8/dns-query">Google DoH (8.8.8.8)</option><option value="https://dns.quad9.net/dns-query">Quad9 DoH</option><option value="https://dns.adguard-dns.com/dns-query">AdGuard DoH</option><option value="custom">Свой адрес…</option></select><input id="remoteDnsCustom" class="custom-dns" placeholder="https://dns.example/dns-query" hidden></div>
+            <div><label for="directDns">Прямой DNS — для RU Direct</label><select id="directDns"><option value="1.1.1.1">Cloudflare (1.1.1.1)</option><option value="8.8.8.8">Google (8.8.8.8)</option><option value="9.9.9.9">Quad9 (9.9.9.9)</option><option value="94.140.14.14">AdGuard (94.140.14.14)</option><option value="local">Системный DNS роутера</option><option value="custom">Свой адрес…</option></select><input id="directDnsCustom" class="custom-dns" placeholder="1.1.1.1 или https://…" hidden></div>
+          </div>
+          <div class="divider-line"></div>
+          <div class="card-head"><div><div class="eyebrow">МАРШРУТИЗАЦИЯ</div><h2>RU Direct и личные правила</h2></div><span class="tag">ПОРЯДОК ПРИОРИТЕТА</span></div>
+          <p class="hint">По умолчанию российские домены и IP идут напрямую, остальное — через выбранный прокси. Личные правила прокси имеют приоритет над RU Direct.</p>
+          <div class="settings-grid">
+            <div><label for="proxyDomains">Всегда через Sulfat — домены</label><textarea id="proxyDomains" rows="4" placeholder="youtube.com&#10;google.com&#10;example.org"></textarea></div>
+            <div><label for="proxyIps">Всегда через Sulfat — IP/CIDR</label><textarea id="proxyIps" rows="4" placeholder="203.0.113.10&#10;198.51.100.0/24"></textarea></div>
+            <div><label for="directDomains">Всегда напрямую — домены</label><textarea id="directDomains" rows="4" placeholder="example.ru&#10;intranet.example"></textarea></div>
+            <div><label for="directIps">Всегда напрямую — IP/CIDR</label><textarea id="directIps" rows="4" placeholder="192.0.2.10&#10;192.0.2.0/24"></textarea></div>
+          </div>
+          <p class="hint">Домены вводи по одному на строку. IP можно указывать адресом или сетью CIDR. Настройки применяются при запуске или перезапуске Core.</p>
+        </article>
         <article class="card wide servers-card">
           <div class="card-head"><div><div class="eyebrow">ВЫБОР МАРШРУТА</div><h2>Серверы и группы</h2></div><button class="ghost" id="testAll">Проверить задержку</button></div>
           <div id="servers" class="servers"><p class="muted">Добавь подписку и запусти Core, чтобы загрузить список серверов.</p></div>
