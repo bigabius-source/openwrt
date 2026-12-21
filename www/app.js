@@ -36,20 +36,20 @@ async function refresh(){
   const lr=await fetch('/cgi-bin/log',{credentials:'same-origin'});$('logs').textContent=lr.ok?(await lr.text()):'Журнал недоступен.';
  }catch(e){$('state').textContent='Нет связи с панелью';$('coreMessage').textContent=e.message}
 }
-function lines(id){return $(id).value.split(/[\\r\\n,]+/).map(x=>x.trim()).filter(Boolean)}
+function lines(id){return $(id).value.split(/[\r\n,]+/).map(x=>x.trim()).filter(Boolean)}
 function selectedDns(selectId,customId){return $(selectId).value==='custom'?$(customId).value.trim():$(selectId).value}
 function makeSettings(){
  const remote=selectedDns('remoteDns','remoteDnsCustom'),direct=selectedDns('directDns','directDnsCustom');
  if(!remote||!direct)throw new Error('Укажи оба DNS-сервера');
  const proxyDomains=lines('proxyDomains'),proxyIps=lines('proxyIps'),directDomains=lines('directDomains'),directIps=lines('directIps');
- for(const [label,items] of [['Домены прокси',proxyDomains],['IP прокси',proxyIps],['Домены direct',directDomains],['IP direct',directIps]])if(items.some(x=>/\\s/.test(x)))throw new Error(label+': одна запись на строку, без пробелов');
+ for(const [label,items] of [['Домены прокси',proxyDomains],['IP прокси',proxyIps],['Домены direct',directDomains],['IP direct',directIps]])if(items.some(x=>/\s/.test(x)))throw new Error(label+': одна запись на строку, без пробелов');
  const rules=[
   {list_order:1,enabled:true,name:'Локальные имена напрямую',outbound:'direct',domain_suffixes:['lan','local','home.arpa']},
   {list_order:2,enabled:true,name:'Локальные сети напрямую',outbound:'direct',ip_cidrs:['10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','127.0.0.0/8','169.254.0.0/16','100.64.0.0/10','::1/128','fc00::/7','fe80::/10','ff00::/8']},
   {list_order:5,enabled:true,name:'Sulfat — вручную через прокси',outbound:'proxy',domain_suffixes:proxyDomains,ip_cidrs:proxyIps},
   {list_order:10,enabled:true,name:'RU Direct',outbound:'direct',rule_set:['https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geosite-ru.srs','https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geoip-ru.srs']},
   {list_order:20,enabled:true,name:'Sulfat — вручную напрямую',outbound:'direct',domain_suffixes:directDomains,ip_cidrs:directIps}
- ].filter(rule=>rule.rule_set||rule.domain_suffixes.length||rule.ip_cidrs.length);
+ ].filter(rule=>rule.rule_set?.length||rule.domain_suffixes?.length||rule.ip_cidrs?.length);
  return {'remote-dns-address':remote,'direct-dns-address':direct,'remote-dns-domain-strategy':'prefer_ipv4','direct-dns-domain-strategy':'prefer_ipv4','route-rule':{rules}};
 }
 $('remoteDns').onchange=()=>{$('remoteDnsCustom').hidden=$('remoteDns').value!=='custom'};
