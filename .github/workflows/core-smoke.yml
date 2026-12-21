@@ -24,16 +24,17 @@ jobs:
           test -n "$CORE"
           chmod 0755 "$CORE"
           echo "$CORE" > /tmp/hiddify-core-path
-      - name: Verify required Core commands
+      - name: Verify Core version and commands
         run: |
           set -eu
           CORE="$(cat /tmp/hiddify-core-path)"
           "$CORE" version | tee /tmp/core-version.txt
-          grep -q 'hiddify-core version 6.1.1' /tmp/core-version.txt
-          "$CORE" run --help >/tmp/run-help.txt
-          "$CORE" grpcweb --help >/tmp/grpcweb-help.txt
+          grep -Eq 'hiddify-core version v?6\.1\.1' /tmp/core-version.txt
+          "$CORE" run --help >/tmp/run-help.txt 2>&1
+          "$CORE" grpcweb --help >/tmp/grpcweb-help.txt 2>&1
           grep -q -- '--router' /tmp/run-help.txt
           grep -q -- '--listen' /tmp/grpcweb-help.txt
+          echo "Core version and required flags verified."
       - name: Verify subscription parser
         run: |
           set -eu
