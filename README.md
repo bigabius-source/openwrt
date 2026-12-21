@@ -4,12 +4,15 @@ Standalone Sulfat web application for OpenWrt 25.12+ (x86_64), using Hiddify Cor
 
 ## Current development snapshot
 
-The repository now contains an initial runtime bootstrap and a separate dark web panel. This is an **early development build**, not yet a production-ready router replacement.
+The repository contains a standalone runtime bootstrap and a responsive, section-based web panel. This remains a development build until transparent routing is fully validated on the target router.
 
 Implemented in this snapshot:
 - runtime bootstrap downloads the Hiddify Core Linux x86_64 musl release and panel files;
 - Web server uses the BusyBox `httpd` applet when available, otherwise the already-installed OpenWrt `uhttpd`; CGI endpoints and its temporary auth configuration run from `/tmp`, bound to the configured LAN IPv4 address. The installer does not install packages;
 - subscription URL entry in the web panel, restored from `/tmp` after a panel reload;
+- responsive panel navigation with Overview, Connection, DNS & Routes, Servers, and System/Logs sections; panel assets are self-hosted with no external font/CDN dependency;
+- restoration of the last successfully applied DNS and manual route lists from the temporary Core settings file after a page reload;
+- panel-only updater (`update-panel.sh`) that refreshes the web UI without stopping Core or deleting subscription, credentials, settings, or logs;
 - start/stop controls, process/log status, and a manual subscription refresh/restart action;
 - live proxy-group/server list, server selection, and latency-test controls through Hiddify Core's local gRPC web API;
 - separate remote DNS (through the selected proxy) and direct DNS settings;
@@ -33,7 +36,11 @@ Run as root on OpenWrt 25.12+ x86_64:
 wget -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh && sh /tmp/sulfat-router-install.sh
 ```
 
-The installer prints the panel URL and temporary login/password after startup. It reads the existing LAN IPv4 address; it does not change it. The bootstrap downloads the official Hiddify Core `v6.1.1` musl x86_64 archive and places the runtime under `/tmp/sulfat-router`.
+The installer prints the panel URL and temporary login/password after startup. It reads the existing LAN IPv4 address; it does not change it. The bootstrap downloads the official Hiddify Core `v6.1.1` musl x86_64 archive and places the runtime under `/tmp/sulfat-router`. For a panel-only refresh that must preserve an active Core process and its temporary data, use `update-panel.sh` instead of rerunning the full installer:
+
+```sh
+wget -O /tmp/sulfat-router-update-panel.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/update-panel.sh && sh /tmp/sulfat-router-update-panel.sh
+```
 
 ## Runtime and persistence
 

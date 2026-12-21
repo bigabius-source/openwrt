@@ -69,6 +69,15 @@ case "$args" in
 esac
 EOF
 chmod 0755 "$APP/fakebin/wget"
+cat > "$APP/fakebin/sleep" <<'EOF'
+#!/bin/sh
+# Keep production's 20-second wait in the code, but don't waste CI time waiting.
+parent="$(tr '\000' ' ' < "/proc/$PPID/cmdline" 2>/dev/null || true)"
+case "$parent" in *www/cgi-bin/start*) [ "${1:-}" = 20 ] && exit 0;; esac
+exec /bin/sleep "$@"
+EOF
+chmod 0755 "$APP/fakebin/sleep"
+grep -q 'sleep 20' "$ROOT/www/cgi-bin/start"
 EXPECTED='https://example.com/sub?token=abc+/='
 SETTINGS='{"remote-dns-address":"https://1.1.1.1/dns-query","direct-dns-address":"1.1.1.1","route-rule":{"rules":[{"list_order":10,"enabled":true,"name":"RU Direct","outbound":"direct","rule_set":["https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geosite-ru.srs","https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geoip-ru.srs"]}]}}'
 PAYLOAD="$(EXPECTED="$EXPECTED" SETTINGS="$SETTINGS" python3 -c 'import base64,os,urllib.parse; print(urllib.parse.urlencode({"subscription":os.environ["EXPECTED"],"settings":os.environ["SETTINGS"]}))')"
@@ -92,7 +101,7 @@ OLD_SETTINGS="$(cat "$APP/settings.json")"
 OLD_SOURCE="$(cat "$APP/subscription-source.txt")"
 INVALID='INVALID'
 BAD_PAYLOAD="$(INVALID="$INVALID" EXPECTED="$EXPECTED" python3 -c 'import base64,os,urllib.parse; print(urllib.parse.urlencode({"subscription":os.environ["EXPECTED"],"settings":os.environ["INVALID"]}))')"
-printf '%s' "$BAD_PAYLOAD" | REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$BAD_PAYLOAD" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-invalid-response.txt
+printf '%s' "$BAD_PAYLOAD" | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$BAD_PAYLOAD" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-invalid-response.txt
 grep -q '"error"' /tmp/sulfat-invalid-response.txt
 [ "$(cat "$APP/core.pid")" = "$OLD_PID" ]
 [ "$(cat "$APP/settings.json")" = "$OLD_SETTINGS" ]

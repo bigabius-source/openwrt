@@ -14,6 +14,7 @@ jobs:
       - name: Check shell scripts
         run: |
           sh -n install.sh
+          sh -n update-panel.sh
           sh -n router-runtime.sh
           sh -n www/cgi-bin/status
           sh -n www/cgi-bin/api
@@ -24,11 +25,14 @@ jobs:
           sh -n www/cgi-bin/router-check
           sh -n www/cgi-bin/router-mode
           sh -n www/cgi-bin/subscription-info
+          sh -n www/cgi-bin/panel-settings
           sh -n tests/cgi-smoke.sh
           if grep -R -n 'nohup' install.sh router-runtime.sh www/cgi-bin; then echo 'Unexpected nohup dependency'; exit 1; fi
       - name: Test runtime-only router firewall helpers
         run: sh tests/router-runtime-smoke.sh
-      - name: Check panel JavaScript
-        run: node --check www/app.js
+      - name: Check panel JavaScript and structure
+        run: |
+          node --check www/app.js
+          python3 tests/panel-smoke.py
       - name: Exercise CGI subscription launch
         run: sh tests/cgi-smoke.sh

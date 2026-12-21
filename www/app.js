@@ -43,6 +43,8 @@ async function refresh(){
  let s={},apiError='';
  try{s=await api('status')}catch(e){apiError=e.message}
  const running=local?.running===true;
+ const overviewStatus=$('overviewStatus');
+ if(overviewStatus){overviewStatus.textContent=running?'РАБОТАЕТ':local?'ОСТАНОВЛЕН':'НЕТ СВЯЗИ';overviewStatus.classList.toggle('status-live',running);}
  if(local){
   $('state').textContent=running?'Core работает':'Core остановлен';
   $('dot').parentElement.classList.toggle('online',running);
@@ -134,3 +136,54 @@ async function restoreSubscription(){
 restoreSubscription();
 refresh();
 setInterval(refresh,5000);
+
+const viewTitles={overview:'Обзор',connection:'Подключение',routes:'DNS и маршруты',servers:'Серверы',system:'Система и логи'};
+function activateView(name){
+ if(!viewTitles[name])name='overview';
+ document.querySelectorAll('[data-view-panel]').forEach(panel=>{
+  const active=panel.dataset.viewPanel===name;
+  panel.hidden=!active;
+  panel.classList.toggle('active',active);
+ });
+ document.querySelectorAll('[data-view-target]').forEach(button=>{
+  const active=button.dataset.viewTarget===name;
+  button.classList.toggle('active',active);
+  if(button.classList.contains('nav-item')){
+   if(active)button.setAttribute('aria-current','page');
+   else button.removeAttribute('aria-current');
+  }
+ });
+ const title=$('currentSection');if(title)title.textContent=viewTitles[name];
+}
+document.addEventListener('click',event=>{
+ const target=event.target.closest('[data-view-target]');
+ if(!target)return;
+ event.preventDefault();
+ activateView(target.dataset.viewTarget);
+});
+async function restorePanelSettings(){
+ try{
+  const response=await fetch('/cgi-bin/panel-settings',{credentials:'same-origin',cache:'no-store'});
+  if(!response.ok)return;
+  const settings=await response.json();
+  const setDns=(selectId,customId,value)=>{
+   if(typeof value!=='string'||!value)return;
+   const select=$(selectId),custom=$(customId);
+   const exists=Array.from(select.options).some(option=>option.value===value);
+   if(exists){select.value=value;custom.hidden=true;}
+   else{select.value='custom';custom.value=value;custom.hidden=false;}
+  };
+  setDns('remoteDns','remoteDnsCustom',settings['remote-dns-address']);
+  setDns('directDns','directDnsCustom',settings['direct-dns-address']);
+  const rules=settings['route-rule']?.rules||[];
+  const proxy=rules.find(rule=>rule.name==='Sulfat — вручную через прокси');
+  const direct=rules.find(rule=>rule.name==='Sulfat — вручную напрямую');
+  $('proxyDomains').value=(proxy?.domain_suffixes||[]).join('\n');
+  $('proxyIps').value=(proxy?.ip_cidrs||[]).join('\n');
+  $('directDomains').value=(direct?.domain_suffixes||[]).join('\n');
+  $('directIps').value=(direct?.ip_cidrs||[]).join('\n');
+ }catch(error){/* Settings are optional until the first successful profile start. */}
+}
+const refreshLogsButton=$('refreshLogs');if(refreshLogsButton)refreshLogsButton.onclick=refresh;
+activateView('overview');
+restorePanelSettings();

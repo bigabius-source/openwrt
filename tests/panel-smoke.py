@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+from html.parser import HTMLParser
+from pathlib import Path
+import re
+
+root = Path(__file__).resolve().parents[1]
+html = (root / "www/index.html").read_text(encoding="utf-8")
+js = (root / "www/app.js").read_text(encoding="utf-8")
+css = (root / "www/style.css").read_text(encoding="utf-8")
+
+class PanelParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.ids = []
+        self.targets = set()
+        self.panels = set()
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if "id" in attrs:
+            self.ids.append(attrs["id"])
+        if "data-view-target" in attrs:
+            self.targets.add(attrs["data-view-target"])
+        if "data-view-panel" in attrs:
+            self.panels.add(attrs["data-view-panel"])
+
+parser = PanelParser()
+parser.feed(html)
+duplicates = sorted({item for item in parser.ids if parser.ids.count(item) > 1})
+assert not duplicates, f"Duplicate HTML ids: {duplicates}"
+missing = sorted(set(re.findall(r"\$\('([^']+)'\)", js)) - set(parser.ids))
+assert not missing, f"app.js references missing HTML ids: {missing}"
+assert parser.targets == parser.panels, f"Navigation targets do not match views: {parser.targets ^ parser.panels}"
+assert not re.search(r"@import\s+url\(", css, re.I), "Panel CSS must not depend on remote imports"
+assert "/tmp/sulfat-router" in html, "Panel must communicate temporary-runtime architecture"
+assert "panel-settings" in js, "Panel must restore last applied runtime settings"
+print("Panel structure, navigation, DOM references and offline asset checks passed.")
