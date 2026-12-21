@@ -2,6 +2,7 @@
 # Runtime-only helpers for Sulfat. IPv6 is intentionally outside Sulfat ownership.
 APP="${APP:-/tmp/sulfat-router}"
 LOG="$APP/router-mode.log"
+TUN_SYSFS="${TUN_SYSFS:-/sys/class/net}"
 
 log_router() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo router)" "$*" >> "$LOG"; }
 
@@ -38,7 +39,7 @@ check_route_collisions() {
 }
 
 detect_tun_interface() {
-  for entry in /sys/class/net/*/tun_flags; do
+  for entry in "$TUN_SYSFS"/*/tun_flags; do
     [ -r "$entry" ] || continue
     dir="${entry%/tun_flags}"; printf '%s\n' "${dir##*/}"; return 0
   done
@@ -77,8 +78,9 @@ cleanup_fw4_rules() {
 
 core_matches() {
   pid="$1"; [ -r "/proc/$pid/cmdline" ] || return 1
-  tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -Fq "$APP/hiddify-core" &&
-    tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -Fq -- "--router"
+  cmdline="$(tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)"
+  case "$cmdline" in *"$APP/hiddify-core"*run*"$APP/settings.json"*) ;; *) return 1;; esac
+  grep -Eq '"router-mode"[[:space:]]*:[[:space:]]*true' "$APP/settings.json" 2>/dev/null
 }
 
 router_watch() {
@@ -86,7 +88,7 @@ router_watch() {
   while kill -0 "$core_pid" 2>/dev/null && core_matches "$core_pid"; do
     if [ ! -r "/sys/class/net/$tun/tun_flags" ]; then
       log_router "Core TUN interface disappeared; stopping router-mode Core"
-      if core_matches "$core_pid"; then kill "$core_pid" 2>/dev/null || true; fi
+      if core_matches "$core_pid"; then kill -INT "$core_pid" 2>/dev/null || true; fi
       break
     fi
     retries=0
@@ -108,6 +110,7 @@ router_watch() {
 
 case "${1:-}" in
   prepare-path) prepare_router_path ;;
+  detect) detect_tun_interface ;;
   ensure) ensure_fw4_rules "$2" ;;
   preflight) check_route_collisions ;;
   cleanup) cleanup_fw4_rules "$2" ;;
