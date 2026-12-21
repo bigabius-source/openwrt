@@ -1,0 +1,45 @@
+#!/bin/sh
+APP=/tmp/sulfat-router
+printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+echo '========== SULFAT DIAGNOSTICS =========='
+echo "Time: $(date 2>/dev/null)"
+echo "Kernel: $(uname -a 2>/dev/null)"
+echo "OpenWrt: $(. /etc/openwrt_release 2>/dev/null; echo "${DISTRIB_DESCRIPTION:-unknown}")"
+echo
+echo '========== PROCESS STATE =========='
+for name in hiddify-core grpcweb panel subscription-httpd; do
+  echo "--- $name ---"
+  case "$name" in
+    hiddify-core) pattern="$APP/hiddify-core";;
+    grpcweb) pattern="$APP/hiddify-core grpcweb";;
+    panel) pattern="$APP/www";;
+    subscription-httpd) pattern="$APP/www";;
+  esac
+  found=0
+  for f in /proc/[0-9]*/cmdline; do
+    [ -r "$f" ] || continue
+    cmd="$(tr '\000' ' ' < "$f" 2>/dev/null)"
+    case "$cmd" in *"$pattern"*) echo "PID ${f#/proc/}" | sed 's#/cmdline##'; found=1;; esac
+  done
+  [ "$found" = 1 ] || echo 'not found'
+done
+echo
+echo '========== LISTENING PORTS =========='
+if command -v netstat >/dev/null 2>&1; then netstat -lntp 2>&1 | grep -E '(:8088|:18088|:17078|:18089|Proto)' || true
+elif command -v ss >/dev/null 2>&1; then ss -lntp 2>&1 | grep -E '(:8088|:18088|:17078|:18089|State)' || true
+else echo 'netstat/ss unavailable'; fi
+echo
+echo '========== CORE API PROBE =========='
+wget -S -O /tmp/sulfat-diag-api.$$ -T 4 http://127.0.0.1:18088/api/status 2>&1 | tail -n 12
+[ ! -f /tmp/sulfat-diag-api.$$ ] || { head -c 4000 /tmp/sulfat-diag-api.$$; rm -f /tmp/sulfat-diag-api.$$; }
+echo
+for spec in 'core.log:120' 'grpcweb.log:80' 'validate.log:100' 'router-mode.log:80' 'stop-api.log:40'; do
+  file="${spec%%:*}"; count="${spec#*:}"
+  echo
+  echo "========== $file (last $count lines) =========="
+  if [ -s "$APP/$file" ]; then
+    tail -n "$count" "$APP/$file" | sed -E 's#(https?://[^[:space:]?]+)\?[^[:space:]]+#\1?[REDACTED]#g; s#(password|token|secret)=([^&[:space:]]+)#\1=[REDACTED]#Ig'
+  else echo '(empty or absent)'; fi
+done
+echo
+echo '========== END =========='
