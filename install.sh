@@ -7,7 +7,7 @@ trap '' HUP
 
 APP_DIR="/tmp/sulfat-router"
 CORE_VERSION="v6.1.1"
-CORE_URL="https://github.com/bigabius-source/openwrt/releases/download/hiddify-core-${CORE_VERSION}/hiddify-core-linux-amd64-musl.tar.gz"
+CORE_URL="https://api.github.com/repos/bigabius-source/openwrt/releases/assets/914538586"
 CORE_SHA256="51ebaf9f7bd3b7dbaf67f23fb4f027228f8ea25d6a8d230efbb09d21ea25f7fb"
 REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/main"
 
@@ -70,7 +70,7 @@ mkdir -p "$APP_DIR/www/cgi-bin" "$APP_DIR/work" "$APP_DIR/data"
 cd "$APP_DIR"
 
 say "Загружаю Hiddify Core $CORE_VERSION (musl x86_64)…"
-wget -q -O core.tar.gz "$CORE_URL" || die "Не удалось скачать Hiddify Core из Releases Sulfat."
+wget -q --header="Accept: application/octet-stream" -O core.tar.gz "$CORE_URL" || die "Не удалось скачать Hiddify Core через GitHub API."
 CORE_ACTUAL_SHA256="$(sha256sum core.tar.gz | cut -d " " -f 1)"
 [ "$CORE_ACTUAL_SHA256" = "$CORE_SHA256" ] || die "SHA-256 Hiddify Core не совпадает; архив удалён."
 tar -tzf core.tar.gz >/dev/null 2>&1 || die "Архив Hiddify Core повреждён."
