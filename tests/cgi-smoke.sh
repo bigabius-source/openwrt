@@ -23,6 +23,23 @@ grep -qx -- '-D' "$APP/core-args.txt"
 [ "$(sed -n '3p' "$APP/core-args.txt")" = 'run' ]
 [ "$(sed -n '4p' "$APP/core-args.txt")" = '-c' ]
 [ "$(sed -n '5p' "$APP/core-args.txt")" = "$APP/subscription.txt" ]
+mkdir -p "$APP/fakebin"
+cat > "$APP/fakebin/wget" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$@" > /tmp/sulfat-router/wget-args.txt
+case "$*" in
+  */api/status*) echo '{"core":{"coreState":"STARTED"},"proxies":{"items":[]}}';;
+  *) echo '{"ok":true}';;
+esac
+EOF
+chmod 0755 "$APP/fakebin/wget"
+PATH="$APP/fakebin:$PATH" QUERY_STRING=action=status REQUEST_METHOD=GET sh "$ROOT/www/cgi-bin/api" > /tmp/sulfat-api-status.txt
+grep -q '"coreState":"STARTED"' /tmp/sulfat-api-status.txt
+grep -q '127.0.0.1:18088/api/status' "$APP/wget-args.txt"
+BODY='{"groupTag":"select","outboundTag":"Node"}'
+printf '%s' "$BODY" | PATH="$APP/fakebin:$PATH" QUERY_STRING=action=select REQUEST_METHOD=POST CONTENT_LENGTH="${#BODY}" sh "$ROOT/www/cgi-bin/api" > /tmp/sulfat-api-select.txt
+grep -q '"ok":true' /tmp/sulfat-api-select.txt
+grep -q -- '--post-data={"groupTag":"select","outboundTag":"Node"}' "$APP/wget-args.txt"
 kill "$(cat "$APP/core.pid")" 2>/dev/null || true
 rm -rf "$APP"
-echo "CGI subscription decoding and Core invocation verified."
+echo "CGI subscription decoding, Core launch, and local API bridge verified."
