@@ -171,7 +171,7 @@ chmod 0755 "$APP/router-endpoints.sh" "$APP/router-runtime.sh"
 cat > "$APP/router-host-state.sh" <<'EOF'
 #!/bin/sh
 case "$1" in
-  snapshot) : > "$APP/router-host.before";;
+  snapshot) printf 'mock\\n' > "$APP/router-host.before";;
   restore) rm -f "$APP/router-host.before";;
   *) exit 2;;
 esac
