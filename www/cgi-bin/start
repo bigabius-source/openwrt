@@ -23,8 +23,12 @@ esac
 umask 077
 printf '%s\n' "$subscription" > "$APP/subscription.candidate.txt"
 printf '%s' "$settings" > "$APP/settings.candidate.json"
-# Build the actual Hiddify config before touching the currently running core.
-if ! "$APP/hiddify-core" build -c "$APP/subscription.candidate.txt" -d "$APP/settings.candidate.json" -o "$APP/config-check.json" > "$APP/validate.log" 2>&1; then
+# Parse share links/URLs to sing-box JSON, then build with Hiddify DNS and route settings.
+if ! "$APP/hiddify-core" parse "$APP/subscription.candidate.txt" -o "$APP/subscription-parsed.json" > "$APP/validate.log" 2>&1; then
+  echo '{"error":"Core не смог разобрать подписку. Старое подключение не тронуто; смотри validate.log."}'
+  exit 0
+fi
+if ! "$APP/hiddify-core" build -c "$APP/subscription-parsed.json" -d "$APP/settings.candidate.json" -o "$APP/config-check.json" >> "$APP/validate.log" 2>&1; then
   echo '{"error":"Core не принял настройки DNS/маршрутов или подписку. Старое подключение не тронуто; смотри validate.log."}'
   exit 0
 fi
