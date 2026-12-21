@@ -15,7 +15,14 @@ case "$subscription" in
   http://*|https://*|hiddify://*|vless://*|vmess://*|trojan://*|ss://*|tuic://*|hy2://*|hysteria2://*) ;;
   *) echo '{"error":"Неподдерживаемый формат ссылки"}'; exit 0;;
 esac
-if [ -s "$APP/core.pid" ] && kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then echo '{"error":"Core уже запущен"}'; exit 0; fi
+if [ -s "$APP/core.pid" ] && kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then
+  wget -qO- --timeout=5 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop >/dev/null 2>&1 || true
+  oldpid="$(cat "$APP/core.pid")"
+  kill "$oldpid" 2>/dev/null || true
+  n=0
+  while kill -0 "$oldpid" 2>/dev/null && [ "$n" -lt 5 ]; do sleep 1; n=$((n+1)); done
+  kill -9 "$oldpid" 2>/dev/null || true
+fi
 printf '%s\n' "$subscription" > "$APP/subscription.txt"
 # Core run accepts a file of share links or a subscription URL in that file.
 # Keep router mode disabled until firewall4/nftables rollback is implemented.
