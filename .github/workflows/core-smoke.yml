@@ -93,7 +93,8 @@ jobs:
             }
           }
           EOF
-          "$CORE" build -c /tmp/sample-subscription.txt -d /tmp/sulfat-settings.json -o /tmp/sulfat-built-config.json
+          "$CORE" parse /tmp/sample-subscription.txt -o /tmp/sample-parsed.json
+          "$CORE" build -c /tmp/sample-parsed.json -d /tmp/sulfat-settings.json -o /tmp/sulfat-built-config.json
           python3 - <<'PY'
           import json
           c=json.load(open("/tmp/sulfat-built-config.json"))
