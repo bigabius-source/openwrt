@@ -202,6 +202,7 @@ grep -q '2001:db8::2/128' "$APP/settings.json"
 [ -s "$APP/router-watchdog.pid" ]
 [ -s "$APP/router-host.before" ]
 [ -s "$APP/router.mode" ]
+[ -s "$APP/router-endpoints.json" ]
 QUERY_STRING=action=status REQUEST_METHOD=GET sh "$ROOT/www/cgi-bin/router-mode" > /tmp/sulfat-dual-status.txt
 grep -q '"router_mode":true' /tmp/sulfat-dual-status.txt
 # Stop must signal the managed run supervisor and clear its PID without calling grpcweb /api/stop.
@@ -211,6 +212,7 @@ cat "$APP/host-state.log"
 cat "$APP/router-disable.log" 2>/dev/null || true
 grep -q restore "$APP/host-state.log"
 [ ! -e "$APP/router-host.before" ]
+[ ! -e "$APP/router-endpoints.json" ]
 [ ! -e "$APP/core.pid" ]
 grep -q "SIGINT requested" "$APP/stop-api.log"
 sh "$ROOT/www/cgi-bin/router-check" | sed '1,3d' > /tmp/sulfat-router-check.json
