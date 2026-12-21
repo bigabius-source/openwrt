@@ -1,5 +1,5 @@
 #!/bin/sh
-set -eu
+set -eux
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 APP=/tmp/sulfat-router
 rm -rf "$APP"
@@ -13,6 +13,8 @@ chmod 0755 "$APP/hiddify-core"
 EXPECTED='https://example.com/sub?token=abc+/='
 PAYLOAD="$(EXPECTED="$EXPECTED" python3 -c 'import base64,os,urllib.parse; print(urllib.parse.urlencode({"subscription":base64.b64encode(os.environ["EXPECTED"].encode()).decode()}))')"
 printf '%s' "$PAYLOAD" | CONTENT_LENGTH="${#PAYLOAD}" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-start-response.txt
+cat /tmp/sulfat-start-response.txt
+[ -s "$APP/subscription.txt" ]
 grep -q '"ok":true' /tmp/sulfat-start-response.txt
 [ "$(cat "$APP/subscription.txt")" = "$EXPECTED" ]
 grep -qx -- '-D' "$APP/core-args.txt"
