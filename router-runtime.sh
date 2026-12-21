@@ -105,6 +105,17 @@ stop_router_core() {
 router_watch() {
   core_pid="$1"; tun="$2"
   while kill -0 "$core_pid" 2>/dev/null && core_matches "$core_pid"; do
+    expected_endpoints="$(cat "$APP/router-endpoints.json" 2>/dev/null || true)"
+    current_endpoints="$(APP="$APP" sh "$APP/router-endpoints.sh" wg0 2>/dev/null)" || {
+      log_router "WireGuard endpoint set or independent route is no longer valid; stopping Core to protect wg0"
+      stop_router_core "$core_pid" || exit 1
+      break
+    }
+    if [ -z "$expected_endpoints" ] || [ "$current_endpoints" != "$expected_endpoints" ]; then
+      log_router "WireGuard endpoint set changed; stopping Core to avoid routing wg0 through the TUN"
+      stop_router_core "$core_pid" || exit 1
+      break
+    fi
     if [ ! -r "$TUN_SYSFS/$tun/tun_flags" ]; then
       log_router "Core TUN interface disappeared; stopping router-mode Core"
       stop_router_core "$core_pid" || exit 1
@@ -123,7 +134,7 @@ router_watch() {
   done
   APP="$APP" sh "$APP/router-host-state.sh" restore >> "$LOG" 2>&1 || { log_router "router sysctl recovery failed; preserving snapshot and firewall state"; exit 1; }
   cleanup_fw4_rules "$tun"
-  rm -f "$APP/router.mode" "$APP/router.tun" "$APP/router-watchdog.pid" "$APP/core.pid"
+  rm -f "$APP/router.mode" "$APP/router.tun" "$APP/router-watchdog.pid" "$APP/router-endpoints.json" "$APP/core.pid"
   log_router "router-mode watchdog exited; no IPv4/IPv6 policy cleanup was attempted"
 }
 
