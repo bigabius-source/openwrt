@@ -2,6 +2,9 @@
 # Sulfat Router bootstrap — OpenWrt 25.12+ x86_64, runtime-only in /tmp.
 set -eu
 
+# Preserve background daemons across SSH disconnects without an external daemonizer.
+trap '' HUP
+
 APP_DIR="/tmp/sulfat-router"
 CORE_VERSION="v6.1.1"
 CORE_URL="https://github.com/hiddify/hiddify-core/releases/download/${CORE_VERSION}/hiddify-core-linux-amd64-musl.tar.gz"
@@ -60,7 +63,6 @@ fi
 command -v base64 >/dev/null 2>&1 || die "Не найдена команда base64."
 command -v uci >/dev/null 2>&1 || die "Не найдена команда uci."
 command -v tr >/dev/null 2>&1 || die "Не найдена команда tr."
-command -v nohup >/dev/null 2>&1 || die "Не найдена команда nohup."
 
 mkdir -p "$APP_DIR/www/cgi-bin" "$APP_DIR/work" "$APP_DIR/data"
 cd "$APP_DIR"
@@ -107,9 +109,9 @@ stop_managed "$APP_DIR/httpd.pid" "$APP_DIR/www"
 
 # A loopback-only subscription relay enforces an 8-hour refresh interval (about 3/day).
 if [ "$HTTPD_KIND" = "busybox" ]; then
-  httpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -f &
+  httpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -f </dev/null >/dev/null 2>&1 &
 else
-  uhttpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -x /cgi-bin -f &
+  uhttpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -x /cgi-bin -f </dev/null >/dev/null 2>&1 &
 fi
 echo $! > "$APP_DIR/subscription-httpd.pid"
 sleep 1
@@ -122,7 +124,7 @@ case "$LAN_IP" in *[!0-9.]*|'') die "Некорректный LAN IPv4: $LAN_IP"
 
 # Keep the Core gRPC/HTTP control API on loopback only. The authenticated
 # authenticated Sulfat panel is the only LAN-facing entry point.
-nohup "$APP_DIR/hiddify-core" grpcweb --connect --grpc 127.0.0.1:17078 --listen 127.0.0.1:18088 --workdir "$APP_DIR/work" >> "$APP_DIR/grpcweb.log" 2>&1 &
+"$APP_DIR/hiddify-core" grpcweb --connect --grpc 127.0.0.1:17078 --listen 127.0.0.1:18088 --workdir "$APP_DIR/work" </dev/null >> "$APP_DIR/grpcweb.log" 2>&1 &
 echo $! > "$APP_DIR/grpcweb.pid"
 sleep 2
 wget -q -O /dev/null http://127.0.0.1:18088/api/status || die "Локальный Hiddify Core API не запустился; смотри $APP_DIR/grpcweb.log."
@@ -143,9 +145,9 @@ chmod 0600 "$APP_DIR/httpd.conf" "$APP_DIR/access.txt"
 
 # Do not alter UCI, firewall, LAN address, or persistent filesystem.
 if [ "$HTTPD_KIND" = "busybox" ]; then
-  httpd -p "$LAN_IP:8088" -r "Sulfat Router" -h "$APP_DIR/www" -c "$APP_DIR/httpd.conf" -f &
+  httpd -p "$LAN_IP:8088" -r "Sulfat Router" -h "$APP_DIR/www" -c "$APP_DIR/httpd.conf" -f </dev/null >/dev/null 2>&1 &
 else
-  uhttpd -p "$LAN_IP:8088" -r "Sulfat Router" -h "$APP_DIR/www" -x /cgi-bin -c "$APP_DIR/httpd.conf" -f &
+  uhttpd -p "$LAN_IP:8088" -r "Sulfat Router" -h "$APP_DIR/www" -x /cgi-bin -c "$APP_DIR/httpd.conf" -f </dev/null >/dev/null 2>&1 &
 fi
 echo $! > "$APP_DIR/httpd.pid"
 sleep 1
