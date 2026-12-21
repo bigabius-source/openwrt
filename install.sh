@@ -78,7 +78,11 @@ chmod 0755 "$APP_DIR/router-runtime.sh" "$APP_DIR/www/cgi-bin/"*
 # This prevents an old watchdog from touching the next runtime's PID file.
 if [ -s "$APP_DIR/router-watchdog.pid" ]; then
   old_watchdog="$(cat "$APP_DIR/router-watchdog.pid" 2>/dev/null || true)"
-  case "$old_watchdog" in ''|*[!0-9]*) ;; *) kill "$old_watchdog" 2>/dev/null || true;; esac
+  case "$old_watchdog" in ''|*[!0-9]*) ;; *)
+    if [ -r "/proc/$old_watchdog/cmdline" ] && tr '\000' ' ' < "/proc/$old_watchdog/cmdline" | grep -Fq "$APP_DIR/router-runtime.sh watch"; then kill "$old_watchdog" 2>/dev/null || true; fi
+    ;;
+  esac
+  sleep 1
   rm -f "$APP_DIR/router-watchdog.pid"
 fi
 if [ -s "$APP_DIR/router.tun" ] && [ -x "$APP_DIR/router-runtime.sh" ]; then
