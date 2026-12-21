@@ -49,6 +49,7 @@ chmod 0755 "$APP/hiddify-core"
 mkdir -p "$APP/fakebin"
 cat > "$APP/fakebin/wget" <<'EOF'
 #!/bin/sh
+args="$*"
 out=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -57,7 +58,7 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 [ -n "$out" ] || exit 1
-case "$*" in
+case "$args" in
   */api/status*)
     grep -q 'FAIL_RUN' /tmp/sulfat-router/settings.json && exit 1
     printf '{"core":{"coreState":"STARTED"},"proxies":{"items":[]}}\\n' > "$out"
