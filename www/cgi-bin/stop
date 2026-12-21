@@ -6,7 +6,7 @@ printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 wget -qO- -T 5 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop >/dev/null 2>&1 || true
 if [ -s "$APP/core.pid" ]; then
   pid="$(cat "$APP/core.pid")"
-  kill "$pid" 2>/dev/null || true
+  if [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core"; then kill "$pid" 2>/dev/null || true; fi
   n=0
   while kill -0 "$pid" 2>/dev/null && [ "$n" -lt 5 ]; do sleep 1; n=$((n+1)); done
   kill -9 "$pid" 2>/dev/null || true
