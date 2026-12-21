@@ -119,7 +119,7 @@ sh "$ROOT/www/cgi-bin/router-check" | sed '1,3d' > /tmp/sulfat-router-check.json
 python3 - <<'PY'
 import json
 d=json.load(open("/tmp/sulfat-router-check.json"))
-assert set(("nftables","iproute2","tun_device","nfnetlink_queue_loaded","hiddify_core","router_mode_enabled","rollback_ready")) <= set(d)
+assert set(("nftables","iproute2","iptables","ip6tables","root","tun_device","nfnetlink_queue_loaded","hiddify_core","router_mode_enabled","rollback_ready")) <= set(d)
 assert d["router_mode_enabled"] is False and d["rollback_ready"] is False
 PY
 kill "$(cat "$APP/core.pid")" 2>/dev/null || true
