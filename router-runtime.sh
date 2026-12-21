@@ -39,11 +39,18 @@ check_route_collisions() {
 }
 
 detect_tun_interface() {
+  found=""
   for entry in "$TUN_SYSFS"/*/tun_flags; do
     [ -r "$entry" ] || continue
-    dir="${entry%/tun_flags}"; printf '%s\n' "${dir##*/}"; return 0
+    dir="${entry%/tun_flags}"; name="${dir##*/}"
+    if [ -n "$found" ]; then
+      log_router "multiple TUN interfaces exist; refusing to guess which one belongs to Core"
+      return 1
+    fi
+    found="$name"
   done
-  return 1
+  [ -n "$found" ] || return 1
+  printf '%s\n' "$found"
 }
 
 ensure_fw4_rules() {
