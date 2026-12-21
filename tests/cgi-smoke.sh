@@ -46,7 +46,8 @@ case " $* " in
 esac
 EOF
 chmod 0755 "$APP/hiddify-core"
-mkdir -p "$APP/fakebin"
+mkdir -p "$APP/fakebin" "$APP/www/cgi-bin"
+cp "$ROOT/www/cgi-bin/router-mode" "$APP/www/cgi-bin/router-mode"
 cat > "$APP/fakebin/wget" <<'EOF'
 #!/bin/sh
 args="$*"
