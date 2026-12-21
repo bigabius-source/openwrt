@@ -6,26 +6,26 @@ rm -rf "$APP"
 mkdir -p "$APP/work"
 cat > "$APP/hiddify-core" <<'EOF'
 #!/bin/sh
-printf '%s\\n' "$@" > /tmp/sulfat-router/last-core-args.txt
+printf '%s\n' "$@" > /tmp/sulfat-router/last-core-args.txt
 case " $* " in
   *" parse "*)
-    printf '%s\\n' "$@" > /tmp/sulfat-router/parse-args.txt
+    printf '%s\n' "$@" > /tmp/sulfat-router/parse-args.txt
     while [ "$#" -gt 0 ]; do
-      if [ "$1" = "-o" ]; then shift; printf '{"outbounds":[{"tag":"sample"}]}\\n' > "$1"; fi
+      if [ "$1" = "-o" ]; then shift; printf '{"outbounds":[{"tag":"sample"}]}\n' > "$1"; fi
       shift
     done
     exit 0
     ;;
   *" build "*)
-    printf '%s\\n' "$@" > /tmp/sulfat-router/build-args.txt
+    printf '%s\n' "$@" > /tmp/sulfat-router/build-args.txt
     while [ "$#" -gt 0 ]; do
-      if [ "$1" = "-o" ]; then shift; printf '{"route":{"final":"select"}}\\n' > "$1"; fi
+      if [ "$1" = "-o" ]; then shift; printf '{"route":{"final":"select"}}\n' > "$1"; fi
       shift
     done
     exit 0
     ;;
   *)
-    printf '%s\\n' "$@" > /tmp/sulfat-router/run-args.txt
+    printf '%s\n' "$@" > /tmp/sulfat-router/run-args.txt
     exec sleep 20
     ;;
 esac
@@ -59,7 +59,7 @@ grep -q 'geoip-ru.srs' "$APP/settings.json"
 mkdir -p "$APP/fakebin"
 cat > "$APP/fakebin/wget" <<'EOF'
 #!/bin/sh
-printf '%s\\n' "$@" > /tmp/sulfat-router/wget-args.txt
+printf '%s\n' "$@" > /tmp/sulfat-router/wget-args.txt
 case "$*" in
   */api/status*) echo '{"core":{"coreState":"STARTED"},"proxies":{"items":[]}}';;
   *) echo '{"ok":true}';;
