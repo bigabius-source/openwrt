@@ -8,8 +8,7 @@ case "$QUERY_STRING" in action=enable|action=disable) ;; *) echo '{"error":"Не
 
 json_error() {
   message="$1"
-  escaped="$(printf '%s' "$message" | sed 's/\/\\/g; s/"/\"/g')"
-  printf '{"error":"%s"}\n' "$escaped"
+  printf '{"error":"%s"}\n' "$message"
 }
 
 stop_core() {
@@ -73,7 +72,7 @@ modprobe tun >/dev/null 2>&1 || true
 modprobe nfnetlink_queue >/dev/null 2>&1 || true
 modprobe nft_queue >/dev/null 2>&1 || true
 [ -c /dev/net/tun ] || { json_error "Модуль TUN недоступен."; exit 0; }
-[ -d /sys/module/nfnetlink_queue ] || { json_error "Не загружен nfnetlink_queue. Нужен kmod-nft-queue."; exit 0; }
+[ -d /sys/module/nfnetlink_queue ] && [ -d /sys/module/nft_queue ] || { json_error "Не загружены nfnetlink_queue и nft_queue. Нужен kmod-nft-queue."; exit 0; }
 
 if [ -s "$APP/router.mode" ]; then
   current="$(cat "$APP/core.pid" 2>/dev/null || true)"
