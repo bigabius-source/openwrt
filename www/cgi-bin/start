@@ -6,7 +6,7 @@ len="${CONTENT_LENGTH:-0}"
 case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный запрос"}'; exit 0;; esac
 [ "$len" -gt 0 ] && [ "$len" -le 131072 ] || { echo '{"error":"Размер запроса должен быть от 1 байта до 128 КиБ"}'; exit 0; }
 body="$(dd bs=1 count="$len" 2>/dev/null)"
-case "$body" in subscription=*&settings=*) encoded="${body#subscription=}"; encoded="${encoded%%&settings=*}"; encoded_settings="${body#*&settings=}";;
+case "$body" in subscription=*settings=*) encoded="${body#subscription=}"; encoded="${encoded%%&settings=*}"; encoded_settings="${body#*&settings=}";;
   *) echo '{"error":"Ожидались поля subscription и settings"}'; exit 0;;
 esac
 # Base64 uses only three characters that encodeURIComponent escapes.
