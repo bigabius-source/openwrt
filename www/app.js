@@ -1,6 +1,5 @@
 const $=id=>document.getElementById(id);
 // Do not let background status polling overwrite a mode the user is choosing or starting.
-let routerModeSelectionTouched=false;
 let routerModePending=false;
 let routerModeExpected=null;
 function toast(s){const t=$('toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800)}
@@ -24,14 +23,12 @@ async function refreshRouterMode(){
   const r=await fetch('/cgi-bin/router-mode?action=status',{credentials:'same-origin',cache:'no-store'});
   const d=await r.json();
   const enabled=!!d.router_mode;
-  if(!routerModePending&&routerModeExpected!==null&&enabled===routerModeExpected){routerModeSelectionTouched=false;routerModeExpected=null;}
+  if(!routerModePending&&routerModeExpected!==null&&enabled===routerModeExpected){routerModeExpected=null;}
   if(d.router_error){
    $('modeLabel').textContent='Требуется восстановление';
-   if(!routerModePending&&!routerModeSelectionTouched)$('routerModeChoice').value='off';
    $('routerModeState').textContent='Core не подтвердил штатную остановку. Нажми «Остановить» ещё раз; не перезагружай роутер и не включай режим повторно.';
   }else{
    $('modeLabel').textContent=enabled?'IPv4 + IPv6 через Sulfat':'Локальный прокси';
-   if(!routerModePending&&!routerModeSelectionTouched)$('routerModeChoice').value=enabled?'dual-stack':'proxy';
    $('routerModeState').textContent=enabled?'Прозрачный двухстековый режим включён ('+(d.tun||'TUN')+'). Endpoint WireGuard исключён из TUN.':'Прозрачный режим выключен.';
   }
  }catch(e){$('routerModeState').textContent='Не удалось получить состояние прозрачного режима.'}
@@ -85,13 +82,10 @@ function makeSettings(){
   {list_order:20,enabled:true,name:'Sulfat — вручную напрямую',outbound:'direct',domain_suffixes:directDomains,ip_cidrs:directIps}
  ].filter(rule=>rule.rule_set?.length||rule.domain_suffixes?.length||rule.ip_cidrs?.length);
  const settings={'remote-dns-address':remote,'direct-dns-address':direct,'remote-dns-domain-strategy':'prefer_ipv4','direct-dns-domain-strategy':'prefer_ipv4','route-rule':{rules}};
- const mode=$('routerModeChoice').value;
- if(mode==='ipv4-only')throw new Error('Режим IPv4-only ещё не реализован и поэтому недоступен.');
- if(mode==='dual-stack'){settings['router-mode']=true;settings['ipv6-mode']='prefer_ipv4';}
- else settings['router-mode']=false;
+ settings['router-mode']=true;
+ settings['ipv6-mode']='prefer_ipv4';
  return settings;
 }
-$('routerModeChoice').onchange=()=>{routerModeSelectionTouched=true};
 $('remoteDns').onchange=()=>{$('remoteDnsCustom').hidden=$('remoteDns').value!=='custom'};
 $('directDns').onchange=()=>{$('directDnsCustom').hidden=$('directDns').value!=='custom'};
 $('saveSubscription').onclick=async()=>{
@@ -103,8 +97,6 @@ $('saveSubscription').onclick=async()=>{
  }catch(e){toast(e.message)}
 };
 $('start').onclick=async()=>{
- const mode=$('routerModeChoice').value;
- if(mode==='off'){routerModePending=true;try{const r=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось остановить Core');routerModePending=false;routerModeExpected=false;toast('Прокси выключен');refresh()}catch(e){routerModePending=false;toast(e.message);refresh()}return}
  const value=$('subscription').value.trim();if(!value){toast('Сначала добавь ссылку подписки');return}
  try{
   routerModePending=true;
