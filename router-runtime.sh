@@ -45,6 +45,7 @@ check_route_collisions() {
       return 1
     fi
   done
+  return 0
 }
 
 cleanup_core_network() {
