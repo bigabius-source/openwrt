@@ -4,7 +4,19 @@ RUNTIME="$APP/router-runtime.sh"
 printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
 
 action="${QUERY_STRING#action=}"
-case "$QUERY_STRING" in action=enable|action=disable) ;; *) echo '{"error":"Неизвестное действие"}'; exit 0;; esac
+case "$QUERY_STRING" in action=enable|action=disable|action=status) ;; *) echo '{"error":"Неизвестное действие"}'; exit 0;; esac
+
+if [ "$action" = status ]; then
+  pid="$(cat "$APP/core.pid" 2>/dev/null || true)"
+  case "$pid" in ''|*[!0-9]*) pid="";; esac
+  if [ -s "$APP/router.mode" ] && [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+    tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
+    printf '{"ok":true,"router_mode":true,"tun":"%s"}\n' "$tun"
+  else
+    echo '{"ok":true,"router_mode":false}'
+  fi
+  exit 0
+fi
 
 json_error() {
   message="$1"
