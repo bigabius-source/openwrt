@@ -1,0 +1,9 @@
+#!/bin/sh
+APP=/tmp/sulfat-router
+printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
+if [ -s "$APP/subscription.txt" ]; then
+  encoded="$(base64 < "$APP/subscription.txt" | tr -d '\r\n')"
+  printf '{"subscription_b64":"%s"}\n' "$encoded"
+else
+  printf '{"subscription_b64":""}\n'
+fi
