@@ -207,6 +207,8 @@ grep -q '"router_mode":true' /tmp/sulfat-dual-status.txt
 # Stop must signal the managed run supervisor and clear its PID without calling grpcweb /api/stop.
 printf 'action=1' | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 CONTENT_LENGTH=8 sh "$ROOT/www/cgi-bin/stop" > /tmp/sulfat-stop-response.txt
 grep -q '"ok":true' /tmp/sulfat-stop-response.txt
+cat "$APP/host-state.log"
+cat "$APP/router-disable.log" 2>/dev/null || true
 grep -q restore "$APP/host-state.log"
 [ ! -e "$APP/router-host.before" ]
 [ ! -e "$APP/core.pid" ]
