@@ -32,5 +32,6 @@ jobs:
         run: sh tests/router-runtime-smoke.sh
       - name: Check panel JavaScript
         run: node --check www/app.js
+          python3 tests/panel-smoke.py
       - name: Exercise CGI subscription launch
         run: sh tests/cgi-smoke.sh
