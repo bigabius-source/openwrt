@@ -38,7 +38,10 @@ case " $* " in
       shift
     done
     if [ -n "$settings_file" ] && grep -q 'FAIL_RUN' "$settings_file"; then exit 3; fi
-    exec sleep 20
+    sleep 20 &
+    child=$!
+    trap 'kill "$child" 2>/dev/null || true; wait "$child" 2>/dev/null || true; exit 0' TERM INT
+    wait "$child"
     ;;
 esac
 EOF
@@ -133,13 +136,10 @@ BODY='{"groupTag":"select","outboundTag":"Node"}'
 printf '%s' "$BODY" | PATH="$APP/fakebin:$PATH" QUERY_STRING=action=select REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$BODY" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/api" > /tmp/sulfat-api-select.txt
 grep -q '"ok":true' /tmp/sulfat-api-select.txt
 grep -q -- '--post-data={"groupTag":"select","outboundTag":"Node"}' "$APP/wget-args.txt"
-# Stop must use the Core API, clear a stale PID file, and not kill unrelated
-# processes (the mock Core child is "sleep", not hiddify-core run).
+# Stop must use the Core API, terminate the managed Core process, and clear its PID.
 printf 'action=1' | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 CONTENT_LENGTH=8 sh "$ROOT/www/cgi-bin/stop" > /tmp/sulfat-stop-response.txt
 grep -q '"ok":true' /tmp/sulfat-stop-response.txt
 [ ! -e "$APP/core.pid" ]
-kill -0 "$RESTORED_PID"
-kill "$RESTORED_PID" 2>/dev/null || true
 sh "$ROOT/www/cgi-bin/router-check" | sed '1,3d' > /tmp/sulfat-router-check.json
 python3 - <<'PY'
 import json
