@@ -61,6 +61,12 @@ grep -q '"error"' /tmp/sulfat-invalid-response.txt
 [ "$(cat "$APP/core.pid")" = "$OLD_PID" ]
 [ "$(cat "$APP/settings.json")" = "$OLD_SETTINGS" ]
 [ "$(cat "$APP/subscription-source.txt")" = "$OLD_SOURCE" ]
+sh "$ROOT/www/cgi-bin/subscription-info" | sed '1,3d' > /tmp/sulfat-subscription-info.json
+EXPECTED="$EXPECTED" python3 - <<'PY'
+import base64,json,os
+value=json.load(open("/tmp/sulfat-subscription-info.json"))["subscription_b64"]
+assert base64.b64decode(value).decode().strip()=="https://example.com/sub?token=abc+/="
+PY
 kill -0 "$OLD_PID"
 grep -qx -- '-D' "$APP/run-args.txt"
 [ "$(sed -n '1p' "$APP/run-args.txt")" = '-D' ]
