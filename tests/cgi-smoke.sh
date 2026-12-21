@@ -65,12 +65,12 @@ case "$args" in
     # Simulate a slow but healthy Core: readiness appears only after 13 failed polls.
     attempts="$(cat /tmp/sulfat-router/readiness-attempts 2>/dev/null || echo 0)"
     attempts=$((attempts+1))
-    printf '%s\\n' "$attempts" > /tmp/sulfat-router/readiness-attempts
+    printf '%s\n' "$attempts" > /tmp/sulfat-router/readiness-attempts
     [ "$attempts" -le 13 ] && exit 1
-    printf '{"core":{"coreState":"STARTED"},"proxies":{"items":[]}}\\n' > "$out"
+    printf '{"core":{"coreState":"STARTED"},"proxies":{"items":[]}}\n' > "$out"
     ;;
   *)
-    printf 'vless://relay-test\\n' > "$out"
+    printf 'vless://relay-test\n' > "$out"
     ;;
 esac
 EOF
