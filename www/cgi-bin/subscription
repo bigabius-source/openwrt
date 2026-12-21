@@ -1,0 +1,20 @@
+#!/bin/sh
+APP=/tmp/sulfat-router
+URL_FILE="$APP/subscription-source.txt"
+CACHE="$APP/subscription-cache.txt"
+if [ ! -s "$URL_FILE" ]; then
+  printf 'Status: 404 Not Found\r\nContent-Type: text/plain\r\n\r\nSubscription URL is not configured.\n'
+  exit 0
+fi
+url="$(cat "$URL_FILE")"
+case "$url" in
+  http://*|https://*) ;;
+  *) printf 'Status: 400 Bad Request\r\nContent-Type: text/plain\r\n\r\nInvalid subscription URL.\n'; exit 0;;
+esac
+if ! wget -qO "$CACHE" -T 60 --header='User-Agent: HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box' "$url"; then
+  printf 'Status: 502 Bad Gateway\r\nContent-Type: text/plain\r\n\r\nCould not fetch upstream subscription.\n'
+  exit 0
+fi
+[ -s "$CACHE" ] || { printf 'Status: 502 Bad Gateway\r\nContent-Type: text/plain\r\n\r\nUpstream subscription is empty.\n'; exit 0; }
+printf 'Content-Type: text/plain; charset=utf-8\r\nProfile-Update-Interval: 8\r\nCache-Control: no-store\r\n\r\n'
+cat "$CACHE"
