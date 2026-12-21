@@ -182,5 +182,6 @@ async function restorePanelSettings(){
   $('directIps').value=(direct?.ip_cidrs||[]).join('\n');
  }catch(error){/* Settings are optional until the first successful profile start. */}
 }
+const refreshLogsButton=$('refreshLogs');if(refreshLogsButton)refreshLogsButton.onclick=refresh;
 activateView('overview');
 restorePanelSettings();
