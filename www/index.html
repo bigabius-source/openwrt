@@ -24,7 +24,7 @@
           <label for="subscription">Ссылка подписки или конфигурации</label>
           <textarea id="subscription" rows="3" placeholder="https://… или ссылка конфигурации"></textarea>
           <div class="actions"><button class="primary" id="start">Запустить Core</button><button class="secondary" id="stop">Остановить</button></div>
-          <p class="hint">Подписки по URL обновляются автоматически каждые 8 часов (примерно 3 раза в сутки). Все данные хранятся в /tmp и очищаются после перезагрузки.</p>
+          <p class="hint">Подписки по URL обновляются автоматически каждые 8 часов (примерно 3 раза в сутки). Отдельные VLESS/VMess-ссылки без URL обновляются только при повторном запуске. Данные хранятся в /tmp и очищаются после перезагрузки.</p>
         </article>
         <article class="card">
           <div class="eyebrow">СОСТОЯНИЕ CORE</div><h2 id="coreState">Не запущен</h2><p id="coreMessage" class="muted">Ожидание запуска</p>
