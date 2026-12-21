@@ -15,9 +15,11 @@ jobs:
         run: |
           sh -n install.sh
           sh -n www/cgi-bin/status
+          sh -n www/cgi-bin/api
           sh -n www/cgi-bin/start
           sh -n www/cgi-bin/stop
           sh -n www/cgi-bin/log
+          sh -n tests/cgi-smoke.sh
       - name: Check panel JavaScript
         run: node --check www/app.js
       - name: Exercise CGI subscription launch
