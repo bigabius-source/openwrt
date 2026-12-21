@@ -213,8 +213,12 @@ if [ "$ROUTER_MODE" -eq 1 ]; then
       exit 0
     fi
   fi
-  APP="$APP" sh "$APP/router-host-state.sh" restore >/dev/null 2>&1 || true
   tun="${tun:-$(cat "$APP/router.tun" 2>/dev/null || true)}"
+  if ! APP="$APP" sh "$APP/router-host-state.sh" restore >/dev/null 2>&1; then
+    [ -z "$tun" ] || printf '%s\n' "$tun" > "$APP/router.tun"
+    echo '{"error":"Не удалось восстановить исходные IPv4/IPv6 sysctl. Снимок сохранён; нажми «Остановить» повторно и не перезагружай роутер."}'
+    exit 0
+  fi
   [ -n "$tun" ] && APP="$APP" sh "$APP/router-runtime.sh" cleanup "$tun" >/dev/null 2>&1 || true
   rm -f "$APP/router.mode" "$APP/router.tun" "$APP/router-watchdog.pid"
 else
