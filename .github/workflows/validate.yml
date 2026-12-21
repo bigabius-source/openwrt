@@ -30,8 +30,9 @@ jobs:
           if grep -R -n 'nohup' install.sh router-runtime.sh www/cgi-bin; then echo 'Unexpected nohup dependency'; exit 1; fi
       - name: Test runtime-only router firewall helpers
         run: sh tests/router-runtime-smoke.sh
-      - name: Check panel JavaScript
-        run: node --check www/app.js
+      - name: Check panel JavaScript and structure
+        run: |
+          node --check www/app.js
           python3 tests/panel-smoke.py
       - name: Exercise CGI subscription launch
         run: sh tests/cgi-smoke.sh
