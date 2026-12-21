@@ -7,7 +7,8 @@ trap '' HUP
 
 APP_DIR="/tmp/sulfat-router"
 CORE_VERSION="v6.1.1"
-CORE_URL="https://github.com/hiddify/hiddify-core/releases/download/${CORE_VERSION}/hiddify-core-linux-amd64-musl.tar.gz"
+CORE_URL="https://github.com/bigabius-source/openwrt/releases/download/hiddify-core-${CORE_VERSION}/hiddify-core-linux-amd64-musl.tar.gz"
+CORE_SHA256="51ebaf9f7bd3b7dbaf67f23fb4f027228f8ea25d6a8d230efbb09d21ea25f7fb"
 REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/main"
 
 say() { printf '%s\n' "[router-panel] $*"; }
@@ -63,12 +64,15 @@ fi
 command -v base64 >/dev/null 2>&1 || die "Не найдена команда base64."
 command -v uci >/dev/null 2>&1 || die "Не найдена команда uci."
 command -v tr >/dev/null 2>&1 || die "Не найдена команда tr."
+command -v sha256sum >/dev/null 2>&1 || die "Не найдена команда sha256sum для проверки Hiddify Core."
 
 mkdir -p "$APP_DIR/www/cgi-bin" "$APP_DIR/work" "$APP_DIR/data"
 cd "$APP_DIR"
 
 say "Загружаю Hiddify Core $CORE_VERSION (musl x86_64)…"
-wget -q -O core.tar.gz "$CORE_URL" || die "Не удалось скачать Hiddify Core."
+wget -q -O core.tar.gz "$CORE_URL" || die "Не удалось скачать Hiddify Core из Releases Sulfat."
+CORE_ACTUAL_SHA256="$(sha256sum core.tar.gz | cut -d " " -f 1)"
+[ "$CORE_ACTUAL_SHA256" = "$CORE_SHA256" ] || die "SHA-256 Hiddify Core не совпадает; архив удалён."
 tar -tzf core.tar.gz >/dev/null 2>&1 || die "Архив Hiddify Core повреждён."
 tar -xzf core.tar.gz
 CORE_BIN="$(find "$APP_DIR" -type f -name hiddify-core | head -n 1)"
@@ -77,6 +81,8 @@ cp "$CORE_BIN" "$APP_DIR/hiddify-core"
 chmod 0755 "$APP_DIR/hiddify-core"
 rm -f core.tar.gz
 
+say "Загружаю лицензию Hiddify Core…"
+wget -q -O "$APP_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$REPO_RAW/licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" || die "Не удалось загрузить лицензию Hiddify Core."
 say "Загружаю файлы панели…"
 for f in index.html style.css app.js cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/subscription cgi-bin/subscription-info cgi-bin/router-check cgi-bin/router-mode; do
   wget -q -O "$APP_DIR/www/$f" "$REPO_RAW/$f" || die "Не удалось загрузить $f."
