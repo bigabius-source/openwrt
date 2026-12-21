@@ -80,8 +80,14 @@ router_watch() {
   core_pid="$1"
   tun="$2"
   while kill -0 "$core_pid" 2>/dev/null && core_matches "$core_pid"; do
-    if ! ensure_fw4_rules "$tun"; then
-      log_router "firewall acceptance rule could not be restored; stopping router-mode Core"
+    retries=0
+    while ! ensure_fw4_rules "$tun"; do
+      retries=$((retries+1))
+      [ "$retries" -lt 5 ] || break
+      sleep 2
+    done
+    if [ "$retries" -ge 5 ]; then
+      log_router "firewall4 did not recover after retries; stopping router-mode Core"
       if core_matches "$core_pid"; then kill "$core_pid" 2>/dev/null || true; fi
       n=0
       while kill -0 "$core_pid" 2>/dev/null && [ "$n" -lt 8 ]; do sleep 1; n=$((n+1)); done
