@@ -11,10 +11,12 @@ Implemented in this snapshot:
 - BusyBox HTTP server and CGI endpoints run from `/tmp`, bound to the configured LAN IPv4 address;
 - subscription URL entry in the web panel;
 - start/stop controls and process/log status;
+- live proxy-group/server list, server selection, and latency-test controls through Hiddify Core's local gRPC web API;
+- the Core control API is bound to loopback (`127.0.0.1`) and reached only through the authenticated LAN panel;
 - initial Core launch is deliberately **proxy-only**. It does not enable transparent router mode or modify firewall, DNS, LAN addressing, UCI, or persistent storage.
 
 Not implemented yet:
-- outbound/server list and server selection;
+- DNS settings and RU/direct routing rules;
 - subscription parsing/refresh UI;
 - DNS and RU/direct routing rules;
 - transparent router mode with verified rollback;
@@ -47,7 +49,7 @@ Change the address to the router's current LAN address if it differs. The bootst
 
 ## Safety
 
-The first snapshot starts Core without `--router`. Do not treat this as transparent LAN-wide proxying. Router mode will be introduced only after firewall4/nftables behavior, DNS handling, management access, and rollback are tested on the target OpenWrt release.
+The panel starts the normal `hiddify-core run` process so subscription URLs can use Core's own update behavior. A separate `grpcweb --connect` control process attaches to the Core gRPC listener on loopback and exposes server groups/selection only through the authenticated panel. The Core gRPC and control HTTP ports are not bound to LAN. The first snapshot starts Core without `--router`. Do not treat this as transparent LAN-wide proxying. Router mode will be introduced only after firewall4/nftables behavior, DNS handling, management access, and rollback are tested on the target OpenWrt release.
 
 The panel binds to the LAN IPv4 address read from `network.lan.ipaddr` and requires a temporary Basic Authentication login generated on each install. The installer prints the credentials and also stores them in `/tmp/sulfat-router/access.txt` (mode `0600`). The password is lost on reboot. Basic Authentication over HTTP is not encrypted: use this only on a trusted LAN, never expose port 8088 to the internet, and do not use it over an untrusted network.
 
