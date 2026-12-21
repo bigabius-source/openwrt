@@ -1,0 +1,4 @@
+#!/bin/sh
+APP=/tmp/sulfat-router
+printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+[ -f "$APP/core.log" ] && tail -n 100 "$APP/core.log" || echo "Журнал пуст."
