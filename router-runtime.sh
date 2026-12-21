@@ -79,6 +79,7 @@ router_watch() {
     sleep 2
   done
   cleanup_fw4_rules "$tun"
+  rm -f "$APP/router.mode" "$APP/router.tun" "$APP/router-watchdog.pid" "$APP/core.pid"
   log_router "router-mode watchdog exited"
 }
 
