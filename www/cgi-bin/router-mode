@@ -24,7 +24,7 @@ if [ "$action" = status ]; then
   wp="$(cat "$APP/router-watchdog.pid" 2>/dev/null || true)"
   case "$pid" in ''|*[!0-9]*) pid="";; esac
   case "$wp" in ''|*[!0-9]*) wp="";; esac
-  if [ -s "$APP/router.mode" ] && [ -n "$pid" ] && [ -n "$wp" ] && kill -0 "$pid" 2>/dev/null && kill -0 "$wp" 2>/dev/null && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core" && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq -- "--router" && [ -r "/proc/$wp/cmdline" ] && tr '\000' ' ' < "/proc/$wp/cmdline" | grep -Fq "$RUNTIME watch"; then
+  if [ -s "$APP/router.mode" ] && [ -n "$pid" ] && [ -n "$wp" ] && kill -0 "$pid" 2>/dev/null && kill -0 "$wp" 2>/dev/null && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core" && grep -Eq '"router-mode"[[:space:]]*:[[:space:]]*true' "$APP/settings.json" && [ -r "/proc/$wp/cmdline" ] && tr '\000' ' ' < "/proc/$wp/cmdline" | grep -Fq "$RUNTIME watch"; then
     tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
     printf '{"ok":true,"router_mode":true,"tun":"%s"}\n' "$tun"
   else
@@ -46,11 +46,13 @@ stop_core() {
   if [ -r "/proc/$pid/cmdline" ]; then
     cmdline="$(tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)"
     case "$cmdline" in *"$APP/hiddify-core"*)
-      wget -qO- -T 5 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop >/dev/null 2>&1 || true
-      if [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core"; then kill "$pid" 2>/dev/null || true; fi
+      if [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core"; then kill -INT "$pid" 2>/dev/null || true; fi
       n=0
-      while kill -0 "$pid" 2>/dev/null && [ "$n" -lt 8 ] && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core"; do sleep 1; n=$((n+1)); done
-      if kill -0 "$pid" 2>/dev/null && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core"; then kill -9 "$pid" 2>/dev/null || true; fi
+      while kill -0 "$pid" 2>/dev/null && [ "$n" -lt 10 ] && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core"; do sleep 1; n=$((n+1)); done
+      if kill -0 "$pid" 2>/dev/null && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core"; then kill -TERM "$pid" 2>/dev/null || true; fi
+      n=0
+      while kill -0 "$pid" 2>/dev/null && [ "$n" -lt 5 ] && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core"; do sleep 1; n=$((n+1)); done
+      if kill -0 "$pid" 2>/dev/null && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core"; then return 1; fi
       ;;
     esac
   fi
@@ -82,9 +84,7 @@ if [ "$action" = disable ]; then
   exit 0
 fi
 
-# Hiddify Core --router currently changes both IPv4 and IPv6 forwarding/routing.
-# IPv6 is an intentional bypass path for this installation. Do not start the
-# dual-stack backend until a separately implemented and tested IPv4-only backend exists.
-json_error "Прозрачный режим пока заблокирован: штатный Hiddify Core --router меняет также IPv6. IPv6 оставлен вне Sulfat; включение запрещено до появления отдельного проверенного IPv4-only механизма."
+# Transparent mode is selected in the subscription start settings. This endpoint only reports status or performs a graceful stop.
+json_error "Для включения выбери режим «IPv4 + IPv6 через Sulfat» и запусти Core из панели. Режим IPv4-only пока недоступен."
 exit 0
 
