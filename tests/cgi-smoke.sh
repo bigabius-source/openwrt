@@ -171,21 +171,18 @@ chmod 0755 "$APP/router-endpoints.sh" "$APP/router-runtime.sh"
 cat > "$APP/fakebin/wget" <<'EOF'
 #!/bin/sh
 args="$*"
-out=""
-while [ "$#" -gt 0 ]; do
-  if [ "$1" = "-qO" ]; then shift; out="$1"; fi
-  shift
-done
 case "$args" in
-  *https://example.com/sub*) printf 'vless://relay-test\\n' > "$out";;
-  */api/status*) printf '{"core":{"coreState":"STARTED"},"proxies":{"items":[]}}\\n' > "$out";;
-  *) [ -z "$out" ] || printf '{"ok":true}\\n' > "$out";;
+  *api/status*) printf '{"core":{"coreState":"STARTED"},"proxies":{"items":[]}}\\n' > /tmp/sulfat-router/core-api-check.tmp;;
+  *https://example.com/sub*) printf 'vless://relay-test\\n' > /tmp/sulfat-router/subscription-content.candidate.txt;;
+  *) :;;
 esac
 EOF
 chmod 0755 "$APP/fakebin/wget"
 DUAL_SETTINGS='{"remote-dns-address":"https://1.1.1.1/dns-query","direct-dns-address":"1.1.1.1","router-mode":true,"ipv6-mode":"prefer_ipv4","route-rule":{"rules":[]}}'
 DUAL_PAYLOAD="$(DUAL_SETTINGS="$DUAL_SETTINGS" EXPECTED="$EXPECTED" python3 -c 'import os,urllib.parse; print(urllib.parse.urlencode({"subscription":os.environ["EXPECTED"],"settings":os.environ["DUAL_SETTINGS"]}))')"
 printf '%s' "$DUAL_PAYLOAD" | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$DUAL_PAYLOAD" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-dual-response.txt
+cat /tmp/sulfat-dual-response.txt
+cat "$APP/fake-wget.log" 2>/dev/null || true
 grep -q '"router_mode":"dual-stack"' /tmp/sulfat-dual-response.txt
 grep -q '"route-exclude-address":\\[.*198.51.100.2/32.*2001:db8::2/128' "$APP/settings.json"
 [ "$(cat "$APP/router.tun")" = tun-test ]
