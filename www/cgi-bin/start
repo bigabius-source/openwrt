@@ -16,8 +16,11 @@ esac
 # Base64 uses only three characters that encodeURIComponent escapes.
 encoded="$(printf '%s' "$encoded" | sed 's|%2[Bb]|+|g; s|%2[Ff]|/|g; s|%3[Dd]|=|g')"
 encoded_settings="$(printf '%s' "$encoded_settings" | sed 's|%2[Bb]|+|g; s|%2[Ff]|/|g; s|%3[Dd]|=|g')"
-subscription="$(printf '%s' "$encoded" | base64 -d 2>/dev/null)" || { echo '{"error":"Не удалось декодировать подписку"}'; exit 0; }
-settings="$(printf '%s' "$encoded_settings" | base64 -d 2>/dev/null)" || { echo '{"error":"Не удалось декодировать настройки"}'; exit 0; }
+urldecode() {
+  printf '%b' "$(printf '%s' "$1" | sed 's/+/ /g; s/%/\\x/g')"
+}
+subscription="$(urldecode "$encoded")" || { echo '{"error":"Не удалось декодировать подписку"}'; exit 0; }
+settings="$(urldecode "$encoded_settings")" || { echo '{"error":"Не удалось декодировать настройки"}'; exit 0; }
 [ -n "$subscription" ] || { echo '{"error":"Подписка пуста"}'; exit 0; }
 [ -n "$settings" ] || { echo '{"error":"Настройки пусты"}'; exit 0; }
 case "$subscription" in
