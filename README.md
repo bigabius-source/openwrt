@@ -40,7 +40,7 @@ The installer prints the panel URL and temporary login/password after startup. I
 
 ```sh
 wget -O /tmp/sulfat-router-update-panel.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/update-panel.sh && sh /tmp/sulfat-router-update-panel.sh
-``` For a panel-only refresh that must preserve an active Core process and its temporary data, use `update-panel.sh` instead of rerunning the full installer:
+```
 
 ## Runtime and persistence
 
