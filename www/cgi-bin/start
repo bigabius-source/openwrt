@@ -1,6 +1,6 @@
 #!/bin/sh
 APP=/tmp/sulfat-router
-printf 'Content-Type: application/json\\r\\nCache-Control: no-store\\r\\n\\r\\n'
+printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 [ -x "$APP/hiddify-core" ] || { echo '{"error":"Hiddify Core не найден. Повторно запусти install.sh."}'; exit 0; }
 len="${CONTENT_LENGTH:-0}"
 case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный запрос"}'; exit 0;; esac
@@ -21,7 +21,7 @@ case "$subscription" in
   *) echo '{"error":"Неподдерживаемый формат ссылки"}'; exit 0;;
 esac
 umask 077
-printf '%s\\n' "$subscription" > "$APP/subscription.candidate.txt"
+printf '%s\n' "$subscription" > "$APP/subscription.candidate.txt"
 printf '%s' "$settings" > "$APP/settings.candidate.json"
 # Build the actual Hiddify config before touching the currently running core.
 if ! "$APP/hiddify-core" build -c "$APP/subscription.candidate.txt" -d "$APP/settings.candidate.json" -o "$APP/config-check.json" > "$APP/validate.log" 2>&1; then
