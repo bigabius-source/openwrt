@@ -14,8 +14,6 @@ case "$body" in subscription=*settings=*) encoded="${body#subscription=}"; encod
   *) echo '{"error":"Ожидались поля subscription и settings"}'; exit 0;;
 esac
 # Base64 uses only three characters that encodeURIComponent escapes.
-encoded="$(printf '%s' "$encoded" | sed 's|%2[Bb]|+|g; s|%2[Ff]|/|g; s|%3[Dd]|=|g')"
-encoded_settings="$(printf '%s' "$encoded_settings" | sed 's|%2[Bb]|+|g; s|%2[Ff]|/|g; s|%3[Dd]|=|g')"
 urldecode() {
   printf '%b' "$(printf '%s' "$1" | sed 's/+/ /g; s/%/\\x/g')"
 }
