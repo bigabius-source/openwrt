@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Hiddify Router</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="top">
+      <div class="brand"><div class="mark">H</div><div><b>Hiddify Router</b><small>OPENWRT CONTROL PANEL</small></div></div>
+      <div class="pill"><i id="dot"></i><span id="state">Проверка состояния</span></div>
+    </header>
+    <main>
+      <section class="hero">
+        <div><div class="eyebrow">ПАНЕЛЬ УПРАВЛЕНИЯ</div><h1>Ваш маршрутизатор.<br><span>Ваши правила.</span></h1><p>Управление Hiddify Core на OpenWrt — без LuCI и постоянной установки.</p></div>
+        <div class="orb"><div class="orb-inner">H</div></div>
+      </section>
+      <section class="grid">
+        <article class="card wide">
+          <div class="card-head"><div><div class="eyebrow">ПОДКЛЮЧЕНИЕ</div><h2>Подписка</h2></div><span class="tag">ВРЕМЕННОЕ ХРАНЕНИЕ</span></div>
+          <label for="subscription">Ссылка подписки или конфигурации</label>
+          <textarea id="subscription" rows="3" placeholder="https://… или ссылка конфигурации"></textarea>
+          <div class="actions"><button class="primary" id="start">Запустить Core</button><button class="secondary" id="stop">Остановить</button></div>
+          <p class="hint">Ссылка хранится только в /tmp. После перезагрузки роутера её нужно добавить снова.</p>
+        </article>
+        <article class="card">
+          <div class="eyebrow">СОСТОЯНИЕ CORE</div><h2 id="coreState">Не запущен</h2><p id="coreMessage" class="muted">Ожидание запуска</p>
+          <div class="statline"><span>Процесс</span><b id="process">—</b></div>
+          <div class="statline"><span>Режим</span><b>Подготовка</b></div>
+        </article>
+        <article class="card wide">
+          <div class="card-head"><div><div class="eyebrow">ЖУРНАЛ</div><h2>Последние события</h2></div><button class="ghost" id="refresh">Обновить</button></div>
+          <pre id="logs">Журнал пока пуст.</pre>
+        </article>
+        <article class="card warning">
+          <div class="eyebrow">БЕЗОПАСНОСТЬ</div><h2>Маршрутизация пока выключена</h2><p>На первом этапе панель не меняет firewall, DNS, IP-адрес LAN или таблицы маршрутизации. Прозрачный режим будет добавлен после проверки совместимости с firewall4 и возможности безопасного отката.</p>
+        </article>
+      </section>
+    </main>
+    <footer>Hiddify Core · OpenWrt 25.12+ · x86_64 · Runtime: /tmp</footer>
+  </div>
+  <div id="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
