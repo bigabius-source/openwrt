@@ -1,5 +1,7 @@
 #!/bin/sh
 APP=/tmp/sulfat-router
+# Keep Core and watchdog alive after this CGI request exits.
+trap '' HUP
 RUNTIME="$APP/router-runtime.sh"
 printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
 
@@ -150,7 +152,7 @@ for entry in /sys/class/net/*/tun_flags; do
 done
 printf '%s\n' "starting" > "$APP/router.mode"
 cd "$APP"
-nohup env PATH="$APP/bin" "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 --router >> "$APP/core.log" 2>&1 &
+env PATH="$APP/bin" "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 --router >> "$APP/core.log" 2>&1 &
 newpid=$!
 echo "$newpid" > "$APP/core.pid"
 
@@ -177,7 +179,7 @@ if [ -z "$TUN" ] || ! kill -0 "$newpid" 2>/dev/null; then
   sh "$RUNTIME" cleanup "" >/dev/null 2>&1 || true
   rm -f "$APP/router.mode" "$APP/router.tun" "$APP/tun.before"
   if [ "$WAS_RUNNING" -eq 1 ]; then
-    nohup "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
+    "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
     echo $! > "$APP/core.pid"
   fi
   json_error "Core не создал TUN-интерфейс. Проверь core.log; обычный прокси-режим восстановлен, если он работал до переключения."
@@ -190,7 +192,7 @@ if ! sh "$RUNTIME" ensure "$TUN"; then
   sh "$RUNTIME" cleanup "$TUN" >/dev/null 2>&1 || true
   rm -f "$APP/router.mode" "$APP/router.tun" "$APP/tun.before"
   if [ "$WAS_RUNNING" -eq 1 ]; then
-    nohup "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
+    "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
     echo $! > "$APP/core.pid"
   fi
   json_error "Не удалось добавить временные разрешающие правила в firewall4. Core остановлен; прежний режим восстановлен, если он работал."
@@ -199,14 +201,14 @@ fi
 
 rm -f "$APP/tun.before"
 printf '%s\n' "enabled" > "$APP/router.mode"
-APP="$APP" PATH="$APP/bin" nohup sh "$RUNTIME" watch "$newpid" "$TUN" >> "$APP/router-watchdog.log" 2>&1 &
+APP="$APP" PATH="$APP/bin" sh "$RUNTIME" watch "$newpid" "$TUN" >> "$APP/router-watchdog.log" 2>&1 &
 watchpid=$!
 echo "$watchpid" > "$APP/router-watchdog.pid"
 sleep 1
 if ! kill -0 "$watchpid" 2>/dev/null; then
   disable_router
   if [ "$WAS_RUNNING" -eq 1 ]; then
-    nohup "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
+    "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
     echo $! > "$APP/core.pid"
   fi
   json_error "Не запустился watchdog временных firewall-правил. Прозрачный режим отключён."
