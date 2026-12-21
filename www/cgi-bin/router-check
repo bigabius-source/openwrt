@@ -12,6 +12,7 @@ has_fw4=false
 router_enabled=false
 route_table_free=false
 route_rules_free=false
+ipv4_only_router_ready=false
 if [ -x "$APP/hiddify-core" ]; then has_core=true; fi
 if command -v nft >/dev/null 2>&1; then has_nft=true; fi
 if command -v fw4 >/dev/null 2>&1; then has_fw4=true; fi
@@ -24,13 +25,11 @@ if [ -d /sys/module/nfnetlink_queue ] && [ -d /sys/module/nft_queue ]; then has_
 if [ "$has_ip" = true ]; then
   route_table_free=true
   route_rules_free=true
-  for family in 4 6; do
-    rules="$(ip -"$family" rule show 2>/dev/null || true)"
-    if printf '%s\n' "$rules" | awk -F: '$1+0 >= 9000 && $1+0 <= 9010 {found=1} END {exit !found}'; then route_rules_free=false; fi
-    if printf '%s\n' "$rules" | awk -F: '$1+0 == 32768 && /lookup 2022/ {found=1} END {exit !found}'; then route_rules_free=false; fi
-    routes="$(ip -"$family" route show table 2022 2>/dev/null || true)"
-    [ -z "$routes" ] || route_table_free=false
-  done
+  rules="$(ip -4 rule show 2>/dev/null || true)"
+  if printf '%s\n' "$rules" | awk -F: '$1+0 >= 9000 && $1+0 <= 9010 {found=1} END {exit !found}'; then route_rules_free=false; fi
+  if printf '%s\n' "$rules" | awk -F: '$1+0 == 32768 && /lookup 2022/ {found=1} END {exit !found}'; then route_rules_free=false; fi
+  routes="$(ip -4 route show table 2022 2>/dev/null || true)"
+  [ -z "$routes" ] || route_table_free=false
 fi
 if [ -s "$APP/router.mode" ] && [ -s "$APP/core.pid" ] && [ -s "$APP/router-watchdog.pid" ]; then
   pid="$(cat "$APP/core.pid")"
@@ -39,5 +38,5 @@ if [ -s "$APP/router.mode" ] && [ -s "$APP/core.pid" ] && [ -s "$APP/router-watc
 fi
 if [ "$router_enabled" = true ]; then route_table_free=true; route_rules_free=true; fi
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
-printf '{"nftables":%s,"iproute2":%s,"iptables":%s,"ip6tables":%s,"root":%s,"tun_device":%s,"nfnetlink_queue_loaded":%s,"hiddify_core":%s,"fw4_available":%s,"nfqueue_ready":%s,"route_table_2022_free":%s,"route_rule_priorities_free":%s,"router_mode_enabled":%s,"rollback_ready":%s}\n' \
-  "$has_nft" "$has_ip" "$has_iptables" "$has_ip6tables" "$has_root" "$has_tun" "$has_nfqueue" "$has_core" "$has_fw4" "$has_nfqueue" "$route_table_free" "$route_rules_free" "$router_enabled" false
+printf '{"nftables":%s,"iproute2":%s,"iptables":%s,"ip6tables":%s,"root":%s,"tun_device":%s,"nfnetlink_queue_loaded":%s,"hiddify_core":%s,"fw4_available":%s,"nfqueue_ready":%s,"route_table_2022_free":%s,"route_rule_priorities_free":%s,"router_mode_enabled":%s,"ipv4_only_router_ready":%s,"rollback_ready":%s}\n' \
+  "$has_nft" "$has_ip" "$has_iptables" "$has_ip6tables" "$has_root" "$has_tun" "$has_nfqueue" "$has_core" "$has_fw4" "$has_nfqueue" "$route_table_free" "$route_rules_free" "$router_enabled" "$ipv4_only_router_ready" false
