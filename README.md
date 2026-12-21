@@ -14,7 +14,7 @@ Implemented in this snapshot:
 - live proxy-group/server list, server selection, and latency-test controls through Hiddify Core's local gRPC web API;
 - separate remote DNS (through the selected proxy) and direct DNS settings;
 - RU Direct rules for Russian domains and IP ranges, plus manual domain/IP overrides for direct and proxy routing;
-- subscription and settings are parsed/built by Hiddify Core before replacing the active profile; invalid settings leave the current Core process untouched;
+- subscription and settings are parsed/built by Hiddify Core before replacing the active profile; invalid settings leave the current Core process untouched, and a new Core process that fails its startup check triggers restoration of the previous profile;
 - the Core control API is bound to loopback (`127.0.0.1`) and reached only through the authenticated LAN panel;
 - read-only router-mode prerequisite check for nftables, iproute2, TUN and nfnetlink_queue;
 - initial Core launch is deliberately **proxy-only**. It does not enable transparent router mode or modify firewall, DNS, LAN addressing, UCI, or persistent storage.
