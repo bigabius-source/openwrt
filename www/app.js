@@ -72,4 +72,8 @@ $('routerCheck').onclick=async()=>{
   root.innerHTML=items.map(([name,ok])=>'<div class="check-item"><span>'+esc(name)+'</span><b class="'+(ok?'yes':'no')+'">'+(ok?'есть':'не найдено')+'</b></div>').join('')+'<div class="router-check-note">'+(d.rollback_ready?'Откат подготовлен.':'Прозрачный режим пока не разрешён: сначала нужно подготовить и проверить автоматический откат.')+'</div>';
  }catch(e){root.textContent='Не удалось проверить компоненты: '+e.message}
 };
+async function restoreSubscription(){
+ try{const r=await fetch('/cgi-bin/subscription-info',{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(d.subscription_b64){const bytes=Uint8Array.from(atob(d.subscription_b64),x=>x.charCodeAt(0));$('subscription').value=new TextDecoder().decode(bytes)}}catch{}
+}
+restoreSubscription();
 refresh();setInterval(refresh,5000);
