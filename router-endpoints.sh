@@ -14,7 +14,8 @@ out=""
 count=0
 while IFS=' 	' read -r peer endpoint rest; do
   [ -n "${peer:-}" ] || continue
-  [ -n "${endpoint:-}" ] && [ "$endpoint" != "(none)" ] || { echo "A WireGuard peer has no configured endpoint" >&2; exit 1; }
+  [ -n "${endpoint:-}" ] || continue
+  [ "$endpoint" != "(none)" ] || continue
   case "$endpoint" in
     \[*\]:*)
       host="${endpoint#\[}"; host="${host%%\]*}"
