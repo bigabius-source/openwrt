@@ -6,7 +6,7 @@ APP_DIR="/tmp/sulfat-router"
 CORE_VERSION="v6.1.1"
 CORE_URL="https://api.github.com/repos/bigabius-source/openwrt/releases/assets/914538586"
 CORE_SHA256="51ebaf9f7bd3b7dbaf67f23fb4f027228f8ea25d6a8d230efbb09d21ea25f7fb"
-REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/main"
+REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/feature/router-dualstack-clean"
 say() { printf '%s\n' "[router-panel] $*"; }
 die() { say "ОШИБКА: $*" >&2; exit 1; }
 stop_managed() {
@@ -81,8 +81,8 @@ stop_managed "$APP_DIR/core.pid" "$APP_DIR/hiddify-core"
 rm -f "$APP_DIR/router.mode" "$APP_DIR/router.tun" "$APP_DIR/tun.before"
 stop_matching "$APP_DIR/hiddify-core"; stop_matching "$APP_DIR/www"
 say "Очищаю старые временные настройки и подписки…"
-rm -f "$APP_DIR/access.txt" "$APP_DIR/httpd.conf" "$APP_DIR"/*.pid "$APP_DIR"/subscription*.txt "$APP_DIR"/settings*.json "$APP_DIR"/config*.json "$APP_DIR"/*.log "$APP_DIR"/router.mode "$APP_DIR"/router.tun "$APP_DIR"/tun.before
-rm -rf "$APP_DIR/work" "$APP_DIR/data"; mkdir -p "$APP_DIR/work" "$APP_DIR/data"
+rm -f "$APP_DIR"/*.pid "$APP_DIR"/core-api-check.tmp "$APP_DIR"/router.mode "$APP_DIR"/router.tun "$APP_DIR"/tun.before
+mkdir -p "$APP_DIR/work" "$APP_DIR/data"
 if [ "$HTTPD_KIND" = busybox ]; then httpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -f </dev/null >/dev/null 2>&1 & else uhttpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -x /cgi-bin -f </dev/null >/dev/null 2>&1 & fi
 echo $! > "$APP_DIR/subscription-httpd.pid"; sleep 1
 kill -0 "$(cat "$APP_DIR/subscription-httpd.pid")" 2>/dev/null || die "Не запустился локальный сервер подписки."
@@ -93,12 +93,19 @@ case "$LAN_IP" in *[!0-9.]*|'') die "Некорректный LAN IPv4.";; esac
 echo $! > "$APP_DIR/grpcweb.pid"; sleep 2
 wget -q -O /dev/null http://127.0.0.1:18088/api/status || die "Локальный Core API не запустился; открой «Диагностика» в панели или файл grpcweb.log."
 AUTH_USER=sulfat
-AUTH_PASS="$(cat /proc/sys/kernel/random/uuid /proc/sys/kernel/random/uuid 2>/dev/null | tr -d '\055\r\n')"
-[ "${#AUTH_PASS}" -ge 32 ] || die "Не удалось создать пароль."
-if [ "$HTTPD_KIND" = busybox ]; then AUTH_HASH="$(httpd -m "$AUTH_PASS" 2>/dev/null || true)"; else AUTH_HASH="$(uhttpd -m "$AUTH_PASS" 2>/dev/null || true)"; fi
-case "$AUTH_HASH" in \$1\$*) AUTH_SECRET="$AUTH_HASH";; *) die "Не удалось создать хеш пароля."; esac
-printf '/:%s:%s\n' "$AUTH_USER" "$AUTH_SECRET" > "$APP_DIR/httpd.conf"
-printf 'user=%s\npassword=%s\n' "$AUTH_USER" "$AUTH_PASS" > "$APP_DIR/access.txt"
+AUTH_PASS=""
+if [ -s "$APP_DIR/access.txt" ] && [ -s "$APP_DIR/httpd.conf" ]; then
+  AUTH_PASS="$(sed -n 's/^password=//p' "$APP_DIR/access.txt" | head -n 1)"
+  [ "${#AUTH_PASS}" -ge 32 ] || die "Существующий пароль панели повреждён; файлы доступа сохранены для ручного восстановления."
+  say "Сохраняю существующие учётные данные панели."
+else
+  AUTH_PASS="$(cat /proc/sys/kernel/random/uuid /proc/sys/kernel/random/uuid 2>/dev/null | tr -d '\055\r\n')"
+  [ "${#AUTH_PASS}" -ge 32 ] || die "Не удалось создать пароль."
+  if [ "$HTTPD_KIND" = busybox ]; then AUTH_HASH="$(httpd -m "$AUTH_PASS" 2>/dev/null || true)"; else AUTH_HASH="$(uhttpd -m "$AUTH_PASS" 2>/dev/null || true)"; fi
+  case "$AUTH_HASH" in \$1\$*) AUTH_SECRET="$AUTH_HASH";; *) die "Не удалось создать хеш пароля."; esac
+  printf '/:%s:%s\n' "$AUTH_USER" "$AUTH_SECRET" > "$APP_DIR/httpd.conf"
+  printf 'user=%s\npassword=%s\n' "$AUTH_USER" "$AUTH_PASS" > "$APP_DIR/access.txt"
+fi
 chmod 0600 "$APP_DIR/httpd.conf" "$APP_DIR/access.txt"
 if [ "$HTTPD_KIND" = busybox ]; then httpd -p "$LAN_IP:8088" -r "Sulfat Router" -h "$APP_DIR/www" -c "$APP_DIR/httpd.conf" -f </dev/null >/dev/null 2>&1 & else uhttpd -p "$LAN_IP:8088" -r "Sulfat Router" -h "$APP_DIR/www" -x /cgi-bin -c "$APP_DIR/httpd.conf" -f </dev/null >/dev/null 2>&1 & fi
 echo $! > "$APP_DIR/httpd.pid"; sleep 1
