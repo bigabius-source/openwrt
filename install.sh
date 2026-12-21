@@ -59,7 +59,6 @@ else
 fi
 command -v base64 >/dev/null 2>&1 || die "Не найдена команда base64."
 command -v uci >/dev/null 2>&1 || die "Не найдена команда uci."
-command -v od >/dev/null 2>&1 || die "Не найдена команда od."
 command -v tr >/dev/null 2>&1 || die "Не найдена команда tr."
 command -v nohup >/dev/null 2>&1 || die "Не найдена команда nohup."
 
@@ -130,7 +129,7 @@ wget -q -O /dev/null http://127.0.0.1:18088/api/status || die "Локальны�
 
 # Generate a temporary per-install password and protect every panel/CGI URL.
 AUTH_USER="sulfat"
-AUTH_PASS="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
+AUTH_PASS="$(dd if=/dev/urandom bs=24 count=1 2>/dev/null | base64 | tr -d '\r\n')"
 [ "${#AUTH_PASS}" -ge 32 ] || die "Не удалось создать пароль панели."
 if [ "$HTTPD_KIND" = "busybox" ]; then
   AUTH_HASH="$(httpd -m "$AUTH_PASS" 2>/dev/null || true)"
