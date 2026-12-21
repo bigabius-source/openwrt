@@ -1,4 +1,11 @@
 #!/bin/sh
 APP=/tmp/sulfat-router
 printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
-[ -f "$APP/core.log" ] && tail -n 100 "$APP/core.log" || echo "Журнал пуст."
+if [ -f "$APP/core.log" ]; then
+  echo "=== Hiddify Core ==="
+  tail -n 70 "$APP/core.log"
+fi
+if [ -f "$APP/grpcweb.log" ]; then
+  echo "=== Core control API ==="
+  tail -n 30 "$APP/grpcweb.log"
+fi
