@@ -32,10 +32,10 @@ function makeSettings(){
  const proxyDomains=lines('proxyDomains'),proxyIps=lines('proxyIps'),directDomains=lines('directDomains'),directIps=lines('directIps');
  for(const [label,items] of [['Домены прокси',proxyDomains],['IP прокси',proxyIps],['Домены direct',directDomains],['IP direct',directIps]])if(items.some(x=>/\\s/.test(x)))throw new Error(label+': одна запись на строку, без пробелов');
  const rules=[
-  {list_order:5,enabled:true,name:'Sulfat — вручную через прокси',outbound:'proxy',domain_suffix:proxyDomains,ip_cidr:proxyIps},
+  {list_order:5,enabled:true,name:'Sulfat — вручную через прокси',outbound:'proxy',domain_suffixes:proxyDomains,ip_cidrs:proxyIps},
   {list_order:10,enabled:true,name:'RU Direct',outbound:'direct',rule_set:['https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geosite-ru.srs','https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geoip-ru.srs']},
-  {list_order:20,enabled:true,name:'Sulfat — вручную напрямую',outbound:'direct',domain_suffix:directDomains,ip_cidr:directIps}
- ].filter(rule=>rule.rule_set||rule.domain_suffix.length||rule.ip_cidr.length);
+  {list_order:20,enabled:true,name:'Sulfat — вручную напрямую',outbound:'direct',domain_suffixes:directDomains,ip_cidrs:directIps}
+ ].filter(rule=>rule.rule_set||rule.domain_suffixes.length||rule.ip_cidrs.length);
  return {'remote-dns-address':remote,'direct-dns-address':direct,'remote-dns-domain-strategy':'prefer_ipv4','direct-dns-domain-strategy':'prefer_ipv4','route-rule':{rules}};
 }
 $('remoteDns').onchange=()=>{$('remoteDnsCustom').hidden=$('remoteDns').value!=='custom'};
