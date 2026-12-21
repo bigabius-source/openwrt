@@ -156,6 +156,7 @@ import json
 d=json.load(open("/tmp/sulfat-router-check.json"))
 assert set(("nftables","iproute2","iptables","ip6tables","root","tun_device","nfnetlink_queue_loaded","hiddify_core","router_mode_enabled","rollback_ready")) <= set(d)
 assert d["router_mode_enabled"] is False and d["rollback_ready"] is False
+assert d["ipv4_only_router_ready"] is False
 PY
 rm -rf "$APP"
 echo "CGI subscription parsing, settings validation, rollback protection, Core launch, and local API bridge verified."
