@@ -7,8 +7,6 @@ case "$QUERY_STRING" in action=*) ;; *) echo '{"error":"Не задано дей
 case "$action" in
   status) endpoint="/api/status"; method="GET";;
   settings) endpoint="/api/settings"; method="${REQUEST_METHOD:-GET}";;
-  start) endpoint="/api/start"; method="POST";;
-  stop) endpoint="/api/stop"; method="POST";;
   select) endpoint="/api/select"; method="POST";;
   urltest) endpoint="/api/urltest"; method="POST";;
   urltest-active) endpoint="/api/urltest-active"; method="POST";;
@@ -24,10 +22,6 @@ case "$method" in
     [ "$len" -le 1048576 ] || { echo '{"error":"Запрос превышает 1 МиБ"}'; exit 0; }
     body="$(dd bs=1 count="$len" 2>/dev/null)"
     [ -n "$body" ] || body='{}'
-    if [ "$action" = start ]; then
-      umask 077
-      printf '%s' "$body" > "$APP/last-start.json"
-    fi
     ;;
   *) echo '{"error":"Метод не поддерживается"}'; exit 0;;
 esac
