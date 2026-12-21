@@ -8,8 +8,10 @@ case "$QUERY_STRING" in action=enable|action=disable|action=status) ;; *) echo '
 
 if [ "$action" = status ]; then
   pid="$(cat "$APP/core.pid" 2>/dev/null || true)"
+  wp="$(cat "$APP/router-watchdog.pid" 2>/dev/null || true)"
   case "$pid" in ''|*[!0-9]*) pid="";; esac
-  if [ -s "$APP/router.mode" ] && [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core" && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq -- "--router"; then
+  case "$wp" in ''|*[!0-9]*) wp="";; esac
+  if [ -s "$APP/router.mode" ] && [ -n "$pid" ] && [ -n "$wp" ] && kill -0 "$pid" 2>/dev/null && kill -0 "$wp" 2>/dev/null && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core" && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq -- "--router" && [ -r "/proc/$wp/cmdline" ] && tr '\000' ' ' < "/proc/$wp/cmdline" | grep -Fq "$RUNTIME watch"; then
     tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
     printf '{"ok":true,"router_mode":true,"tun":"%s"}\n' "$tun"
   else
@@ -89,7 +91,9 @@ modprobe nft_queue >/dev/null 2>&1 || true
 if [ -s "$APP/router.mode" ]; then
   current="$(cat "$APP/core.pid" 2>/dev/null || true)"
   case "$current" in ''|*[!0-9]*) current="";; esac
-  if [ -n "$current" ] && kill -0 "$current" 2>/dev/null && [ -r "/proc/$current/cmdline" ] && tr '\000' ' ' < "/proc/$current/cmdline" | grep -Fq "$APP/hiddify-core" && tr '\000' ' ' < "/proc/$current/cmdline" | grep -Fq -- "--router"; then
+  wp="$(cat "$APP/router-watchdog.pid" 2>/dev/null || true)"
+  case "$wp" in ''|*[!0-9]*) wp="";; esac
+  if [ -n "$current" ] && [ -n "$wp" ] && kill -0 "$current" 2>/dev/null && kill -0 "$wp" 2>/dev/null && [ -r "/proc/$current/cmdline" ] && tr '\000' ' ' < "/proc/$current/cmdline" | grep -Fq "$APP/hiddify-core" && tr '\000' ' ' < "/proc/$current/cmdline" | grep -Fq -- "--router" && [ -r "/proc/$wp/cmdline" ] && tr '\000' ' ' < "/proc/$wp/cmdline" | grep -Fq "$RUNTIME watch"; then
     echo '{"ok":true,"router_mode":true,"message":"Прозрачный режим уже включён."}'
     exit 0
   fi
