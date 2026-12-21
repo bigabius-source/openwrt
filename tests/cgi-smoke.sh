@@ -42,8 +42,8 @@ grep -qx -- '-D' "$APP/run-args.txt"
 [ "$(sed -n '6p' "$APP/run-args.txt")" = '-d' ]
 [ "$(sed -n '7p' "$APP/run-args.txt")" = "$APP/settings.json" ]
 grep -q '127.0.0.1:17078' "$APP/run-args.txt"
-grep -q 'geosite-ru.srs' "$APP/build-args.txt"
-grep -q 'geoip-ru.srs' "$APP/build-args.txt"
+grep -q 'geosite-ru.srs' "$APP/settings.json"
+grep -q 'geoip-ru.srs' "$APP/settings.json"
 mkdir -p "$APP/fakebin"
 cat > "$APP/fakebin/wget" <<'EOF'
 #!/bin/sh
