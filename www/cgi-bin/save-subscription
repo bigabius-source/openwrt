@@ -12,6 +12,6 @@ case "$subscription" in http://*|https://*) ;; *) echo '{"error":"Для сох�
 case "$subscription" in *'
 '*) echo '{"error":"Ссылка содержит недопустимый перенос строки"}'; exit 0;; esac
 umask 077
-printf '%s\n' "$subscription" > "$APP/subscription.txt" || { echo '{"error":"Не удалось сохранить ссылку"}'; exit 0; }
-printf '%s\n' "$subscription" > "$APP/subscription-source.txt" || { echo '{"error":"Не удалось сохранить источник подписки"}'; exit 0; }
+printf '%s\n' "$subscription" > "$APP/subscription-pending.txt" || { echo '{"error":"Не удалось сохранить ссылку"}'; exit 0; }
+printf '%s\n' "$subscription" > "$APP/subscription-pending-source.txt" || { echo '{"error":"Не удалось сохранить источник подписки"}'; exit 0; }
 echo '{"ok":true}'
