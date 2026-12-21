@@ -35,6 +35,10 @@ if [ "$1" = -a ] && [ "$2" = list ] && [ "$3" = chain ]; then
   echo "}"
   exit 0
 fi
+if [ "$1" = delete ] && [ "$2" = table ]; then
+  printf '%s\\n' "$*" >> /tmp/sulfat-router-runtime-test/nft-cleanup.log
+  exit 0
+fi
 if [ "$1" = insert ] && [ "$2" = rule ]; then
   chain="$5"
   shift 5
@@ -60,11 +64,40 @@ echo "unexpected nft invocation: $*" >&2
 exit 2
 EOF
 chmod 0755 "$BIN/nft"
+cat > "$BIN/ip" <<'EOF'
+#!/bin/sh
+STATE=/tmp/sulfat-router-runtime-test
+case "$1 $2 $3" in
+  "-4 rule show") cat "$STATE/ip4-rules";;
+  "-6 rule show") cat "$STATE/ip6-rules";;
+  "-4 route show") cat "$STATE/ip4-routes";;
+  "-6 route show") cat "$STATE/ip6-routes";;
+  "-4 rule del"|"-6 rule del"|"-4 route flush"|"-6 route flush")
+    printf '%s\\n' "$*" >> "$STATE/ip-cleanup.log"
+    ;;
+  *) echo "unexpected ip invocation: $*" >&2; exit 2;;
+esac
+EOF
+chmod 0755 "$BIN/ip"
+: > "$APP/ip4-rules"
+: > "$APP/ip6-rules"
+: > "$APP/ip4-routes"
+: > "$APP/ip6-routes"
+PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" preflight
+printf '9001: from all lookup main\\n' > "$APP/ip4-rules"
+if PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" preflight; then
+  echo "preflight accepted an occupied sing-tun rule priority" >&2
+  exit 1
+fi
+: > "$APP/ip4-rules"
 PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" ensure tun0
 [ "$(wc -l < "$APP/nft-state" | tr -d ' ')" = 3 ]
 PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" ensure tun0
 [ "$(wc -l < "$APP/nft-state" | tr -d ' ')" = 3 ]
 PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" cleanup tun0
 [ ! -s "$APP/nft-state" ]
+grep -q 'delete table inet sing-box' "$APP/nft-cleanup.log"
+grep -q -- '-4 rule del priority 9000' "$APP/ip-cleanup.log"
+grep -q -- '-6 route flush table 2022' "$APP/ip-cleanup.log"
 rm -rf "$APP"
 echo "Runtime-only fw4 accept rules are idempotent and removable."
