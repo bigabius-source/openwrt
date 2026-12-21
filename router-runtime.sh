@@ -83,12 +83,24 @@ core_matches() {
   grep -Eq '"router-mode"[[:space:]]*:[[:space:]]*true' "$APP/settings.json" 2>/dev/null
 }
 
+stop_router_core() {
+  core_pid="$1"
+  if core_matches "$core_pid"; then kill -INT "$core_pid" 2>/dev/null || true; fi
+  n=0
+  while kill -0 "$core_pid" 2>/dev/null && core_matches "$core_pid" && [ "$n" -lt 15 ]; do sleep 1; n=$((n+1)); done
+  if core_matches "$core_pid"; then
+    log_router "Core did not stop gracefully; leaving router state and tagged firewall rules for manual recovery"
+    return 1
+  fi
+  return 0
+}
+
 router_watch() {
   core_pid="$1"; tun="$2"
   while kill -0 "$core_pid" 2>/dev/null && core_matches "$core_pid"; do
     if [ ! -r "$TUN_SYSFS/$tun/tun_flags" ]; then
       log_router "Core TUN interface disappeared; stopping router-mode Core"
-      if core_matches "$core_pid"; then kill -INT "$core_pid" 2>/dev/null || true; fi
+      stop_router_core "$core_pid" || exit 1
       break
     fi
     retries=0
@@ -97,8 +109,7 @@ router_watch() {
     done
     if [ "$retries" -ge 5 ]; then
       log_router "firewall4 did not recover after retries; stopping router-mode Core"
-      if core_matches "$core_pid"; then kill -INT "$core_pid" 2>/dev/null || true; fi
-      n=0; while kill -0 "$core_pid" 2>/dev/null && [ "$n" -lt 8 ]; do sleep 1; n=$((n+1)); done
+      stop_router_core "$core_pid" || exit 1
       break
     fi
     sleep 2
