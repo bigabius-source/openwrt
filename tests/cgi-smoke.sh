@@ -145,6 +145,31 @@ BODY='{"groupTag":"select","outboundTag":"Node"}'
 printf '%s' "$BODY" | PATH="$APP/fakebin:$PATH" QUERY_STRING=action=select REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$BODY" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/api" > /tmp/sulfat-api-select.txt
 grep -q '"ok":true' /tmp/sulfat-api-select.txt
 grep -q -- '--post-data={"groupTag":"select","outboundTag":"Node"}' "$APP/wget-args.txt"
+# Exercise the guarded dual-stack launch path with mocked endpoint and TUN helpers.
+cat > "$APP/router-endpoints.sh" <<'EOF'
+#!/bin/sh
+echo '["198.51.100.2/32","2001:db8::2/128"]'
+EOF
+cat > "$APP/router-runtime.sh" <<'EOF'
+#!/bin/sh
+case "$1" in
+  detect) echo tun-test;;
+  ensure) exit 0;;
+  watch) sleep 30;;
+  cleanup) exit 0;;
+  *) exit 2;;
+esac
+EOF
+chmod 0755 "$APP/router-endpoints.sh" "$APP/router-runtime.sh"
+DUAL_SETTINGS='{"remote-dns-address":"https://1.1.1.1/dns-query","direct-dns-address":"1.1.1.1","router-mode":true,"ipv6-mode":"prefer_ipv4","route-rule":{"rules":[]}}'
+DUAL_PAYLOAD="$(DUAL_SETTINGS="$DUAL_SETTINGS" EXPECTED="$EXPECTED" python3 -c 'import os,urllib.parse; print(urllib.parse.urlencode({"subscription":os.environ["EXPECTED"],"settings":os.environ["DUAL_SETTINGS"]}))')"
+printf '%s' "$DUAL_PAYLOAD" | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$DUAL_PAYLOAD" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-dual-response.txt
+grep -q '"router_mode":"dual-stack"' /tmp/sulfat-dual-response.txt
+grep -q '"route-exclude-address":\\[.*198.51.100.2/32.*2001:db8::2/128' "$APP/settings.json"
+[ "$(cat "$APP/router.tun")" = tun-test ]
+[ -s "$APP/router-watchdog.pid" ]
+QUERY_STRING=action=status REQUEST_METHOD=GET sh "$ROOT/www/cgi-bin/router-mode" > /tmp/sulfat-dual-status.txt
+grep -q '"router_mode":true' /tmp/sulfat-dual-status.txt
 # Stop must signal the managed run supervisor and clear its PID without calling grpcweb /api/stop.
 printf 'action=1' | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 CONTENT_LENGTH=8 sh "$ROOT/www/cgi-bin/stop" > /tmp/sulfat-stop-response.txt
 grep -q '"ok":true' /tmp/sulfat-stop-response.txt
