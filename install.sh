@@ -40,7 +40,7 @@ chmod 0755 "$APP_DIR/hiddify-core"
 rm -f core.tar.gz
 
 say "Загружаю файлы панели…"
-for f in index.html style.css app.js cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/subscription; do
+for f in index.html style.css app.js cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/subscription cgi-bin/router-check; do
   wget -q -O "$APP_DIR/www/$f" "$REPO_RAW/$f" || die "Не удалось загрузить $f."
 done
 chmod 0755 "$APP_DIR/www/cgi-bin/"*
