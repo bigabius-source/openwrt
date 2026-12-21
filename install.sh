@@ -67,7 +67,8 @@ for f in index.html style.css app.js diagnostics.js cgi-bin/api cgi-bin/status c
   wget -q -O "$APP_DIR/www/$f" "$REPO_RAW/www/$f" || die "Не удалось загрузить $f."
 done
 wget -q -O "$APP_DIR/router-runtime.sh" "$REPO_RAW/router-runtime.sh" || die "Не удалось загрузить router-runtime.sh."
-chmod 0755 "$APP_DIR/router-runtime.sh" "$APP_DIR/www/cgi-bin/"*
+wget -q -O "$APP_DIR/router-endpoints.sh" "$REPO_RAW/router-endpoints.sh" || die "Не удалось загрузить router-endpoints.sh."
+chmod 0755 "$APP_DIR/router-runtime.sh" "$APP_DIR/router-endpoints.sh" "$APP_DIR/www/cgi-bin/"*
 router_state=0
 if [ -s "$APP_DIR/router.mode" ] || [ -s "$APP_DIR/router.tun" ] || [ -s "$APP_DIR/router-watchdog.pid" ]; then router_state=1; fi
 if [ -s "$APP_DIR/router-watchdog.pid" ]; then
