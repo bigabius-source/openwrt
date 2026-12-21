@@ -27,6 +27,40 @@ prepare_router_path() {
   [ ! -e "$APP/bin/fw4" ] || return 1
 }
 
+
+check_route_collisions() {
+  for family in 4 6; do
+    rules="$(ip -"$family" rule show 2>/dev/null || true)"
+    if printf '%s\n' "$rules" | awk -F: '$1+0 >= 9000 && $1+0 <= 9010 {found=1} END {exit !found}'; then
+      log_router "ip -$family rule priorities 9000-9010 are already in use"
+      return 1
+    fi
+    if printf '%s\n' "$rules" | awk -F: '$1+0 == 32768 && /lookup 2022/ {found=1} END {exit !found}'; then
+      log_router "ip -$family fallback rule for table 2022 is already in use"
+      return 1
+    fi
+    routes="$(ip -"$family" route show table 2022 2>/dev/null || true)"
+    if [ -n "$routes" ]; then
+      log_router "ip -$family route table 2022 is not empty"
+      return 1
+    fi
+  done
+}
+
+cleanup_core_network() {
+  # Hiddify Core v6.1.1 pins sing-tun defaults: route table 2022,
+  # rule priorities 9000-9010, and auto-redirect fallback priority 32768.
+  nft delete table inet sing-box >/dev/null 2>&1 || true
+  for family in 4 6; do
+    for priority in 9000 9001 9002 9003 9004 9005 9006 9007 9008 9009 9010; do
+      ip -"$family" rule del priority "$priority" >/dev/null 2>&1 || true
+    done
+    ip -"$family" rule del priority 32768 table 2022 >/dev/null 2>&1 || true
+    ip -"$family" route flush table 2022 >/dev/null 2>&1 || true
+  done
+  log_router "removed residual Core nftables and policy-routing state"
+}
+
 detect_tun_interface() {
   for entry in /sys/class/net/*/tun_flags; do
     [ -r "$entry" ] || continue
@@ -96,6 +130,7 @@ router_watch() {
     sleep 2
   done
   cleanup_fw4_rules "$tun"
+  cleanup_core_network
   rm -f "$APP/router.mode" "$APP/router.tun" "$APP/router-watchdog.pid" "$APP/core.pid"
   log_router "router-mode watchdog exited"
 }
@@ -103,7 +138,8 @@ router_watch() {
 case "${1:-}" in
   prepare-path) prepare_router_path ;;
   ensure) ensure_fw4_rules "$2" ;;
-  cleanup) cleanup_fw4_rules "$2" ;;
+  preflight) check_route_collisions ;;
+  cleanup) cleanup_fw4_rules "$2"; cleanup_core_network ;;
   watch) router_watch "$2" "$3" ;;
   *) echo "usage: $0 prepare-path|ensure TUN|cleanup TUN|watch PID TUN" >&2; exit 2 ;;
 esac
