@@ -10,7 +10,7 @@ function renderServers(data){
   const visible=items.filter(it=>it.isVisible!==false&&it.is_visible!==false);
   return '<section class="server-group"><div class="server-group-head"><strong>'+esc(group)+'</strong><div><small>'+visible.length+' серверов</small> <button class="ghost" data-test-group="'+esc(group)+'">Пинг</button></div></div><div class="server-list">'+visible.map(it=>{
    const tag=it.tag||it.Tag||'',name=it.tagDisplay||it.tag_display||tag,delay=it.urlTestDelay??it.url_test_delay??0,active=tag===selected||it.isSelected||it.is_selected;
-   const latency=delay>0?(delay<1000?Math.round(delay)+' мс':(delay/1000).toFixed(1)+' с'):'—';
+   const latency=delay>=65000?'таймаут':(delay>0?Math.round(delay)+' мс':'—');
    return '<button class="server-option '+(active?'active':'')+'" data-group="'+esc(group)+'" data-outbound="'+esc(tag)+'"><span class="server-name">'+esc(name)+'</span><span class="server-meta">'+(active?'● ':'')+esc(latency)+'</span></button>';
   }).join('')+'</div></section>';
  }).join('');
