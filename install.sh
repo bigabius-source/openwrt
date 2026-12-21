@@ -67,16 +67,17 @@ for f in index.html style.css app.js diagnostics.js cgi-bin/api cgi-bin/status c
   wget -q -O "$APP_DIR/www/$f" "$REPO_RAW/www/$f" || die "Не удалось загрузить $f."
 done
 wget -q -O "$APP_DIR/router-runtime.sh" "$REPO_RAW/router-runtime.sh" || die "Не удалось загрузить router-runtime.sh."
-chmod 0755 "$APP_DIR/router-runtime.sh" "$APP_DIR/www/cgi-bin/"*
+wget -q -O "$APP_DIR/router-endpoints.sh" "$REPO_RAW/router-endpoints.sh" || die "Не удалось загрузить router-endpoints.sh."
+wget -q -O "$APP_DIR/router-host-state.sh" "$REPO_RAW/router-host-state.sh" || die "Не удалось загрузить router-host-state.sh."
+chmod 0755 "$APP_DIR/router-runtime.sh" "$APP_DIR/router-endpoints.sh" "$APP_DIR/router-host-state.sh" "$APP_DIR/www/cgi-bin/"*
 router_state=0
-if [ -s "$APP_DIR/router.mode" ] || [ -s "$APP_DIR/router.tun" ] || [ -s "$APP_DIR/router-watchdog.pid" ]; then router_state=1; fi
-if [ -s "$APP_DIR/router-watchdog.pid" ]; then
-  old_watchdog="$(cat "$APP_DIR/router-watchdog.pid" 2>/dev/null || true)"
-  case "$old_watchdog" in ''|*[!0-9]*) ;; *) if [ -r "/proc/$old_watchdog/cmdline" ] && tr '\000' ' ' < "/proc/$old_watchdog/cmdline" | grep -Fq "$APP_DIR/router-runtime.sh watch"; then kill "$old_watchdog" 2>/dev/null || true; fi;; esac
-  sleep 1; rm -f "$APP_DIR/router-watchdog.pid"
+if [ -s "$APP_DIR/router.mode" ] || [ -s "$APP_DIR/router.tun" ] || [ -s "$APP_DIR/router-watchdog.pid" ] || [ -s "$APP_DIR/router-host.before" ] || [ -s "$APP_DIR/router-endpoints.json" ]; then router_state=1; fi
+if [ "$router_state" -eq 1 ]; then
+  router_disable_response="$(QUERY_STRING=action=disable REQUEST_METHOD=POST SULFAT_INTERNAL_ACTION=1 sh "$APP_DIR/www/cgi-bin/router-mode" 2>/dev/null | tail -n 1)"
+  case "$router_disable_response" in *'"error"'*) die "Не удалось штатно остановить прозрачный режим; установка прервана, маршруты и firewall оставлены без изменений.";; esac
+  router_state=0
 fi
 stop_managed "$APP_DIR/core.pid" "$APP_DIR/hiddify-core"
-if [ "$router_state" -eq 1 ] && [ -x "$APP_DIR/router-runtime.sh" ]; then tun="$(cat "$APP_DIR/router.tun" 2>/dev/null || true)"; sh "$APP_DIR/router-runtime.sh" cleanup "$tun" >/dev/null 2>&1 || true; fi
 rm -f "$APP_DIR/router.mode" "$APP_DIR/router.tun" "$APP_DIR/tun.before"
 stop_matching "$APP_DIR/hiddify-core"; stop_matching "$APP_DIR/www"
 say "Очищаю старые временные настройки и подписки…"
