@@ -54,6 +54,14 @@ function makeSettings(){
 }
 $('remoteDns').onchange=()=>{$('remoteDnsCustom').hidden=$('remoteDns').value!=='custom'};
 $('directDns').onchange=()=>{$('directDnsCustom').hidden=$('directDns').value!=='custom'};
+$('saveSubscription').onclick=async()=>{
+ const value=$('subscription').value.trim();if(!value){toast('Сначала вставь ссылку подписки');return}
+ try{
+  const r=await fetch('/cgi-bin/save-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'subscription='+encodeURIComponent(value),credentials:'same-origin'});
+  const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось сохранить ссылку');
+  toast('Ссылка сохранена во временную память роутера');
+ }catch(e){toast(e.message)}
+};
 $('start').onclick=async()=>{
  const value=$('subscription').value.trim();if(!value){toast('Сначала добавь ссылку подписки');return}
  try{
