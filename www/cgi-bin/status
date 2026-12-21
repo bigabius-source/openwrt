@@ -3,10 +3,22 @@ APP=/tmp/sulfat-router
 PIDFILE="$APP/core.pid"
 LOG="$APP/core.log"
 running=false
-if [ -s "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then running=true; fi
+pid=""
+if [ -s "$PIDFILE" ]; then
+  pid="$(cat "$PIDFILE" 2>/dev/null)"
+  case "$pid" in
+    ''|*[!0-9]*) pid="";;
+  esac
+fi
+if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && [ -r "/proc/$pid/cmdline" ]; then
+  cmd="$(tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null)"
+  case "$cmd" in
+    *hiddify-core*run*) running=true;;
+  esac
+fi
 logs=""
 [ -f "$LOG" ] && logs="$(tail -n 35 "$LOG" 2>/dev/null)"
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
-printf '{"running":%s,"message":"%s","logs":' "$running" "$( [ "$running" = true ] && echo 'Процесс Hiddify Core активен' || echo 'Ожидание запуска' )"
+printf '{"running":%s,"message":"%s","logs":' "$running" "$( [ "$running" = true ] && echo 'Процесс Hiddify Core run активен' || echo 'Основной процесс Hiddify Core не запущен' )"
 printf '%s' "$logs" | sed 's/\\/\\\\/g; s/"/\\"/g; :a;N;$!ba;s/\n/\\n/g' | awk 'BEGIN{printf "\""}{printf "%s",$0}END{printf "\""}'
 printf '}\n'
