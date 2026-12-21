@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runtime-only helpers for Sulfat. IPv6 is intentionally outside Sulfat ownership.
+# Runtime-only helpers for Sulfat router mode. Core owns routing and IPv6 state.
 APP="${APP:-/tmp/sulfat-router}"
 LOG="$APP/router-mode.log"
 TUN_SYSFS="${TUN_SYSFS:-/sys/class/net}"
@@ -86,7 +86,7 @@ core_matches() {
 router_watch() {
   core_pid="$1"; tun="$2"
   while kill -0 "$core_pid" 2>/dev/null && core_matches "$core_pid"; do
-    if [ ! -r "/sys/class/net/$tun/tun_flags" ]; then
+    if [ ! -r "$TUN_SYSFS/$tun/tun_flags" ]; then
       log_router "Core TUN interface disappeared; stopping router-mode Core"
       if core_matches "$core_pid"; then kill -INT "$core_pid" 2>/dev/null || true; fi
       break
@@ -97,7 +97,7 @@ router_watch() {
     done
     if [ "$retries" -ge 5 ]; then
       log_router "firewall4 did not recover after retries; stopping router-mode Core"
-      if core_matches "$core_pid"; then kill "$core_pid" 2>/dev/null || true; fi
+      if core_matches "$core_pid"; then kill -INT "$core_pid" 2>/dev/null || true; fi
       n=0; while kill -0 "$core_pid" 2>/dev/null && [ "$n" -lt 8 ]; do sleep 1; n=$((n+1)); done
       break
     fi
