@@ -18,10 +18,11 @@ core_matches() {
   p="$1"
   [ -r "/proc/$p/cmdline" ] || return 1
   cmd="$(tr '\000' ' ' < "/proc/$p/cmdline" 2>/dev/null || true)"
-  case "$cmd" in
-    *"$APP/hiddify-core"*' run '*|*"$APP/hiddify-core"*' srun '*) return 0 ;;
-    *) return 1 ;;
-  esac
+  # The normal invocation contains "-D <workdir> run"; grpcweb is a
+  # separate long-lived bridge and must never be stopped here.
+  case "$cmd" in "$APP/hiddify-core "*) ;; *) return 1;; esac
+  case "$cmd" in *" grpcweb "*) return 1;; esac
+  case "$cmd" in *" run "*|*" srun "*) return 0;; *) return 1;; esac
 }
 
 stop_pid() {
