@@ -42,6 +42,8 @@ printf '%s' "$PAYLOAD" | CONTENT_LENGTH="$(printf '%s' "$PAYLOAD" | wc -c | tr -
 cat /tmp/sulfat-start-response.txt
 [ -s "$APP/subscription.txt" ]
 [ -s "$APP/settings.json" ]
+[ -s "$APP/subscription-source.txt" ]
+[ "$(cat "$APP/subscription-source.txt")" = "$EXPECTED" ]
 [ -s "$APP/subscription-parsed.json" ]
 grep -q 'parse' "$APP/parse-args.txt"
 grep -q 'subscription.candidate.txt' "$APP/parse-args.txt"
@@ -51,19 +53,21 @@ grep -q '"ok":true' /tmp/sulfat-start-response.txt
 [ "$(cat "$APP/settings.json")" = "$SETTINGS" ]
 OLD_PID="$(cat "$APP/core.pid")"
 OLD_SETTINGS="$(cat "$APP/settings.json")"
+OLD_SOURCE="$(cat "$APP/subscription-source.txt")"
 INVALID='INVALID'
 BAD_PAYLOAD="$(INVALID="$INVALID" EXPECTED="$EXPECTED" python3 -c 'import base64,os,urllib.parse; print(urllib.parse.urlencode({"subscription":base64.b64encode(os.environ["EXPECTED"].encode()).decode(),"settings":base64.b64encode(os.environ["INVALID"].encode()).decode()}))')"
 printf '%s' "$BAD_PAYLOAD" | CONTENT_LENGTH="$(printf '%s' "$BAD_PAYLOAD" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-invalid-response.txt
 grep -q '"error"' /tmp/sulfat-invalid-response.txt
 [ "$(cat "$APP/core.pid")" = "$OLD_PID" ]
 [ "$(cat "$APP/settings.json")" = "$OLD_SETTINGS" ]
+[ "$(cat "$APP/subscription-source.txt")" = "$OLD_SOURCE" ]
 kill -0 "$OLD_PID"
 grep -qx -- '-D' "$APP/run-args.txt"
 [ "$(sed -n '1p' "$APP/run-args.txt")" = '-D' ]
 [ "$(sed -n '2p' "$APP/run-args.txt")" = "$APP/work" ]
 [ "$(sed -n '3p' "$APP/run-args.txt")" = 'run' ]
 [ "$(sed -n '4p' "$APP/run-args.txt")" = '-c' ]
-[ "$(sed -n '5p' "$APP/run-args.txt")" = "$APP/subscription.txt" ]
+[ "$(sed -n '5p' "$APP/run-args.txt")" = 'http://127.0.0.1:18089/cgi-bin/subscription' ]
 [ "$(sed -n '6p' "$APP/run-args.txt")" = '-d' ]
 [ "$(sed -n '7p' "$APP/run-args.txt")" = "$APP/settings.json" ]
 grep -q '127.0.0.1:17078' "$APP/run-args.txt"
