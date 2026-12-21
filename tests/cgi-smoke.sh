@@ -133,6 +133,13 @@ BODY='{"groupTag":"select","outboundTag":"Node"}'
 printf '%s' "$BODY" | PATH="$APP/fakebin:$PATH" QUERY_STRING=action=select REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$BODY" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/api" > /tmp/sulfat-api-select.txt
 grep -q '"ok":true' /tmp/sulfat-api-select.txt
 grep -q -- '--post-data={"groupTag":"select","outboundTag":"Node"}' "$APP/wget-args.txt"
+# Stop must use the Core API, clear a stale PID file, and not kill unrelated
+# processes (the mock Core child is "sleep", not hiddify-core run).
+printf 'action=1' | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 CONTENT_LENGTH=8 sh "$ROOT/www/cgi-bin/stop" > /tmp/sulfat-stop-response.txt
+grep -q '"ok":true' /tmp/sulfat-stop-response.txt
+[ ! -e "$APP/core.pid" ]
+kill -0 "$RESTORED_PID"
+kill "$RESTORED_PID" 2>/dev/null || true
 sh "$ROOT/www/cgi-bin/router-check" | sed '1,3d' > /tmp/sulfat-router-check.json
 python3 - <<'PY'
 import json
@@ -140,6 +147,5 @@ d=json.load(open("/tmp/sulfat-router-check.json"))
 assert set(("nftables","iproute2","iptables","ip6tables","root","tun_device","nfnetlink_queue_loaded","hiddify_core","router_mode_enabled","rollback_ready")) <= set(d)
 assert d["router_mode_enabled"] is False and d["rollback_ready"] is False
 PY
-kill "$(cat "$APP/core.pid")" 2>/dev/null || true
 rm -rf "$APP"
 echo "CGI subscription parsing, settings validation, rollback protection, Core launch, and local API bridge verified."
