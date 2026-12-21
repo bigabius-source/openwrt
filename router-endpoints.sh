@@ -38,7 +38,7 @@ while IFS=' 	' read -r peer endpoint rest; do
   esac
   dev="$(printf '%s\n' "$route" | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')"
   [ -n "$dev" ] || { echo "Could not identify WireGuard endpoint route interface" >&2; exit 1; }
-  case "$dev" in wg*|tun*|sulfat*) echo "WireGuard endpoint route loops through a tunnel" >&2; exit 1;; esac
+  case "$dev" in wg*|tun*|tap*|tailscale*|zt*|vpn*|sulfat*) echo "WireGuard endpoint route loops through a tunnel" >&2; exit 1;; esac
   case " $out " in *" $cidr "*) ;; *) out="$out $cidr"; count=$((count+1));; esac
 done < "$tmp"
 [ "$count" -gt 0 ] || { echo "No usable WireGuard peer endpoints" >&2; exit 1; }
