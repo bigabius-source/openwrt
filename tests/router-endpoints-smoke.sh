@@ -21,6 +21,9 @@ chmod 0755 "$T/bin/"*
 printf 'peer1\t198.51.100.2:51820\npeer2\t[2001:db8::2]:51820\n' > "$T/good"
 got="$(PATH="$T/bin:$PATH" WG_FIXTURE="$T/good" sh "$ROOT/router-endpoints.sh" wg0)"
 [ "$got" = '["198.51.100.2/32","2001:db8::2/128"]' ]
+printf 'peer0\\t(none)\\npeer1\\t198.51.100.2:51820\\n' > "$T/mixed"
+mixed="$(PATH="$T/bin:$PATH" WG_FIXTURE="$T/mixed" sh "$ROOT/router-endpoints.sh" wg0)"
+[ "$mixed" = '["198.51.100.2/32"]' ]
 printf 'peer1 (none)\n' > "$T/no-endpoint"
 if PATH="$T/bin:$PATH" WG_FIXTURE="$T/no-endpoint" sh "$ROOT/router-endpoints.sh" wg0 >/dev/null 2>&1; then echo "accepted peer without endpoint" >&2; exit 1; fi
 printf 'peer1 203.0.113.9:51820\n' > "$T/loop"
