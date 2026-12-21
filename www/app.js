@@ -27,30 +27,46 @@ async function refreshRouterMode(){
  }catch(e){$('routerModeState').textContent='Не удалось получить состояние прозрачного режима.'}
 }
 async function refresh(){
+ // Логи и состояние загружаются независимо: сбой одного CGI не скрывает другое.
+ const logTask=(async()=>{
+  try{const lr=await fetch('/cgi-bin/log',{credentials:'same-origin',cache:'no-store'});$('logs').textContent=lr.ok?(await lr.text()):'Журнал недоступен (HTTP '+lr.status+').'}
+  catch(e){$('logs').textContent='Не удалось загрузить журнал: '+e.message}
+ })();
+ const routerTask=refreshRouterMode();
+ let local=null,localError='';
  try{
-  const localResponse=await fetch('/cgi-bin/status',{credentials:'same-origin',cache:'no-store'});
-  if(!localResponse.ok)throw new Error('Не удалось проверить процесс Core');
-  const local=await localResponse.json();
-  let s={},apiError='';
-  try{s=await api('status')}catch(e){apiError=e.message}
-  const core=s.core||{},apiState=core.coreState||core.core_state||'';
-  const running=local.running===true;
-  refreshRouterMode();
-  $('state').textContent=running?'Core работает':'Core остановлен';$('dot').parentElement.classList.toggle('online',running);$('start').textContent=running?'Обновить подписку / перезапустить':'Запустить Core';
-  $('coreState').textContent=running?(apiState||'Процесс запущен'):'Не запущен';
-  $('coreMessage').textContent=running?(apiError?'Процесс запущен, но API недоступен: '+apiError:'Основной процесс Hiddify Core подтверждён'):'Основной процесс Hiddify Core не запущен';
+  const response=await fetch('/cgi-bin/status',{credentials:'same-origin',cache:'no-store'});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  local=await response.json();
+  if(typeof local.running!=='boolean')throw new Error('Некорректный ответ CGI status');
+ }catch(e){localError=e.message}
+ let s={},apiError='';
+ try{s=await api('status')}catch(e){apiError=e.message}
+ const running=local?.running===true;
+ if(local){
+  $('state').textContent=running?'Core работает':'Core остановлен';
+  $('dot').parentElement.classList.toggle('online',running);
+  $('start').textContent=running?'Обновить подписку / перезапустить':'Запустить Core';
+  $('coreState').textContent=running?((s.core||{}).coreState||(s.core||{}).core_state||'Процесс запущен'):'Не запущен';
+  $('coreMessage').textContent=running?(apiError?'Core работает, но API недоступен: '+apiError:'Основной процесс Hiddify Core подтверждён'):'Основной процесс Hiddify Core не запущен';
   $('process').textContent=running?'Активен':'Нет';
-  if(s.proxies)renderServers(s.proxies);
-  const lr=await fetch('/cgi-bin/log',{credentials:'same-origin'});$('logs').textContent=lr.ok?(await lr.text()):'Журнал недоступен.';
- }catch(e){$('state').textContent='Ошибка проверки состояния';$('dot').parentElement.classList.remove('online');$('coreMessage').textContent=e.message}
+ }else{
+  $('state').textContent='Ошибка проверки состояния';
+  $('dot').parentElement.classList.remove('online');
+  $('coreState').textContent='Состояние неизвестно';
+  $('coreMessage').textContent='Не удалось проверить CGI status: '+localError+(apiError?' · API: '+apiError:'');
+  $('process').textContent='Неизвестно';
+ }
+ if(s.proxies)renderServers(s.proxies);
+ await Promise.allSettled([logTask,routerTask]);
 }
-function lines(id){return $(id).value.split(/[\r\n,]+/).map(x=>x.trim()).filter(Boolean)}
+function lines(id){return $(id).value.split(/[\\r\\n,]+/).map(x=>x.trim()).filter(Boolean)}
 function selectedDns(selectId,customId){return $(selectId).value==='custom'?$(customId).value.trim():$(selectId).value}
 function makeSettings(){
  const remote=selectedDns('remoteDns','remoteDnsCustom'),direct=selectedDns('directDns','directDnsCustom');
  if(!remote||!direct)throw new Error('Укажи оба DNS-сервера');
  const proxyDomains=lines('proxyDomains'),proxyIps=lines('proxyIps'),directDomains=lines('directDomains'),directIps=lines('directIps');
- for(const [label,items] of [['Домены прокси',proxyDomains],['IP прокси',proxyIps],['Домены direct',directDomains],['IP direct',directIps]])if(items.some(x=>/\s/.test(x)))throw new Error(label+': одна запись на строку, без пробелов');
+ for(const [label,items] of [['Домены прокси',proxyDomains],['IP прокси',proxyIps],['Домены direct',directDomains],['IP direct',directIps]])if(items.some(x=>/\\s/.test(x)))throw new Error(label+': одна запись на строку, без пробелов');
  const rules=[
   {list_order:1,enabled:true,name:'Локальные имена напрямую',outbound:'direct',domain_suffixes:['lan','local','home.arpa']},
   {list_order:2,enabled:true,name:'Локальные сети напрямую',outbound:'direct',ip_cidrs:['10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','127.0.0.0/8','169.254.0.0/16','100.64.0.0/10','::1/128','fc00::/7','fe80::/10','ff00::/8']},
@@ -116,4 +132,5 @@ async function restoreSubscription(){
  try{const r=await fetch('/cgi-bin/subscription-info',{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(d.subscription){$('subscription').value=d.subscription}}catch{}
 }
 restoreSubscription();
-refresh();setInterval(refresh,5000);
+refresh();
+setInterval(refresh,5000);
