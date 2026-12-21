@@ -6,7 +6,6 @@ rm -rf "$APP"
 mkdir -p "$APP/work"
 cat > "$APP/hiddify-core" <<'EOF'
 #!/bin/sh
-printf '%s\n' "$@" > /tmp/sulfat-router/last-core-args.txt
 case " $* " in
   *" parse "*)
     printf '%s\n' "$@" > /tmp/sulfat-router/parse-args.txt
@@ -18,10 +17,15 @@ case " $* " in
     ;;
   *" build "*)
     printf '%s\n' "$@" > /tmp/sulfat-router/build-args.txt
+    settings_file=""
+    output_file=""
     while [ "$#" -gt 0 ]; do
-      if [ "$1" = "-o" ]; then shift; printf '{"route":{"final":"select"}}\n' > "$1"; fi
+      if [ "$1" = "-d" ]; then shift; settings_file="$1"; fi
+      if [ "$1" = "-o" ]; then shift; output_file="$1"; fi
       shift
     done
+    if [ -n "$settings_file" ] && grep -q 'INVALID' "$settings_file"; then exit 2; fi
+    printf '{"route":{"final":"select"}}\n' > "$output_file"
     exit 0
     ;;
   *)
@@ -34,7 +38,7 @@ chmod 0755 "$APP/hiddify-core"
 EXPECTED='https://example.com/sub?token=abc+/='
 SETTINGS='{"remote-dns-address":"https://1.1.1.1/dns-query","direct-dns-address":"1.1.1.1","route-rule":{"rules":[{"list_order":10,"enabled":true,"name":"RU Direct","outbound":"direct","rule_set":["https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geosite-ru.srs","https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geoip-ru.srs"]}]}}'
 PAYLOAD="$(EXPECTED="$EXPECTED" SETTINGS="$SETTINGS" python3 -c 'import base64,os,urllib.parse; print(urllib.parse.urlencode({"subscription":base64.b64encode(os.environ["EXPECTED"].encode()).decode(),"settings":base64.b64encode(os.environ["SETTINGS"].encode()).decode()}))')"
-printf '%s' "$PAYLOAD" | CONTENT_LENGTH="${#PAYLOAD}" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-start-response.txt
+printf '%s' "$PAYLOAD" | CONTENT_LENGTH="\${#PAYLOAD}" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-start-response.txt
 cat /tmp/sulfat-start-response.txt
 [ -s "$APP/subscription.txt" ]
 [ -s "$APP/settings.json" ]
@@ -45,6 +49,15 @@ grep -q 'subscription-parsed.json' "$APP/build-args.txt"
 grep -q '"ok":true' /tmp/sulfat-start-response.txt
 [ "$(cat "$APP/subscription.txt")" = "$EXPECTED" ]
 [ "$(cat "$APP/settings.json")" = "$SETTINGS" ]
+OLD_PID="$(cat "$APP/core.pid")"
+OLD_SETTINGS="$(cat "$APP/settings.json")"
+INVALID='INVALID'
+BAD_PAYLOAD="$(INVALID="$INVALID" EXPECTED="$EXPECTED" python3 -c 'import base64,os,urllib.parse; print(urllib.parse.urlencode({"subscription":base64.b64encode(os.environ["EXPECTED"].encode()).decode(),"settings":base64.b64encode(os.environ["INVALID"].encode()).decode()}))')"
+printf '%s' "$BAD_PAYLOAD" | CONTENT_LENGTH="\${#BAD_PAYLOAD}" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-invalid-response.txt
+grep -q '"error"' /tmp/sulfat-invalid-response.txt
+[ "$(cat "$APP/core.pid")" = "$OLD_PID" ]
+[ "$(cat "$APP/settings.json")" = "$OLD_SETTINGS" ]
+kill -0 "$OLD_PID"
 grep -qx -- '-D' "$APP/run-args.txt"
 [ "$(sed -n '1p' "$APP/run-args.txt")" = '-D' ]
 [ "$(sed -n '2p' "$APP/run-args.txt")" = "$APP/work" ]
@@ -54,8 +67,6 @@ grep -qx -- '-D' "$APP/run-args.txt"
 [ "$(sed -n '6p' "$APP/run-args.txt")" = '-d' ]
 [ "$(sed -n '7p' "$APP/run-args.txt")" = "$APP/settings.json" ]
 grep -q '127.0.0.1:17078' "$APP/run-args.txt"
-grep -q 'geosite-ru.srs' "$APP/settings.json"
-grep -q 'geoip-ru.srs' "$APP/settings.json"
 mkdir -p "$APP/fakebin"
 cat > "$APP/fakebin/wget" <<'EOF'
 #!/bin/sh
@@ -70,9 +81,9 @@ PATH="$APP/fakebin:$PATH" QUERY_STRING=action=status REQUEST_METHOD=GET sh "$ROO
 grep -q '"coreState":"STARTED"' /tmp/sulfat-api-status.txt
 grep -q '127.0.0.1:18088/api/status' "$APP/wget-args.txt"
 BODY='{"groupTag":"select","outboundTag":"Node"}'
-printf '%s' "$BODY" | PATH="$APP/fakebin:$PATH" QUERY_STRING=action=select REQUEST_METHOD=POST CONTENT_LENGTH="${#BODY}" sh "$ROOT/www/cgi-bin/api" > /tmp/sulfat-api-select.txt
+printf '%s' "$BODY" | PATH="$APP/fakebin:$PATH" QUERY_STRING=action=select REQUEST_METHOD=POST CONTENT_LENGTH="\${#BODY}" sh "$ROOT/www/cgi-bin/api" > /tmp/sulfat-api-select.txt
 grep -q '"ok":true' /tmp/sulfat-api-select.txt
 grep -q -- '--post-data={"groupTag":"select","outboundTag":"Node"}' "$APP/wget-args.txt"
 kill "$(cat "$APP/core.pid")" 2>/dev/null || true
 rm -rf "$APP"
-echo "CGI subscription decoding, settings validation, Core launch, and local API bridge verified."
+echo "CGI subscription parsing, settings validation, rollback protection, Core launch, and local API bridge verified."
