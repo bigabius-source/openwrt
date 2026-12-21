@@ -12,7 +12,7 @@ wg show "$iface" endpoints > "$tmp" 2>/dev/null || { echo "WireGuard interface o
 [ -s "$tmp" ] || { echo "WireGuard has no peers" >&2; exit 1; }
 out=""
 count=0
-while IFS="$(printf ' \\t')" read -r peer endpoint rest; do
+while IFS=' 	' read -r peer endpoint rest; do
   [ -n "${peer:-}" ] || continue
   [ -n "${endpoint:-}" ] && [ "$endpoint" != "(none)" ] || { echo "A WireGuard peer has no configured endpoint" >&2; exit 1; }
   case "$endpoint" in
