@@ -119,6 +119,15 @@ stop_managed "$APP_DIR/grpcweb.pid" "$APP_DIR/hiddify-core"
 stop_managed "$APP_DIR/subscription-httpd.pid" "$APP_DIR/www"
 stop_managed "$APP_DIR/httpd.pid" "$APP_DIR/www"
 
+# A reinstall starts from a clean runtime state while preserving only the downloaded
+# Core binary, panel assets, license and runtime controller.
+say "Очищаю старые временные настройки и подписки…"
+rm -f "$APP_DIR/access.txt" "$APP_DIR/httpd.conf" "$APP_DIR"/*.pid
+rm -f "$APP_DIR"/subscription*.txt "$APP_DIR"/settings*.json "$APP_DIR"/config*.json
+rm -f "$APP_DIR"/*.log "$APP_DIR"/router.mode "$APP_DIR"/router.tun "$APP_DIR"/tun.before
+rm -rf "$APP_DIR/work" "$APP_DIR/data"
+mkdir -p "$APP_DIR/work" "$APP_DIR/data"
+
 # A loopback-only subscription relay enforces an 8-hour refresh interval (about 3/day).
 if [ "$HTTPD_KIND" = "busybox" ]; then
   httpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -f </dev/null >/dev/null 2>&1 &
