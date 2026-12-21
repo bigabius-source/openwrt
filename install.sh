@@ -74,8 +74,10 @@ done
 wget -q -O "$APP_DIR/router-runtime.sh" "$REPO_RAW/router-runtime.sh" || die "Не удалось загрузить router-runtime.sh."
 chmod 0755 "$APP_DIR/router-runtime.sh" "$APP_DIR/www/cgi-bin/"*
 
-# Stop the previous router-mode watchdog and remove only Sulfat's temporary fw4 rules.
-# This prevents an old watchdog from touching the next runtime's PID file.
+# Stop the previous router-mode watchdog, Core, and its runtime-only network state.
+# The Core must exit before we flush its reserved nftables table and policy routes.
+router_state=0
+if [ -s "$APP_DIR/router.mode" ] || [ -s "$APP_DIR/router.tun" ] || [ -s "$APP_DIR/router-watchdog.pid" ]; then router_state=1; fi
 if [ -s "$APP_DIR/router-watchdog.pid" ]; then
   old_watchdog="$(cat "$APP_DIR/router-watchdog.pid" 2>/dev/null || true)"
   case "$old_watchdog" in ''|*[!0-9]*) ;; *)
@@ -85,14 +87,12 @@ if [ -s "$APP_DIR/router-watchdog.pid" ]; then
   sleep 1
   rm -f "$APP_DIR/router-watchdog.pid"
 fi
-if [ -s "$APP_DIR/router.tun" ] && [ -x "$APP_DIR/router-runtime.sh" ]; then
-  sh "$APP_DIR/router-runtime.sh" cleanup "$(cat "$APP_DIR/router.tun")" >/dev/null 2>&1 || true
-fi
-rm -f "$APP_DIR/router.mode" "$APP_DIR/router.tun"
-
-# Stop a previous runtime only after the new Core and panel files are downloaded.
-# Match /proc command lines before signalling so reused/stale PIDs are harmless.
 stop_managed "$APP_DIR/core.pid" "$APP_DIR/hiddify-core"
+if [ "$router_state" -eq 1 ] && [ -x "$APP_DIR/router-runtime.sh" ]; then
+  tun="$(cat "$APP_DIR/router.tun" 2>/dev/null || true)"
+  sh "$APP_DIR/router-runtime.sh" cleanup "$tun" >/dev/null 2>&1 || true
+fi
+rm -f "$APP_DIR/router.mode" "$APP_DIR/router.tun" "$APP_DIR/tun.before"
 stop_managed "$APP_DIR/grpcweb.pid" "$APP_DIR/hiddify-core"
 stop_managed "$APP_DIR/subscription-httpd.pid" "$APP_DIR/www"
 stop_managed "$APP_DIR/httpd.pid" "$APP_DIR/www"
