@@ -79,8 +79,8 @@ $('routerCheck').onclick=async()=>{
  const root=$('routerCheckResult');root.textContent='Проверяю системные компоненты…';
  try{
   const r=await fetch('/cgi-bin/router-check',{credentials:'same-origin',cache:'no-store'});const d=await r.json();
-  const items=[['nftables',d.nftables],['iproute2',d.iproute2],['iptables (без записи fw4)',d.iptables],['ip6tables',d.ip6tables],['root',d.root],['/dev/net/tun',d.tun_device],['nfnetlink_queue',d.nfnetlink_queue_loaded],['Hiddify Core',d.hiddify_core]];
-  root.innerHTML=items.map(([name,ok])=>'<div class="check-item"><span>'+esc(name)+'</span><b class="'+(ok?'yes':'no')+'">'+(ok?'есть':'не найдено')+'</b></div>').join('')+'<div class="router-check-note">'+(d.rollback_ready?'Откат подготовлен.':'Прозрачный режим пока не разрешён: сначала нужно подготовить и проверить автоматический откат.')+'</div>';
+  const items=[['nftables',d.nftables],['firewall4',d.fw4_available],['iproute2',d.iproute2],['iptables (только проверка)',d.iptables],['ip6tables',d.ip6tables],['root',d.root],['/dev/net/tun',d.tun_device],['nfnetlink_queue + nft_queue',d.nfqueue_ready],['Hiddify Core',d.hiddify_core]];
+  root.innerHTML=items.map(([name,ok])=>'<div class="check-item"><span>'+esc(name)+'</span><b class="'+(ok?'yes':'no')+'">'+(ok?'есть':'не найдено')+'</b></div>').join('')+'<div class="router-check-note">'+(d.router_mode_enabled?'Прозрачный режим включён.':'Прозрачный режим выключен. Он использует временные правила; проверка на целевом роутере ещё обязательна.')+'</div>';
  }catch(e){root.textContent='Не удалось проверить компоненты: '+e.message}
 };
 $('routerModeToggle').onclick=async()=>{
