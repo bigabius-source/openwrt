@@ -4,6 +4,20 @@ APP=/tmp/sulfat-router
 trap '' HUP
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 [ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется POST-запрос."}'; exit 0; }
+# Serialize launches: a second click must not replace files or kill the first launch.
+LOCK_DIR="$APP/start.lock"
+if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+  owner="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
+  case "$owner" in
+    ''|*[!0-9]*) echo '{"error":"Предыдущий запуск ещё проверяется; повтори попытку через несколько секунд."}'; exit 0;;
+    *) if kill -0 "$owner" 2>/dev/null; then echo '{"error":"Core уже запускается. Дождись результата первой попытки."}'; exit 0; fi;;
+  esac
+  rm -f "$LOCK_DIR/pid"
+  rmdir "$LOCK_DIR" 2>/dev/null || { echo '{"error":"Не удалось освободить блокировку запуска."}'; exit 0; }
+  mkdir "$LOCK_DIR" 2>/dev/null || { echo '{"error":"Запуск уже выполняется. Повтори попытку позже."}'; exit 0; }
+fi
+printf '%s\n' "$" > "$LOCK_DIR/pid"
+trap 'rm -f "$LOCK_DIR/pid"; rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
 [ ! -s "$APP/router.mode" ] && [ ! -s "$APP/router-host.before" ] && [ ! -s "$APP/router-endpoints.json" ] || { echo '{"error":"Сначала штатно останови прозрачный режим и очисти состояние Core."}'; exit 0; }
 [ -x "$APP/hiddify-core" ] || { echo '{"error":"Hiddify Core не найден. Повторно запусти install.sh."}'; exit 0; }
 len="${CONTENT_LENGTH:-0}"
@@ -99,8 +113,17 @@ fi
 
 OLD_RUNNING=0
 OLD_CONFIG_BACKED_UP=0
-if [ -s "$APP/core.pid" ] && kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then
-  OLD_RUNNING=1
+oldpid="$(cat "$APP/core.pid" 2>/dev/null || true)"
+case "$oldpid" in
+  ''|*[!0-9]*) oldpid="";;
+esac
+if [ -n "$oldpid" ] && kill -0 "$oldpid" 2>/dev/null && [ -r "/proc/$oldpid/cmdline" ]; then
+  oldcmd="$(tr '\000' ' ' < "/proc/$oldpid/cmdline" 2>/dev/null || true)"
+  case "$oldcmd" in *"$APP/hiddify-core"*' run '*) OLD_RUNNING=1;; *) rm -f "$APP/core.pid";; esac
+else
+  rm -f "$APP/core.pid"
+fi
+if [ "$OLD_RUNNING" -eq 1 ]; then
   if [ -s "$APP/subscription.txt" ] && [ -s "$APP/settings.json" ]; then
     cp "$APP/subscription.txt" "$APP/subscription.previous.txt"
     cp "$APP/settings.json" "$APP/settings.previous.json"
@@ -132,12 +155,30 @@ if [ "$ROUTER_MODE" -eq 1 ]; then
   APP="$APP" sh "$APP/router-host-state.sh" snapshot || { echo '{"error":"Не удалось сохранить исходные IPv4/IPv6 sysctl. Прозрачный режим не запущен."}'; exit 0; }
 fi
 if [ "$OLD_RUNNING" -eq 1 ]; then
-  wget -qO- -T 5 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop >/dev/null 2>&1 || true
-  oldpid="$(cat "$APP/core.pid")"
-  kill "$oldpid" 2>/dev/null || true
+  # The Core run supervisor is stopped with SIGINT (Ctrl+C), not API /stop:
+  # API /stop only stops its inner service and may let the supervisor restart it.
+  kill -INT "$oldpid" 2>/dev/null || true
   n=0
-  while kill -0 "$oldpid" 2>/dev/null && [ "$n" -lt 5 ]; do sleep 1; n=$((n+1)); done
-  kill -9 "$oldpid" 2>/dev/null || true
+  while kill -0 "$oldpid" 2>/dev/null && [ "$n" -lt 15 ]; do sleep 1; n=$((n+1)); done
+  if kill -0 "$oldpid" 2>/dev/null; then
+    kill -TERM "$oldpid" 2>/dev/null || true
+    n=0
+    while kill -0 "$oldpid" 2>/dev/null && [ "$n" -lt 5 ]; do sleep 1; n=$((n+1)); done
+  fi
+  if kill -0 "$oldpid" 2>/dev/null; then
+    kill -9 "$oldpid" 2>/dev/null || true
+    n=0
+    while kill -0 "$oldpid" 2>/dev/null && [ "$n" -lt 2 ]; do sleep 1; n=$((n+1)); done
+  fi
+  if kill -0 "$oldpid" 2>/dev/null; then
+    if [ "$OLD_CONFIG_BACKED_UP" -eq 1 ]; then
+      mv "$APP/subscription.previous.txt" "$APP/subscription.txt"
+      mv "$APP/settings.previous.json" "$APP/settings.json"
+      [ ! -s "$APP/subscription-source.previous.txt" ] || mv "$APP/subscription-source.previous.txt" "$APP/subscription-source.txt"
+    fi
+    echo '{"error":"Предыдущий Core не завершился. Новый запуск отменён; проверь core.log. Повторный процесс не создавался."}'
+    exit 0
+  fi
 fi
 
 cd "$APP"
@@ -147,15 +188,18 @@ echo "$newpid" > "$APP/core.pid"
 # A live PID is not enough: wait for the loopback Core API to answer.
 READY=0
 n=0
-while [ "$n" -lt 12 ]; do
+# Core may legitimately spend time in STARTING/WAITING. Allow 30 seconds,
+# while requiring both a live run process and an explicit API STARTED state.
+while [ "$n" -lt 30 ]; do
   if ! kill -0 "$newpid" 2>/dev/null; then break; fi
-  if wget -qO "$APP/core-api-check.tmp" -T 2 http://127.0.0.1:18088/api/status 2>/dev/null && grep -q '"coreState":"STARTED"' "$APP/core-api-check.tmp"; then
+  if wget -qO "$APP/core-api-check.tmp" -T 1 http://127.0.0.1:18088/api/status 2>/dev/null && grep -Eq '"coreState"[[:space:]]*:[[:space:]]*"STARTED"' "$APP/core-api-check.tmp"; then
     READY=1
     break
   fi
   sleep 1
   n=$((n+1))
 done
+printf '%s\n' "Core readiness attempts: $n/30; ready=$READY" >> "$APP/core.log"
 rm -f "$APP/core-api-check.tmp"
 if [ "$READY" -eq 1 ] && [ "$ROUTER_MODE" -eq 1 ]; then
   tun=""
@@ -249,11 +293,26 @@ if [ "$OLD_RUNNING" -eq 1 ] && [ "$OLD_CONFIG_BACKED_UP" -eq 1 ]; then
   "$APP/hiddify-core" -D "$APP/work" run -c "$RESTORE_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
   restorepid=$!
   echo "$restorepid" > "$APP/core.pid"
-  sleep 2
-  if kill -0 "$restorepid" 2>/dev/null; then
+  RESTORE_READY=0
+  n=0
+  while [ "$n" -lt 30 ]; do
+    if ! kill -0 "$restorepid" 2>/dev/null; then break; fi
+    if wget -qO "$APP/core-api-check.tmp" -T 1 http://127.0.0.1:18088/api/status 2>/dev/null && grep -Eq '"coreState"[[:space:]]*:[[:space:]]*"STARTED"' "$APP/core-api-check.tmp"; then
+      RESTORE_READY=1
+      break
+    fi
+    sleep 1
+    n=$((n+1))
+  done
+  rm -f "$APP/core-api-check.tmp"
+  if [ "$RESTORE_READY" -eq 1 ]; then
     if [ -n "$ROUTER_START_ERROR" ]; then printf '{"error":"%s Предыдущее подключение восстановлено."}\n' "$ROUTER_START_ERROR"; else echo '{"error":"Новая конфигурация не запустилась. Предыдущее подключение восстановлено."}'; fi
     exit 0
   fi
+  kill -INT "$restorepid" 2>/dev/null || true
+  n=0
+  while kill -0 "$restorepid" 2>/dev/null && [ "$n" -lt 10 ]; do sleep 1; n=$((n+1)); done
+  kill -TERM "$restorepid" 2>/dev/null || true
   rm -f "$APP/core.pid"
   echo '{"error":"Новая конфигурация не запустилась, и предыдущее подключение тоже не удалось восстановить. Проверь core.log."}'
   exit 0
