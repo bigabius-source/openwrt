@@ -169,7 +169,7 @@ if [ "$READY" -eq 1 ] && [ "$ROUTER_MODE" -eq 1 ]; then
     ROUTER_START_ERROR="Не удалось добавить временные правила firewall4 для TUN."
   else
     printf '%s\n' "$tun" > "$APP/router.tun"
-    printf 'dual-stack\\n' > "$APP/router.mode"
+    printf 'dual-stack\n' > "$APP/router.mode"
     APP="$APP" sh "$APP/router-runtime.sh" watch "$newpid" "$tun" </dev/null >> "$APP/router-mode.log" 2>&1 &
     watchdog_pid=$!
     printf '%s\n' "$watchdog_pid" > "$APP/router-watchdog.pid"
