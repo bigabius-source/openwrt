@@ -7,37 +7,51 @@ echo "Kernel: $(uname -a 2>/dev/null)"
 echo "OpenWrt: $(. /etc/openwrt_release 2>/dev/null; echo "${DISTRIB_DESCRIPTION:-unknown}")"
 echo
 echo '========== PROCESS STATE =========='
-for name in hiddify-core grpcweb panel subscription-httpd; do
-  echo "--- $name ---"
-  case "$name" in
-    hiddify-core) pattern="$APP/hiddify-core";;
-    grpcweb) pattern="$APP/hiddify-core grpcweb";;
-    panel) pattern="$APP/www";;
-    subscription-httpd) pattern="$APP/www";;
+core_found=0
+grpc_found=0
+for f in /proc/[0-9]*/cmdline; do
+  [ -r "$f" ] || continue
+  cmd="$(tr '\000' ' ' < "$f" 2>/dev/null)"
+  pid="${f#/proc/}"; pid="${pid%/cmdline}"
+  case "$cmd" in
+    *"hiddify-core grpcweb"*)
+      printf 'grpcweb PID %s: %s\n' "$pid" "$cmd"
+      grpc_found=1
+      ;;
+    *"hiddify-core"*run*)
+      printf 'Core run PID %s: %s\n' "$pid" "$cmd"
+      core_found=1
+      ;;
   esac
-  found=0
-  for f in /proc/[0-9]*/cmdline; do
-    [ -r "$f" ] || continue
-    cmd="$(tr '\000' ' ' < "$f" 2>/dev/null)"
-    case "$cmd" in *"$pattern"*) pid="${f#/proc/}"; pid="${pid%/cmdline}"; printf 'PID %s: %s\\n' "$pid" "$cmd"; found=1;; esac
-  done
-  [ "$found" = 1 ] || echo 'not found'
 done
+[ "$core_found" = 1 ] || echo 'Core run: NOT RUNNING'
+[ "$grpc_found" = 1 ] || echo 'grpcweb: NOT RUNNING'
 echo
-echo '========== LISTENING PORTS =========='
-if command -v netstat >/dev/null 2>&1; then netstat -lntp 2>&1 | grep -E '(:8088|:18088|:17078|:18089|Proto)' || true
-elif command -v ss >/dev/null 2>&1; then ss -lntp 2>&1 | grep -E '(:8088|:18088|:17078|:18089|State)' || true
-else echo 'netstat/ss unavailable'; fi
-echo
-echo '========== CORE API PROBE =========='
-if wget -q -O /tmp/sulfat-diag-api.$ http://127.0.0.1:18088/api/status 2>/dev/null; then
-  echo 'HTTP endpoint reachable; response:'
-  head -c 4000 /tmp/sulfat-diag-api.$
-  rm -f /tmp/sulfat-diag-api.$
+echo '========== LISTENING PORTS / SERVICE OWNERS =========='
+if command -v netstat >/dev/null 2>&1; then
+  netstat -lntp 2>&1 | grep -E '(:8088|:18088|:17078|:18089|Proto)' || true
+elif command -v ss >/dev/null 2>&1; then
+  ss -lntp 2>&1 | grep -E '(:8088|:18088|:17078|:18089|State)' || true
 else
-  echo 'API probe failed or endpoint returned an error.'
-  rm -f /tmp/sulfat-diag-api.$
+  echo 'netstat/ss unavailable'
 fi
+echo
+echo 'Port meaning: 8088=panel, 18089=subscription endpoint, 18088=grpcweb bridge, 17078=Core API.'
+echo
+echo '========== CORE API PROBE (grpcweb :18088) =========='
+api_file="$APP/diag-api-response.tmp"
+api_log="$APP/diag-api-wget.tmp"
+if wget -O "$api_file" http://127.0.0.1:18088/api/status >"$api_log" 2>&1; then
+  echo 'HTTP request completed; wget output:'
+  cat "$api_log"
+  echo 'Response body:'
+  head -c 4000 "$api_file"
+  echo
+else
+  echo 'HTTP request failed; wget output:'
+  cat "$api_log"
+fi
+rm -f "$api_file" "$api_log"
 echo
 for spec in 'core.log:120' 'grpcweb.log:80' 'validate.log:100' 'router-mode.log:80' 'stop-api.log:40'; do
   file="${spec%%:*}"; count="${spec#*:}"
