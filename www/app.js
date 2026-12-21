@@ -1,0 +1,7 @@
+const $=id=>document.getElementById(id);
+function toast(s){const t=$('toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600)}
+async function api(path,options={}){const r=await fetch('/cgi-bin/'+path,options);const t=await r.text();let j;try{j=JSON.parse(t)}catch{throw new Error(t||'Некорректный ответ сервера')}if(!r.ok||j.error)throw new Error(j.error||'Ошибка запроса');return j}
+async function refresh(){try{const s=await api('status');$('state').textContent=s.running?'Core работает':'Core остановлен';$('dot').parentElement.classList.toggle('online',!!s.running);$('coreState').textContent=s.running?'Процесс запущен':'Не запущен';$('coreMessage').textContent=s.message||'Ожидание запуска';$('process').textContent=s.running?'Активен':'Нет';$('logs').textContent=s.logs||'Журнал пока пуст.'}catch(e){$('state').textContent='Нет связи с панелью';$('coreMessage').textContent=e.message}}
+$('start').onclick=async()=>{const value=$('subscription').value.trim();if(!value){toast('Сначала добавь ссылку подписки');return}try{toast('Запускаю Hiddify Core…');await api('start',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'subscription='+encodeURIComponent(btoa(unescape(encodeURIComponent(value))))});toast('Команда запуска отправлена');setTimeout(refresh,900)}catch(e){toast(e.message)}};
+$('stop').onclick=async()=>{try{await api('stop',{method:'POST'});toast('Core остановлен');refresh()}catch(e){toast(e.message)}};
+$('refresh').onclick=refresh;refresh();setInterval(refresh,4000);
