@@ -62,6 +62,8 @@ PARSE_INPUT="$APP/subscription.candidate.txt"
 case "$subscription" in
   http://*|https://*)
     PARSE_INPUT="$APP/subscription-content.candidate.txt"
+    # Give the subscription server 20 seconds to prepare the profile; keep the old Core untouched.
+    sleep 20
     if ! wget -qO "$PARSE_INPUT" -T 60 --header='User-Agent: HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box' "$subscription"; then
       rm -f "$PARSE_INPUT"
       echo '{"error":"Не удалось скачать содержимое подписки. Старое подключение не тронуто; проверь адрес и доступность сервера."}'
