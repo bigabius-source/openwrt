@@ -46,7 +46,8 @@ case " $* " in
 esac
 EOF
 chmod 0755 "$APP/hiddify-core"
-mkdir -p "$APP/fakebin"
+mkdir -p "$APP/fakebin" "$APP/www/cgi-bin"
+cp "$ROOT/www/cgi-bin/router-mode" "$APP/www/cgi-bin/router-mode"
 cat > "$APP/fakebin/wget" <<'EOF'
 #!/bin/sh
 args="$*"
@@ -145,9 +146,74 @@ BODY='{"groupTag":"select","outboundTag":"Node"}'
 printf '%s' "$BODY" | PATH="$APP/fakebin:$PATH" QUERY_STRING=action=select REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$BODY" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/api" > /tmp/sulfat-api-select.txt
 grep -q '"ok":true' /tmp/sulfat-api-select.txt
 grep -q -- '--post-data={"groupTag":"select","outboundTag":"Node"}' "$APP/wget-args.txt"
+# A dual-stack request must fail closed when WireGuard endpoint discovery is unavailable.
+NO_ENDPOINT_PID="$(cat "$APP/core.pid")"
+NO_ENDPOINT_SETTINGS='{"remote-dns-address":"https://1.1.1.1/dns-query","direct-dns-address":"1.1.1.1","router-mode":true,"ipv6-mode":"prefer_ipv4","route-rule":{"rules":[]}}'
+NO_ENDPOINT_PAYLOAD="$(NO_ENDPOINT_SETTINGS="$NO_ENDPOINT_SETTINGS" EXPECTED="$EXPECTED" python3 -c 'import os,urllib.parse; print(urllib.parse.urlencode({"subscription":os.environ["EXPECTED"],"settings":os.environ["NO_ENDPOINT_SETTINGS"]}))')"
+printf '%s' "$NO_ENDPOINT_PAYLOAD" | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$NO_ENDPOINT_PAYLOAD" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-no-endpoint-response.txt
+grep -q 'WireGuard' /tmp/sulfat-no-endpoint-response.txt
+[ "$(cat "$APP/core.pid")" = "$NO_ENDPOINT_PID" ]
+# Exercise the guarded dual-stack launch path with mocked endpoint and TUN helpers.
+cat > "$APP/router-endpoints.sh" <<'EOF'
+#!/bin/sh
+echo '["198.51.100.2/32","2001:db8::2/128"]'
+EOF
+cat > "$APP/router-runtime.sh" <<'EOF'
+#!/bin/sh
+case "$1" in
+  detect) echo tun-test;;
+  ensure) exit 0;;
+  watch) sleep 30;;
+  cleanup) exit 0;;
+  *) exit 2;;
+esac
+EOF
+chmod 0755 "$APP/router-endpoints.sh" "$APP/router-runtime.sh"
+cat > "$APP/router-host-state.sh" <<'EOF'
+#!/bin/sh
+case "$1" in
+  snapshot) echo snapshot >> "$APP/host-state.log"; printf 'mock\\n' > "$APP/router-host.before";;
+  restore) echo restore >> "$APP/host-state.log"; rm -f "$APP/router-host.before";;
+  *) exit 2;;
+esac
+EOF
+chmod 0755 "$APP/router-host-state.sh"
+
+cat > "$APP/fakebin/wget" <<'EOF'
+#!/bin/sh
+args="$*"
+printf 'args=%s\\n' "$args" >> /tmp/sulfat-router/fake-wget.log
+case "$args" in
+  *api/status*) echo api-status >> /tmp/sulfat-router/fake-wget.log; printf '{"core":{"coreState":"STARTED"},"proxies":{"items":[]}}\\n' > /tmp/sulfat-router/core-api-check.tmp;;
+  *https://example.com/sub*) echo subscription >> /tmp/sulfat-router/fake-wget.log; printf 'vless://relay-test\\n' > /tmp/sulfat-router/subscription-content.candidate.txt;;
+  *) echo other >> /tmp/sulfat-router/fake-wget.log;;
+esac
+EOF
+chmod 0755 "$APP/fakebin/wget"
+DUAL_SETTINGS='{"remote-dns-address":"https://1.1.1.1/dns-query","direct-dns-address":"1.1.1.1","router-mode":true,"ipv6-mode":"prefer_ipv4","route-rule":{"rules":[]}}'
+DUAL_PAYLOAD="$(DUAL_SETTINGS="$DUAL_SETTINGS" EXPECTED="$EXPECTED" python3 -c 'import os,urllib.parse; print(urllib.parse.urlencode({"subscription":os.environ["EXPECTED"],"settings":os.environ["DUAL_SETTINGS"]}))')"
+printf '%s' "$DUAL_PAYLOAD" | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$DUAL_PAYLOAD" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-dual-response.txt
+cat /tmp/sulfat-dual-response.txt
+cat "$APP/fake-wget.log" 2>/dev/null || true
+grep -q '"router_mode":"dual-stack"' /tmp/sulfat-dual-response.txt
+grep -q '"route-exclude-address"' "$APP/settings.json"
+grep -q '198.51.100.2/32' "$APP/settings.json"
+grep -q '2001:db8::2/128' "$APP/settings.json"
+[ "$(cat "$APP/router.tun")" = tun-test ]
+[ -s "$APP/router-watchdog.pid" ]
+[ -s "$APP/router-host.before" ]
+[ -s "$APP/router.mode" ]
+[ -s "$APP/router-endpoints.json" ]
+QUERY_STRING=action=status REQUEST_METHOD=GET sh "$ROOT/www/cgi-bin/router-mode" > /tmp/sulfat-dual-status.txt
+grep -q '"router_mode":true' /tmp/sulfat-dual-status.txt
 # Stop must signal the managed run supervisor and clear its PID without calling grpcweb /api/stop.
 printf 'action=1' | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 CONTENT_LENGTH=8 sh "$ROOT/www/cgi-bin/stop" > /tmp/sulfat-stop-response.txt
 grep -q '"ok":true' /tmp/sulfat-stop-response.txt
+cat "$APP/host-state.log"
+cat "$APP/router-disable.log" 2>/dev/null || true
+grep -q restore "$APP/host-state.log"
+[ ! -e "$APP/router-host.before" ]
+[ ! -e "$APP/router-endpoints.json" ]
 [ ! -e "$APP/core.pid" ]
 grep -q "SIGINT requested" "$APP/stop-api.log"
 sh "$ROOT/www/cgi-bin/router-check" | sed '1,3d' > /tmp/sulfat-router-check.json
@@ -156,6 +222,7 @@ import json
 d=json.load(open("/tmp/sulfat-router-check.json"))
 assert set(("nftables","iproute2","iptables","ip6tables","root","tun_device","nfnetlink_queue_loaded","hiddify_core","router_mode_enabled","rollback_ready")) <= set(d)
 assert d["router_mode_enabled"] is False and d["rollback_ready"] is False
+assert d["ipv4_only_router_ready"] is False
 PY
 rm -rf "$APP"
 echo "CGI subscription parsing, settings validation, rollback protection, Core launch, and local API bridge verified."
