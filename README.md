@@ -8,7 +8,7 @@ The repository now contains an initial runtime bootstrap and a separate dark web
 
 Implemented in this snapshot:
 - runtime bootstrap downloads the Hiddify Core Linux x86_64 musl release and panel files;
-- BusyBox HTTP server and CGI endpoints run from `/tmp`;
+- BusyBox HTTP server and CGI endpoints run from `/tmp`, bound to the configured LAN IPv4 address;
 - subscription URL entry in the web panel;
 - start/stop controls and process/log status;
 - initial Core launch is deliberately **proxy-only**. It does not enable transparent router mode or modify firewall, DNS, LAN addressing, UCI, or persistent storage.
@@ -18,7 +18,7 @@ Not implemented yet:
 - subscription parsing/refresh UI;
 - DNS and RU/direct routing rules;
 - transparent router mode with verified rollback;
-- authentication and hardening of the web panel;
+- LAN-only binding and temporary Basic Authentication credentials;
 - end-to-end validation on the target router.
 
 ## Quick start
@@ -49,7 +49,7 @@ Change the address to the router's current LAN address if it differs. The bootst
 
 The first snapshot starts Core without `--router`. Do not treat this as transparent LAN-wide proxying. Router mode will be introduced only after firewall4/nftables behavior, DNS handling, management access, and rollback are tested on the target OpenWrt release.
 
-The panel currently listens on port 8088 on all interfaces. It should only be used on a trusted LAN until authentication and access controls are implemented. Do not expose this port to the internet.
+The panel binds to the LAN IPv4 address read from `network.lan.ipaddr` and requires a temporary Basic Authentication login generated on each install. The installer prints the credentials and also stores them in `/tmp/sulfat-router/access.txt` (mode `0600`). The password is lost on reboot. Basic Authentication over HTTP is not encrypted: use this only on a trusted LAN, never expose port 8088 to the internet, and do not use it over an untrusted network.
 
 ## Project separation
 
