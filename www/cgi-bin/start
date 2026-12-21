@@ -57,11 +57,30 @@ esac
 umask 077
 printf '%s\n' "$subscription" > "$APP/subscription.candidate.txt"
 printf '%s' "$settings" > "$APP/settings.candidate.json"
-# Parse share links/URLs to sing-box JSON, then build with Hiddify DNS and route settings.
-if ! "$APP/hiddify-core" parse "$APP/subscription.candidate.txt" -o "$APP/subscription-parsed.json" > "$APP/validate.log" 2>&1; then
-  echo '{"error":"Core не смог разобрать подписку. Старое подключение не тронуто; смотри validate.log."}'
+# A subscription URL is a source, not a config file: download its actual profile before parsing.
+PARSE_INPUT="$APP/subscription.candidate.txt"
+case "$subscription" in
+  http://*|https://*)
+    PARSE_INPUT="$APP/subscription-content.candidate.txt"
+    if ! wget -qO "$PARSE_INPUT" -T 60 --header='User-Agent: HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box' "$subscription"; then
+      rm -f "$PARSE_INPUT"
+      echo '{"error":"Не удалось скачать содержимое подписки. Старое подключение не тронуто; проверь адрес и доступность сервера."}'
+      exit 0
+    fi
+    if [ ! -s "$PARSE_INPUT" ]; then
+      rm -f "$PARSE_INPUT"
+      echo '{"error":"Сервер подписки вернул пустой ответ. Старое подключение не тронуто."}'
+      exit 0
+    fi
+    ;;
+esac
+# Parse downloaded subscription content/share links to sing-box JSON, then validate DNS and route settings.
+if ! "$APP/hiddify-core" parse "$PARSE_INPUT" -o "$APP/subscription-parsed.json" > "$APP/validate.log" 2>&1; then
+  rm -f "$APP/subscription-content.candidate.txt"
+  echo '{"error":"Core не смог разобрать содержимое подписки. Старое подключение не тронуто; смотри validate.log."}'
   exit 0
 fi
+rm -f "$APP/subscription-content.candidate.txt"
 if ! "$APP/hiddify-core" build -c "$APP/subscription-parsed.json" -d "$APP/settings.candidate.json" -o "$APP/config-check.json" >> "$APP/validate.log" 2>&1; then
   echo '{"error":"Core не принял настройки DNS/маршрутов или подписку. Старое подключение не тронуто; смотри validate.log."}'
   exit 0
