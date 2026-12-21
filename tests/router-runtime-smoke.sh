@@ -4,7 +4,15 @@ ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 APP=/tmp/sulfat-router-runtime-test
 BIN="$APP/fakebin"
 rm -rf "$APP"
-mkdir -p "$BIN"
+mkdir -p "$BIN" "$APP/source"
+for name in ip modprobe fw4; do
+  printf '#!/bin/sh\\nexit 0\\n' > "$APP/source/$name"
+  chmod 0755 "$APP/source/$name"
+done
+ROUTER_PATH_SOURCE_DIRS="$APP/source" APP="$APP" sh "$ROOT/router-runtime.sh" prepare-path
+[ -x "$APP/bin/ip" ]
+[ -x "$APP/bin/modprobe" ]
+[ ! -e "$APP/bin/fw4" ]
 : > "$APP/nft-state"
 cat > "$BIN/nft" <<'EOF'
 #!/bin/sh
