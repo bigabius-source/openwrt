@@ -1,7 +1,7 @@
 #!/bin/sh
 APP=/tmp/sulfat-router
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
-[ "\${REQUEST_METHOD:-GET}" = POST ] && [ "\${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Требуется защищённый POST-запрос."}'; exit 0; }
+[ "${REQUEST_METHOD:-GET}" = POST ] && [ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Требуется защищённый POST-запрос."}'; exit 0; }
 [ ! -s "$APP/router.mode" ] || { echo '{"error":"Сначала отключи прозрачный режим, затем меняй подписку или настройки."}'; exit 0; }
 [ -x "$APP/hiddify-core" ] || { echo '{"error":"Hiddify Core не найден. Повторно запусти install.sh."}'; exit 0; }
 len="${CONTENT_LENGTH:-0}"
