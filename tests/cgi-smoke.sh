@@ -95,6 +95,13 @@ BODY='{"groupTag":"select","outboundTag":"Node"}'
 printf '%s' "$BODY" | PATH="$APP/fakebin:$PATH" QUERY_STRING=action=select REQUEST_METHOD=POST CONTENT_LENGTH="$(printf '%s' "$BODY" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/api" > /tmp/sulfat-api-select.txt
 grep -q '"ok":true' /tmp/sulfat-api-select.txt
 grep -q -- '--post-data={"groupTag":"select","outboundTag":"Node"}' "$APP/wget-args.txt"
+sh "$ROOT/www/cgi-bin/router-check" > /tmp/sulfat-router-check.json
+python3 - <<'PY'
+import json
+d=json.load(open("/tmp/sulfat-router-check.json"))
+assert set(("nftables","iproute2","tun_device","nfnetlink_queue_loaded","hiddify_core","router_mode_enabled","rollback_ready")) <= set(d)
+assert d["router_mode_enabled"] is False and d["rollback_ready"] is False
+PY
 kill "$(cat "$APP/core.pid")" 2>/dev/null || true
 rm -rf "$APP"
 echo "CGI subscription parsing, settings validation, rollback protection, Core launch, and local API bridge verified."
