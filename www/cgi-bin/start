@@ -1,5 +1,7 @@
 #!/bin/sh
 APP=/tmp/sulfat-router
+# Keep child daemons alive after this CGI request exits.
+trap '' HUP
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 [ "${REQUEST_METHOD:-GET}" = POST ] && [ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Требуется защищённый POST-запрос."}'; exit 0; }
 [ ! -s "$APP/router.mode" ] || { echo '{"error":"Сначала отключи прозрачный режим, затем меняй подписку или настройки."}'; exit 0; }
@@ -76,7 +78,7 @@ if [ "$OLD_RUNNING" -eq 1 ]; then
 fi
 
 cd "$APP"
-nohup "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
+"$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
 newpid=$!
 echo "$newpid" > "$APP/core.pid"
 sleep 2
@@ -97,7 +99,7 @@ if [ "$OLD_RUNNING" -eq 1 ] && [ "$OLD_CONFIG_BACKED_UP" -eq 1 ]; then
     rm -f "$APP/subscription-source.txt" "$APP/subscription-source.previous.txt"
     RESTORE_ARG="$APP/subscription.txt"
   fi
-  nohup "$APP/hiddify-core" -D "$APP/work" run -c "$RESTORE_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
+  "$APP/hiddify-core" -D "$APP/work" run -c "$RESTORE_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
   restorepid=$!
   echo "$restorepid" > "$APP/core.pid"
   sleep 2
