@@ -16,12 +16,14 @@ Implemented in this snapshot:
 - RU Direct rules for Russian domains and IP ranges, plus manual domain/IP overrides for direct and proxy routing;
 - subscription and settings are parsed/built by Hiddify Core before replacing the active profile; invalid settings leave the current Core process untouched, and a new Core process that fails its startup check triggers restoration of the previous profile;
 - the Core control API is bound to loopback (`127.0.0.1`) and reached only through the authenticated LAN panel;
-- read-only router-mode prerequisite check for nftables, iproute2, TUN and nfnetlink_queue;
+- read-only router-mode prerequisite check for nftables, firewall4, iproute2, TUN and both queue modules;
+- guarded experimental router-mode controller: starts Hiddify Core with `--router`, hides `fw4` from the Core process PATH to prevent its OpenWrt integration from writing `/etc/nftables.d`, and manages the three required firewall4 TUN-accept rules dynamically in kernel memory with a watchdog that restores them after a firewall reload;
 - initial Core launch is deliberately **proxy-only**. It does not enable transparent router mode or modify firewall, DNS, LAN addressing, UCI, or persistent storage.
 
 Not implemented yet:
-- transparent router mode with verified rollback;
-- end-to-end validation on the target router.
+- end-to-end validation of transparent router mode on the target OpenWrt 25.12.2 device, including SSH/LuCI reachability, port forwards, IPv4/IPv6, DNS, RU Direct, and stop/crash recovery.
+
+The transparent-mode toggle is deliberately separate from the normal proxy start button. It checks `/dev/net/tun`, `nfnetlink_queue`, `nft_queue`, `nftables`, and firewall4 before starting. It refuses to run if the upstream persistent include file already exists or if the `inet sing-box` table is already present. The router-mode controller has not yet been validated on the target router; treat it as an experimental prototype, not as a guaranteed working VPN gateway. The temporary firewall4 rules are reinserted by a watchdog after `fw4 reload` and removed when the mode is stopped or Core exits.
 
 ## Quick start
 
