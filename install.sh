@@ -77,7 +77,9 @@ tar -tzf core.tar.gz >/dev/null 2>&1 || die "Архив Hiddify Core повре�
 tar -xzf core.tar.gz
 CORE_BIN="$(find "$APP_DIR" -type f -name hiddify-core | head -n 1)"
 [ -n "$CORE_BIN" ] || die "В архиве не найден hiddify-core."
-cp "$CORE_BIN" "$APP_DIR/hiddify-core"
+if [ "$CORE_BIN" != "$APP_DIR/hiddify-core" ]; then
+  cp "$CORE_BIN" "$APP_DIR/hiddify-core"
+fi
 chmod 0755 "$APP_DIR/hiddify-core"
 rm -f core.tar.gz
 
