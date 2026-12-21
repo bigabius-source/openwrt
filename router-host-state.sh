@@ -21,23 +21,33 @@ snapshot() {
 restore() {
   [ -s "$STATE" ] || exit 0
   # Restore forwarding first, matching Core's own restore order.
+  failed=0
   while IFS='|' read -r path old; do
     case "$path" in
       "$PROC_SYS_ROOT/net/ipv4/ip_forward"|"$PROC_SYS_ROOT/net/ipv6/conf/all/forwarding")
+        [ -e "$path" ] || continue
+        [ -r "$path" ] || { failed=1; continue; }
         current="$(cat "$path" 2>/dev/null || true)"
-        if [ "$old" != 1 ] && [ "$current" = 1 ]; then printf '%s' "$old" > "$path" 2>/dev/null || true; fi
+        if [ "$old" != 1 ] && [ "$current" = 1 ]; then printf '%s' "$old" > "$path" 2>/dev/null || failed=1; fi
         ;;
     esac
   done < "$STATE"
   while IFS='|' read -r path old; do
     case "$path" in
       "$PROC_SYS_ROOT/net/ipv6/conf/"*/accept_ra)
+        [ -e "$path" ] || continue
+        [ -r "$path" ] || { failed=1; continue; }
         current="$(cat "$path" 2>/dev/null || true)"
-        if [ "$old" = 1 ] && [ "$current" = 2 ]; then printf '1' > "$path" 2>/dev/null || true; fi
+        if [ "$old" = 1 ] && [ "$current" = 2 ]; then printf '1' > "$path" 2>/dev/null || failed=1; fi
         ;;
     esac
   done < "$STATE"
-  rm -f "$STATE"
+  if [ "$failed" -eq 0 ]; then
+    rm -f "$STATE"
+  else
+    echo "one or more router sysctls could not be restored; snapshot retained" >&2
+    return 1
+  fi
 }
 case "${1:-}" in
   snapshot) snapshot ;;
