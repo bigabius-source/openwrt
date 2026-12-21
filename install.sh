@@ -47,7 +47,16 @@ ARCH="$(uname -m)"
 
 command -v wget >/dev/null 2>&1 || die "Не найден wget."
 command -v tar >/dev/null 2>&1 || die "Не найден tar."
-command -v httpd >/dev/null 2>&1 || die "Не найден BusyBox httpd."
+# Prefer the BusyBox applet when present; otherwise use OpenWrt's uHTTPd.
+# Do not install packages or write anything outside /tmp.
+HTTPD_KIND=""
+if command -v httpd >/dev/null 2>&1; then
+  HTTPD_KIND="busybox"
+elif command -v uhttpd >/dev/null 2>&1; then
+  HTTPD_KIND="uhttpd"
+else
+  die "Не найден веб-сервер: нужен BusyBox httpd или штатный uhttpd. Ничего не устанавливаю в систему."
+fi
 command -v base64 >/dev/null 2>&1 || die "Не найдена команда base64."
 command -v uci >/dev/null 2>&1 || die "Не найдена команда uci."
 command -v od >/dev/null 2>&1 || die "Не найдена команда od."
@@ -98,7 +107,11 @@ stop_managed "$APP_DIR/subscription-httpd.pid" "$APP_DIR/www"
 stop_managed "$APP_DIR/httpd.pid" "$APP_DIR/www"
 
 # A loopback-only subscription relay enforces an 8-hour refresh interval (about 3/day).
-httpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -f &
+if [ "$HTTPD_KIND" = "busybox" ]; then
+  httpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -f &
+else
+  uhttpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -x /cgi-bin -f &
+fi
 echo $! > "$APP_DIR/subscription-httpd.pid"
 sleep 1
 kill -0 "$(cat "$APP_DIR/subscription-httpd.pid")" 2>/dev/null || die "Не запустился локальный сервер обновления подписки."
@@ -119,19 +132,26 @@ wget -q -O /dev/null http://127.0.0.1:18088/api/status || die "Локальны�
 AUTH_USER="sulfat"
 AUTH_PASS="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
 [ "${#AUTH_PASS}" -ge 32 ] || die "Не удалось создать пароль панели."
-AUTH_HASH="$(httpd -m "$AUTH_PASS" 2>/dev/null || true)"
+AUTH_HASH="$("$HTTPD_KIND" -m "$AUTH_PASS" 2>/dev/null || true)"
+if [ "$HTTPD_KIND" = "uhttpd" ]; then
+  AUTH_HASH="$(uhttpd -m "$AUTH_PASS" 2>/dev/null || true)"
+fi
 case "$AUTH_HASH" in \$1\$*) AUTH_SECRET="$AUTH_HASH";; *) AUTH_SECRET="$AUTH_PASS";; esac
 printf '/:%s:%s\n' "$AUTH_USER" "$AUTH_SECRET" > "$APP_DIR/httpd.conf"
 printf 'user=%s\npassword=%s\n' "$AUTH_USER" "$AUTH_PASS" > "$APP_DIR/access.txt"
 chmod 0600 "$APP_DIR/httpd.conf" "$APP_DIR/access.txt"
 
 # Do not alter UCI, firewall, LAN address, or persistent filesystem.
-httpd -p "$LAN_IP:8088" -r "Sulfat Router" -h "$APP_DIR/www" -c "$APP_DIR/httpd.conf" -f &
+if [ "$HTTPD_KIND" = "busybox" ]; then
+  httpd -p "$LAN_IP:8088" -r "Sulfat Router" -h "$APP_DIR/www" -c "$APP_DIR/httpd.conf" -f &
+else
+  uhttpd -p "$LAN_IP:8088" -r "Sulfat Router" -h "$APP_DIR/www" -x /cgi-bin -c "$APP_DIR/httpd.conf" -f &
+fi
 echo $! > "$APP_DIR/httpd.pid"
 sleep 1
 kill -0 "$(cat "$APP_DIR/httpd.pid")" 2>/dev/null || die "BusyBox httpd не запустился с Basic Auth; панель не открыта."
 
-say "Панель запущена: http://$LAN_IP:8088"
+say "Веб-сервер: $HTTPD_KIND"\nsay "Панель запущена: http://$LAN_IP:8088"
 say "Логин: $AUTH_USER"
 say "Пароль: $AUTH_PASS"
 say "Доступ ограничен LAN-интерфейсом; порт нельзя публиковать в интернет."
