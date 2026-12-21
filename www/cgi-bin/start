@@ -130,13 +130,30 @@ cd "$APP"
 "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
 newpid=$!
 echo "$newpid" > "$APP/core.pid"
-sleep 2
-if kill -0 "$newpid" 2>/dev/null; then
+# A live PID is not enough: wait for the loopback Core API to answer.
+READY=0
+n=0
+while [ "$n" -lt 12 ]; do
+  if ! kill -0 "$newpid" 2>/dev/null; then break; fi
+  if wget -qO "$APP/core-api-check.tmp" -T 2 http://127.0.0.1:18088/api/status 2>/dev/null && [ -s "$APP/core-api-check.tmp" ]; then
+    READY=1
+    break
+  fi
+  sleep 1
+  n=$((n+1))
+done
+rm -f "$APP/core-api-check.tmp"
+if [ "$READY" -eq 1 ]; then
   rm -f "$APP/subscription.previous.txt" "$APP/settings.previous.json" "$APP/subscription-source.previous.txt" "$APP/subscription-pending.txt" "$APP/subscription-pending-source.txt"
-  echo '{"ok":true,"validated":true}'
+  echo '{"ok":true,"validated":true,"api_ready":true}'
   exit 0
 fi
-
+if kill -0 "$newpid" 2>/dev/null; then
+  kill "$newpid" 2>/dev/null || true
+  n=0
+  while kill -0 "$newpid" 2>/dev/null && [ "$n" -lt 4 ]; do sleep 1; n=$((n+1)); done
+  kill -9 "$newpid" 2>/dev/null || true
+fi
 rm -f "$APP/core.pid"
 if [ "$OLD_RUNNING" -eq 1 ] && [ "$OLD_CONFIG_BACKED_UP" -eq 1 ]; then
   mv "$APP/subscription.previous.txt" "$APP/subscription.txt"
