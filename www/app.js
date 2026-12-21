@@ -18,7 +18,7 @@ function renderServers(data){
 async function refresh(){
  try{
   const s=await api('status'),core=s.core||{},state=core.coreState||core.core_state||'STOPPED',running=state!=='STOPPED'&&state!=='';
-  $('state').textContent=running?'Core работает':'Core остановлен';$('dot').parentElement.classList.toggle('online',running);
+  $('state').textContent=running?'Core работает':'Core остановлен';$('dot').parentElement.classList.toggle('online',running);$('start').textContent=running?'Обновить подписку / перезапустить':'Запустить Core';
   $('coreState').textContent=running?state:'Не запущен';$('coreMessage').textContent=running?'Получены данные от Hiddify Core':'Ожидание запуска';
   $('process').textContent=running?'Активен':'Нет';renderServers(s.proxies||{});
   const lr=await fetch('/cgi-bin/log',{credentials:'same-origin'});$('logs').textContent=lr.ok?(await lr.text()):'Журнал недоступен.';
