@@ -88,7 +88,7 @@ $('routerModeToggle').onclick=async()=>{
  const button=$('routerModeToggle'),was=button.dataset.enabled==='true',action=was?'disable':'enable';
  button.disabled=true;
  try{
-  const r=await fetch('/cgi-bin/router-mode?action='+action,{method:'POST',credentials:'same-origin'});
+  const r=await fetch('/cgi-bin/router-mode?action='+action,{method:'POST',headers:{'X-Sulfat-Action':'1'},credentials:'same-origin'});
   const d=await r.json();
   if(!r.ok||d.error)throw new Error(d.error||'Не удалось изменить режим');
   toast(was?'Прозрачный режим отключён':'Прозрачный режим включён');
