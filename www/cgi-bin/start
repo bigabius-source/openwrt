@@ -175,7 +175,7 @@ if [ "$READY" -eq 1 ] && [ "$ROUTER_MODE" -eq 1 ]; then
     watchdog_pid=$!
     printf '%s\n' "$watchdog_pid" > "$APP/router-watchdog.pid"
     sleep 1
-    if ! kill -0 "$watchdog_pid" 2>/dev/null || [ ! -s "$APP/router.mode" ] || ! grep -Fq "$APP/router-runtime.sh watch" "/proc/$watchdog_pid/cmdline" 2>/dev/null; then
+    if ! kill -0 "$watchdog_pid" 2>/dev/null || [ ! -s "$APP/router.mode" ] || ! tr '\000' ' ' < "/proc/$watchdog_pid/cmdline" 2>/dev/null | grep -Fq "$APP/router-runtime.sh watch"; then
       READY=0
       ROUTER_START_ERROR="Watchdog прозрачного режима не подтвердил запуск."
       kill "$watchdog_pid" 2>/dev/null || true
@@ -225,7 +225,7 @@ if [ "$OLD_RUNNING" -eq 1 ] && [ "$OLD_CONFIG_BACKED_UP" -eq 1 ]; then
   echo "$restorepid" > "$APP/core.pid"
   sleep 2
   if kill -0 "$restorepid" 2>/dev/null; then
-    echo '{"error":"Новая конфигурация не запустилась. Предыдущее подключение восстановлено."}'
+    if [ -n "$ROUTER_START_ERROR" ]; then printf '{"error":"%s Предыдущее подключение восстановлено."}\\n' "$ROUTER_START_ERROR"; else echo '{"error":"Новая конфигурация не запустилась. Предыдущее подключение восстановлено."}'; fi
     exit 0
   fi
   rm -f "$APP/core.pid"
