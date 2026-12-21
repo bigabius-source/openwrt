@@ -139,7 +139,7 @@ wget -q -O /dev/null http://127.0.0.1:18088/api/status || die "Локальны�
 
 # Generate a temporary per-install password and protect every panel/CGI URL.
 AUTH_USER="sulfat"
-AUTH_PASS="$(cat /proc/sys/kernel/random/uuid /proc/sys/kernel/random/uuid 2>/dev/null | tr -d '-\r\n')"
+AUTH_PASS="$(cat /proc/sys/kernel/random/uuid /proc/sys/kernel/random/uuid 2>/dev/null | tr -d '\055\r\n')"
 [ "${#AUTH_PASS}" -ge 32 ] || die "Не удалось создать пароль панели."
 if [ "$HTTPD_KIND" = "busybox" ]; then
   AUTH_HASH="$(httpd -m "$AUTH_PASS" 2>/dev/null || true)"
