@@ -76,6 +76,10 @@ cat > "$APP/fakebin/wget" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$@" > /tmp/sulfat-router/wget-args.txt
 case "$*" in
+  *https://example.com/sub*)
+    out="$(sed -n '2p' /tmp/sulfat-router/wget-args.txt)"
+    printf 'vless://relay-test\\n' > "$out"
+    ;;
   */api/status*) echo '{"core":{"coreState":"STARTED"},"proxies":{"items":[]}}';;
   *) echo '{"ok":true}';;
 esac
@@ -84,6 +88,9 @@ chmod 0755 "$APP/fakebin/wget"
 PATH="$APP/fakebin:$PATH" QUERY_STRING=action=status REQUEST_METHOD=GET sh "$ROOT/www/cgi-bin/api" > /tmp/sulfat-api-status.txt
 grep -q '"coreState":"STARTED"' /tmp/sulfat-api-status.txt
 grep -q '127.0.0.1:18088/api/status' "$APP/wget-args.txt"
+PATH="$APP/fakebin:$PATH" sh "$ROOT/www/cgi-bin/subscription" > /tmp/sulfat-relay-response.txt
+grep -q 'Profile-Update-Interval: 8' /tmp/sulfat-relay-response.txt
+grep -q 'vless://relay-test' /tmp/sulfat-relay-response.txt
 BODY='{"groupTag":"select","outboundTag":"Node"}'
 printf '%s' "$BODY" | PATH="$APP/fakebin:$PATH" QUERY_STRING=action=select REQUEST_METHOD=POST CONTENT_LENGTH="$(printf '%s' "$BODY" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/api" > /tmp/sulfat-api-select.txt
 grep -q '"ok":true' /tmp/sulfat-api-select.txt
