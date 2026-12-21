@@ -68,10 +68,11 @@ chmod 0755 "$APP_DIR/hiddify-core"
 rm -f core.tar.gz
 
 say "Загружаю файлы панели…"
-for f in index.html style.css app.js cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/subscription cgi-bin/subscription-info cgi-bin/router-check; do
+for f in index.html style.css app.js cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/subscription cgi-bin/subscription-info cgi-bin/router-check cgi-bin/router-mode; do
   wget -q -O "$APP_DIR/www/$f" "$REPO_RAW/$f" || die "Не удалось загрузить $f."
 done
-chmod 0755 "$APP_DIR/www/cgi-bin/"*
+wget -q -O "$APP_DIR/router-runtime.sh" "$REPO_RAW/router-runtime.sh" || die "Не удалось загрузить router-runtime.sh."
+chmod 0755 "$APP_DIR/router-runtime.sh" "$APP_DIR/www/cgi-bin/"*
 
 # Stop a previous runtime only after the new Core and panel files are downloaded.
 # Match /proc command lines before signalling so reused/stale PIDs are harmless.
