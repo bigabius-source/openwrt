@@ -70,8 +70,8 @@ grep -q '"error"' /tmp/sulfat-invalid-response.txt
 sh "$ROOT/www/cgi-bin/subscription-info" | sed '1,3d' > /tmp/sulfat-subscription-info.json
 EXPECTED="$EXPECTED" python3 - <<'PY'
 import base64,json,os
-value=json.load(open("/tmp/sulfat-subscription-info.json"))["subscription_b64"]
-assert base64.b64decode(value).decode().strip()=="https://example.com/sub?token=abc+/="
+value=json.load(open("/tmp/sulfat-subscription-info.json"))["subscription"]
+assert value.strip()=="https://example.com/sub?token=abc+/="
 PY
 FAIL_SETTINGS='{"remote-dns-address":"https://1.1.1.1/dns-query","direct-dns-address":"1.1.1.1","route-rule":{"rules":[{"list_order":1,"enabled":true,"name":"FAIL_RUN","outbound":"direct","domain_suffixes":["test.local"]}]}}'
 FAIL_PAYLOAD="$(FAIL_SETTINGS="$FAIL_SETTINGS" EXPECTED="$EXPECTED" python3 -c 'import base64,os,urllib.parse; print(urllib.parse.urlencode({"subscription":os.environ["EXPECTED"],"settings":os.environ["FAIL_SETTINGS"]}))')"
