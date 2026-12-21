@@ -1,0 +1,50 @@
+name: Mirror Hiddify Core
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/mirror-hiddify-core.yml'
+      - 'licenses/THIRD-PARTY-NOTICES.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download pinned upstream binary, license and source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh release download v6.1.1 --repo hiddify/hiddify-core --pattern 'hiddify-core-linux-amd64-musl.tar.gz' --dir dist
+          curl -fL --retry 3 'https://raw.githubusercontent.com/hiddify/hiddify-core/v6.1.1/LICENSE.md' -o dist/LICENSE-HIDDIFY-CORE-GPL-3.0.txt
+          curl -fL --retry 3 'https://github.com/hiddify/hiddify-core/archive/refs/tags/v6.1.1.tar.gz' -o dist/hiddify-core-v6.1.1-source.tar.gz
+          cd dist
+          sha256sum hiddify-core-linux-amd64-musl.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+      - name: Publish mirror release in this repository
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: hiddify-core-v6.1.1
+          name: Hiddify Core v6.1.1 — Sulfat mirror
+          target_commitish: main
+          prerelease: false
+          make_latest: false
+          overwrite_files: true
+          files: |
+            dist/hiddify-core-linux-amd64-musl.tar.gz
+            dist/LICENSE-HIDDIFY-CORE-GPL-3.0.txt
+            dist/hiddify-core-v6.1.1-source.tar.gz
+            dist/SHA256SUMS
+          body: |
+            Mirrored upstream binary for Sulfat Router OpenWrt x86_64 (musl).
+
+            Upstream project: https://github.com/hiddify/hiddify-core
+            Upstream release: v6.1.1
+            License: GPL-3.0. The complete upstream license text and corresponding source archive for this exact tag are attached.
+            This is an unmodified upstream binary. Sulfat Router is not affiliated with Hiddify.
