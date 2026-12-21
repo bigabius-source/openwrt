@@ -45,7 +45,11 @@ stop_managed() {
 [ "$(id -u)" = "0" ] || die "Запусти скрипт от root."
 [ -r /etc/openwrt_release ] || die "Это не OpenWrt."
 . /etc/openwrt_release
-[ "${DISTRIB_RELEASE%%.*}" -ge 25 ] 2>/dev/null || die "Нужен OpenWrt 25.12 или новее."
+RELEASE_MAJOR="${DISTRIB_RELEASE%%.*}"
+RELEASE_REST="${DISTRIB_RELEASE#*.}"
+RELEASE_MINOR="${RELEASE_REST%%.*}"
+case "$RELEASE_MAJOR:$RELEASE_MINOR" in *[!0-9:]*|:*) die "Не удалось определить версию OpenWrt: $DISTRIB_RELEASE";; esac
+[ "$RELEASE_MAJOR" -gt 25 ] 2>/dev/null || { [ "$RELEASE_MAJOR" -eq 25 ] 2>/dev/null && [ "$RELEASE_MINOR" -ge 12 ] 2>/dev/null; } || die "Нужен OpenWrt 25.12 или новее."
 ARCH="$(uname -m)"
 [ "$ARCH" = "x86_64" ] || die "Поддерживается только x86_64, обнаружено: $ARCH"
 
@@ -146,7 +150,7 @@ if [ "$HTTPD_KIND" = "busybox" ]; then
 else
   AUTH_HASH="$(uhttpd -m "$AUTH_PASS" 2>/dev/null || true)"
 fi
-case "$AUTH_HASH" in \$1\$*) AUTH_SECRET="$AUTH_HASH";; *) AUTH_SECRET="$AUTH_PASS";; esac
+case "$AUTH_HASH" in \$1\$*) AUTH_SECRET="$AUTH_HASH";; *) die "Не удалось создать совместимый MD5-crypt хеш пароля; отказываюсь запускать панель без надёжной авторизации.";; esac
 printf '/:%s:%s\n' "$AUTH_USER" "$AUTH_SECRET" > "$APP_DIR/httpd.conf"
 printf 'user=%s\npassword=%s\n' "$AUTH_USER" "$AUTH_PASS" > "$APP_DIR/access.txt"
 chmod 0600 "$APP_DIR/httpd.conf" "$APP_DIR/access.txt"
