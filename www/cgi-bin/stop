@@ -7,7 +7,8 @@ len="${CONTENT_LENGTH:-0}"; body="$(dd bs=1 count="$len" 2>/dev/null)"; case "$b
 
 # First remove the experimental router-mode rules/watchdog, if they exist.
 if [ -s "$APP/router.mode" ] || [ -s "$APP/router.tun" ] || [ -s "$APP/router-watchdog.pid" ]; then
-  QUERY_STRING=action=disable REQUEST_METHOD=POST SULFAT_INTERNAL_ACTION=1 sh "$APP/www/cgi-bin/router-mode" >/dev/null 2>&1 || true
+  router_disable_response="$(QUERY_STRING=action=disable REQUEST_METHOD=POST SULFAT_INTERNAL_ACTION=1 sh "$APP/www/cgi-bin/router-mode" 2>/dev/null | tail -n 1)"
+  case "$router_disable_response" in *'"error"'*) echo "$router_disable_response"; exit 0;; esac
 fi
 
 # grpcweb is a permanent loopback control bridge. Do NOT kill it.
