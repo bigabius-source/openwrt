@@ -7,7 +7,8 @@ RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/main"
 STAGE="$APP/.panel-update.$$"
 mkdir -p "$STAGE/cgi-bin"
 cleanup() { rm -rf "$STAGE"; }
-trap cleanup EXIT HUP INT TERM
+trap cleanup EXIT
+trap 'cleanup; exit 1' HUP INT TERM
 for file in index.html style.css app.js diagnostics.js; do
   wget -q -O "$STAGE/$file" "$RAW/www/$file" || { echo "Download failed: $file"; exit 1; }
   [ -s "$STAGE/$file" ] || { echo "Empty file: $file"; exit 1; }
