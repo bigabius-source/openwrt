@@ -7,6 +7,7 @@ root = Path(__file__).resolve().parents[1]
 html = (root / "www/index.html").read_text(encoding="utf-8")
 js = (root / "www/app.js").read_text(encoding="utf-8")
 css = (root / "www/style.css").read_text(encoding="utf-8")
+updater = (root / "update-panel.sh").read_text(encoding="utf-8")
 
 class PanelParser(HTMLParser):
     def __init__(self):
@@ -33,4 +34,6 @@ assert parser.targets == parser.panels, f"Navigation targets do not match views:
 assert not re.search(r"@import\s+url\(", css, re.I), "Panel CSS must not depend on remote imports"
 assert "/tmp/sulfat-router" in html, "Panel must communicate temporary-runtime architecture"
 assert "panel-settings" in js, "Panel must restore last applied runtime settings"
+assert '"$RAW/www/cgi-bin/start"' in updater, "Safe updater must refresh the subscription start handler"
+assert 'grep -q "sleep 20"' in updater, "Safe updater must preserve the 20-second subscription wait"
 print("Panel structure, navigation, DOM references and offline asset checks passed.")
