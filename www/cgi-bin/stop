@@ -2,7 +2,7 @@
 APP=/tmp/sulfat-router
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 # Notify the Core control API first so its live status changes to STOPPED.
-wget -qO- --timeout=5 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop >/dev/null 2>&1 || true
+wget -qO- -T 5 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop >/dev/null 2>&1 || true
 if [ -s "$APP/core.pid" ]; then
   pid="$(cat "$APP/core.pid")"
   kill "$pid" 2>/dev/null || true
