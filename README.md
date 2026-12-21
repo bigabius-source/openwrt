@@ -1,6 +1,6 @@
-# OpenWrt Router Proxy
+# Sulfat Router for OpenWrt
 
-Standalone web application for OpenWrt 25.12+ (x86_64), using Hiddify Core as the proxy engine.
+Standalone Sulfat web application for OpenWrt 25.12+ (x86_64), using Hiddify Core as the proxy engine.
 
 ## Current development snapshot
 
