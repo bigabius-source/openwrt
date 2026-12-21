@@ -1,0 +1,21 @@
+#!/bin/sh
+# Safe panel-only updater. Does not stop Core or replace runtime data.
+set -eu
+APP="/tmp/sulfat-router"
+RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/main"
+[ -d "$APP/www/cgi-bin" ] || { echo "Sulfat runtime not found in $APP"; exit 1; }
+STAGE="$APP/.panel-update.$$"
+mkdir -p "$STAGE/cgi-bin"
+cleanup() { rm -rf "$STAGE"; }
+trap cleanup EXIT HUP INT TERM
+for file in index.html style.css app.js diagnostics.js; do
+  wget -q -O "$STAGE/$file" "$RAW/www/$file" || { echo "Download failed: $file"; exit 1; }
+  [ -s "$STAGE/$file" ] || { echo "Empty file: $file"; exit 1; }
+done
+wget -q -O "$STAGE/cgi-bin/panel-settings" "$RAW/www/cgi-bin/panel-settings" || { echo "Download failed: panel-settings"; exit 1; }
+[ -s "$STAGE/cgi-bin/panel-settings" ] || { echo "Empty file: panel-settings"; exit 1; }
+chmod 0644 "$STAGE/index.html" "$STAGE/style.css" "$STAGE/app.js" "$STAGE/diagnostics.js"
+chmod 0755 "$STAGE/cgi-bin/panel-settings"
+for file in index.html style.css app.js diagnostics.js; do mv "$STAGE/$file" "$APP/www/$file"; done
+mv "$STAGE/cgi-bin/panel-settings" "$APP/www/cgi-bin/panel-settings"
+echo "Sulfat panel updated. Core, subscription, settings, credentials, logs and router networking were not changed."
