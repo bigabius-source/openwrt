@@ -14,6 +14,7 @@ jobs:
       - name: Check shell scripts
         run: |
           sh -n install.sh
+          sh -n router-runtime.sh
           sh -n www/cgi-bin/status
           sh -n www/cgi-bin/api
           sh -n www/cgi-bin/start
@@ -21,8 +22,11 @@ jobs:
           sh -n www/cgi-bin/log
           sh -n www/cgi-bin/subscription
           sh -n www/cgi-bin/router-check
+          sh -n www/cgi-bin/router-mode
           sh -n www/cgi-bin/subscription-info
           sh -n tests/cgi-smoke.sh
+      - name: Test runtime-only router firewall helpers
+        run: sh tests/router-runtime-smoke.sh
       - name: Check panel JavaScript
         run: node --check www/app.js
       - name: Exercise CGI subscription launch
