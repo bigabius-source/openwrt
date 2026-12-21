@@ -15,8 +15,12 @@ for file in index.html style.css app.js diagnostics.js; do
 done
 wget -q -O "$STAGE/cgi-bin/panel-settings" "$RAW/www/cgi-bin/panel-settings" || { echo "Download failed: panel-settings"; exit 1; }
 [ -s "$STAGE/cgi-bin/panel-settings" ] || { echo "Empty file: panel-settings"; exit 1; }
+wget -q -O "$STAGE/cgi-bin/start" "$RAW/www/cgi-bin/start" || { echo "Download failed: start"; exit 1; }
+[ -s "$STAGE/cgi-bin/start" ] || { echo "Empty file: start"; exit 1; }
+grep -q "sleep 20" "$STAGE/cgi-bin/start" || { echo "Updated start script is missing the 20-second subscription wait"; exit 1; }
 chmod 0644 "$STAGE/index.html" "$STAGE/style.css" "$STAGE/app.js" "$STAGE/diagnostics.js"
-chmod 0755 "$STAGE/cgi-bin/panel-settings"
+chmod 0755 "$STAGE/cgi-bin/panel-settings" "$STAGE/cgi-bin/start"
 for file in index.html style.css app.js diagnostics.js; do mv "$STAGE/$file" "$APP/www/$file"; done
 mv "$STAGE/cgi-bin/panel-settings" "$APP/www/cgi-bin/panel-settings"
-echo "Sulfat panel updated. Core, subscription, settings, credentials, logs and router networking were not changed."
+mv "$STAGE/cgi-bin/start" "$APP/www/cgi-bin/start"
+echo "Sulfat panel and start handler updated. The running Core, subscription, settings, credentials, logs and router networking were not changed."
