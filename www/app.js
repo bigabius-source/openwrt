@@ -15,9 +15,20 @@ function renderServers(data){
   }).join('')+'</div></section>';
  }).join('');
 }
+async function refreshRouterMode(){
+ try{
+  const r=await fetch('/cgi-bin/router-mode?action=status',{credentials:'same-origin',cache:'no-store'});
+  const d=await r.json();
+  const enabled=!!d.router_mode;
+  $('routerModeToggle').dataset.enabled=enabled?'true':'false';
+  $('routerModeToggle').textContent=enabled?'Отключить прозрачный режим':'Включить прозрачный режим';
+  $('routerModeState').textContent=enabled?'Прозрачный режим включён ('+(d.tun||'TUN')+'). Правила firewall временные.':'Прозрачный режим выключен.';
+ }catch(e){$('routerModeState').textContent='Не удалось получить состояние прозрачного режима.'}
+}
 async function refresh(){
  try{
   const s=await api('status'),core=s.core||{},state=core.coreState||core.core_state||'STOPPED',running=state!=='STOPPED'&&state!=='';
+  refreshRouterMode();
   $('state').textContent=running?'Core работает':'Core остановлен';$('dot').parentElement.classList.toggle('online',running);$('start').textContent=running?'Обновить подписку / перезапустить':'Запустить Core';
   $('coreState').textContent=running?state:'Не запущен';$('coreMessage').textContent=running?'Получены данные от Hiddify Core':'Ожидание запуска';
   $('process').textContent=running?'Активен':'Нет';renderServers(s.proxies||{});
@@ -71,6 +82,18 @@ $('routerCheck').onclick=async()=>{
   const items=[['nftables',d.nftables],['iproute2',d.iproute2],['iptables (без записи fw4)',d.iptables],['ip6tables',d.ip6tables],['root',d.root],['/dev/net/tun',d.tun_device],['nfnetlink_queue',d.nfnetlink_queue_loaded],['Hiddify Core',d.hiddify_core]];
   root.innerHTML=items.map(([name,ok])=>'<div class="check-item"><span>'+esc(name)+'</span><b class="'+(ok?'yes':'no')+'">'+(ok?'есть':'не найдено')+'</b></div>').join('')+'<div class="router-check-note">'+(d.rollback_ready?'Откат подготовлен.':'Прозрачный режим пока не разрешён: сначала нужно подготовить и проверить автоматический откат.')+'</div>';
  }catch(e){root.textContent='Не удалось проверить компоненты: '+e.message}
+};
+$('routerModeToggle').onclick=async()=>{
+ const button=$('routerModeToggle'),was=button.dataset.enabled==='true',action=was?'disable':'enable';
+ button.disabled=true;
+ try{
+  const r=await fetch('/cgi-bin/router-mode?action='+action,{method:'POST',credentials:'same-origin'});
+  const d=await r.json();
+  if(!r.ok||d.error)throw new Error(d.error||'Не удалось изменить режим');
+  toast(was?'Прозрачный режим отключён':'Прозрачный режим включён');
+  await refreshRouterMode();refresh();
+ }catch(e){toast(e.message);await refreshRouterMode()}
+ finally{button.disabled=false}
 };
 async function restoreSubscription(){
  try{const r=await fetch('/cgi-bin/subscription-info',{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(d.subscription_b64){const bytes=Uint8Array.from(atob(d.subscription_b64),x=>x.charCodeAt(0));$('subscription').value=new TextDecoder().decode(bytes)}}catch{}
