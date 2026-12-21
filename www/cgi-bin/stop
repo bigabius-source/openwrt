@@ -4,20 +4,52 @@ printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 [ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется POST-запрос."}'; exit 0; }
 len="${CONTENT_LENGTH:-0}"; body="$(dd bs=1 count="$len" 2>/dev/null)"; case "$body" in action=1) ;; *) [ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Нет маркера защищённого действия"}'; exit 0; };; esac
 [ "${SULFAT_INTERNAL_ACTION:-0}" = 1 ] || { [ -n "${HTTP_ORIGIN:-}" ] && [ "$HTTP_ORIGIN" = "http://${HTTP_HOST:-}" ] || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }; }
-if [ -s "$APP/router.mode" ] || [ -s "$APP/router.tun" ] || [ -s "$APP/router-watchdog.pid" ]; then QUERY_STRING=action=disable REQUEST_METHOD=POST SULFAT_INTERNAL_ACTION=1 sh "$APP/www/cgi-bin/router-mode" >/dev/null 2>&1 || true; fi
-# Notify the Core control API first so its live status changes to STOPPED.
-wget -qO- -T 5 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop >/dev/null 2>&1 || true
-if [ -s "$APP/core.pid" ]; then
-  pid="$(cat "$APP/core.pid" 2>/dev/null || true)"
-  case "$pid" in ''|*[!0-9]*) pid="";; esac
-  if [ -n "$pid" ] && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core"; then
-    kill "$pid" 2>/dev/null || true
-    n=0
-    while kill -0 "$pid" 2>/dev/null && [ "$n" -lt 5 ]; do sleep 1; n=$((n+1)); done
-    if kill -0 "$pid" 2>/dev/null && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core"; then
-      kill -9 "$pid" 2>/dev/null || true
-    fi
-  fi
-  rm -f "$APP/core.pid"
+
+# First remove the experimental router-mode rules/watchdog, if they exist.
+if [ -s "$APP/router.mode" ] || [ -s "$APP/router.tun" ] || [ -s "$APP/router-watchdog.pid" ]; then
+  QUERY_STRING=action=disable REQUEST_METHOD=POST SULFAT_INTERNAL_ACTION=1 sh "$APP/www/cgi-bin/router-mode" >/dev/null 2>&1 || true
 fi
-echo '{"ok":true}'
+
+# grpcweb is a permanent loopback control bridge. Do NOT kill it: it owns
+# port 18088 and is needed for the next start. Stop the Core through its API.
+wget -qO- -T 8 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop > "$APP/stop-api.log" 2>&1 || true
+
+core_matches() {
+  p="$1"
+  [ -r "/proc/$p/cmdline" ] || return 1
+  cmd="$(tr '\000' ' ' < "/proc/$p/cmdline" 2>/dev/null || true)"
+  case "$cmd" in
+    *"$APP/hiddify-core"*' run '*|*"$APP/hiddify-core"*' srun '*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+stop_pid() {
+  p="$1"
+  case "$p" in ''|*[!0-9]*) return 0;; esac
+  core_matches "$p" || return 0
+  kill "$p" 2>/dev/null || true
+  n=0
+  while core_matches "$p" && [ "$n" -lt 8 ]; do sleep 1; n=$((n+1)); done
+  if core_matches "$p"; then kill -9 "$p" 2>/dev/null || true; fi
+  n=0
+  while core_matches "$p" && [ "$n" -lt 2 ]; do sleep 1; n=$((n+1)); done
+  ! core_matches "$p"
+}
+
+# Use the recorded PID when valid, then scan /proc as a recovery path for
+# missing/stale core.pid. Match only this app's run/srun process, never grpcweb.
+pid="$(cat "$APP/core.pid" 2>/dev/null || true)"
+case "$pid" in ''|*[!0-9]*) pid="";; esac
+if [ -n "$pid" ]; then stop_pid "$pid" || { echo '{"error":"Не удалось завершить процесс Hiddify Core. Проверь core.log и stop-api.log."}'; exit 0; }; fi
+
+for proc in /proc/[0-9]*/cmdline; do
+  [ -r "$proc" ] || continue
+  p="${proc#/proc/}"; p="${p%/cmdline}"
+  [ "$p" = "$$" ] && continue
+  core_matches "$p" || continue
+  stop_pid "$p" || { echo '{"error":"Не удалось завершить процесс Hiddify Core. Проверь core.log и stop-api.log."}'; exit 0; }
+done
+
+rm -f "$APP/core.pid"
+echo '{"ok":true,"running":false,"message":"Core остановлен; локальный управляющий API оставлен запущенным."}'
