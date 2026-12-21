@@ -1,4 +1,7 @@
 const $=id=>document.getElementById(id);
+// Do not let background status polling overwrite a mode the user is choosing or starting.
+let routerModeSelectionTouched=false;
+let routerModePending=false;
 function toast(s){const t=$('toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function api(action,body){const options={method:body===undefined?'GET':'POST',credentials:'same-origin'};if(body!==undefined){options.headers={'Content-Type':'application/json'};options.body=JSON.stringify(body)}const r=await fetch('/cgi-bin/api?action='+encodeURIComponent(action),options);const t=await r.text();let j;try{j=JSON.parse(t)}catch{throw new Error(t||'Некорректный ответ сервера')}if(!r.ok||j.error)throw new Error(j.error||'Ошибка запроса');return j}
@@ -22,11 +25,11 @@ async function refreshRouterMode(){
   const enabled=!!d.router_mode;
   if(d.router_error){
    $('modeLabel').textContent='Требуется восстановление';
-   $('routerModeChoice').value='off';
+   if(!routerModePending&&!routerModeSelectionTouched)$('routerModeChoice').value='off';
    $('routerModeState').textContent='Core не подтвердил штатную остановку. Нажми «Остановить» ещё раз; не перезагружай роутер и не включай режим повторно.';
   }else{
    $('modeLabel').textContent=enabled?'IPv4 + IPv6 через Sulfat':'Локальный прокси';
-   $('routerModeChoice').value=enabled?'dual-stack':'proxy';
+   if(!routerModePending&&!routerModeSelectionTouched)$('routerModeChoice').value=enabled?'dual-stack':'proxy';
    $('routerModeState').textContent=enabled?'Прозрачный двухстековый режим включён ('+(d.tun||'TUN')+'). Endpoint WireGuard исключён из TUN.':'Прозрачный режим выключен.';
   }
  }catch(e){$('routerModeState').textContent='Не удалось получить состояние прозрачного режима.'}
@@ -86,6 +89,7 @@ function makeSettings(){
  else settings['router-mode']=false;
  return settings;
 }
+$('routerModeChoice').onchange=()=>{routerModeSelectionTouched=true};
 $('remoteDns').onchange=()=>{$('remoteDnsCustom').hidden=$('remoteDns').value!=='custom'};
 $('directDns').onchange=()=>{$('directDnsCustom').hidden=$('directDns').value!=='custom'};
 $('saveSubscription').onclick=async()=>{
@@ -98,19 +102,21 @@ $('saveSubscription').onclick=async()=>{
 };
 $('start').onclick=async()=>{
  const mode=$('routerModeChoice').value;
- if(mode==='off'){try{const r=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось остановить Core');toast('Прокси выключен');refresh()}catch(e){toast(e.message)}return}
+ if(mode==='off'){routerModePending=true;try{const r=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось остановить Core');routerModePending=false;routerModeSelectionTouched=false;toast('Прокси выключен');refresh()}catch(e){routerModePending=false;toast(e.message);refresh()}return}
  const value=$('subscription').value.trim();if(!value){toast('Сначала добавь ссылку подписки');return}
  try{
+  routerModePending=true;
   const settings=JSON.stringify(makeSettings());
   toast('Проверяю DNS и правила, затем запускаю Core…');
   const enc=v=>encodeURIComponent(v);
   const body='action=1&subscription='+enc(value)+'&settings='+enc(settings);
   const r=await fetch('/cgi-bin/start',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body,credentials:'same-origin'});
   const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось запустить Core');
-  toast('Настройки проверены, Core запускается');setTimeout(refresh,1800)
- }catch(e){toast(e.message);refresh()}
+  routerModePending=false;routerModeSelectionTouched=false;
+  toast(out.router_mode==='dual-stack'?'Прозрачный режим запущен':'Core запущен в режиме локального прокси');setTimeout(refresh,500)
+ }catch(e){routerModePending=false;toast(e.message);refresh()}
 };
-$('stop').onclick=async()=>{try{const r=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось остановить Core');toast('Core остановлен');refresh()}catch(e){toast(e.message)}};
+$('stop').onclick=async()=>{routerModePending=true;try{const r=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось остановить Core');routerModePending=false;routerModeSelectionTouched=false;toast('Core остановлен');refresh()}catch(e){routerModePending=false;toast(e.message);refresh()}};
 $('refresh').onclick=refresh;
 $('testAll').onclick=async()=>{try{toast('Проверяю задержку серверов…');await api('urltest',{tag:'select'});setTimeout(refresh,1000)}catch(e){toast(e.message)}};
 $('servers').addEventListener('click',async e=>{
