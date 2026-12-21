@@ -1,20 +1,36 @@
 #!/bin/sh
 APP=/tmp/sulfat-router
-printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
+printf 'Content-Type: application/json\\r\\nCache-Control: no-store\\r\\n\\r\\n'
 [ -x "$APP/hiddify-core" ] || { echo '{"error":"Hiddify Core не найден. Повторно запусти install.sh."}'; exit 0; }
 len="${CONTENT_LENGTH:-0}"
 case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный запрос"}'; exit 0;; esac
-[ "$len" -gt 0 ] && [ "$len" -le 1048576 ] || { echo '{"error":"Размер запроса должен быть от 1 байта до 1 МиБ"}'; exit 0; }
+[ "$len" -gt 0 ] && [ "$len" -le 131072 ] || { echo '{"error":"Размер запроса должен быть от 1 байта до 128 КиБ"}'; exit 0; }
 body="$(dd bs=1 count="$len" 2>/dev/null)"
-case "$body" in subscription=*) encoded="${body#subscription=}";; *) echo '{"error":"Ожидалось поле subscription"}'; exit 0;; esac
+case "$body" in subscription=*&settings=*) encoded="${body#subscription=}"; encoded="${encoded%%&settings=*}"; encoded_settings="${body#*&settings=}";;
+  *) echo '{"error":"Ожидались поля subscription и settings"}'; exit 0;;
+esac
 # Base64 uses only three characters that encodeURIComponent escapes.
 encoded="$(printf '%s' "$encoded" | sed 's|%2[Bb]|+|g; s|%2[Ff]|/|g; s|%3[Dd]|=|g')"
+encoded_settings="$(printf '%s' "$encoded_settings" | sed 's|%2[Bb]|+|g; s|%2[Ff]|/|g; s|%3[Dd]|=|g')"
 subscription="$(printf '%s' "$encoded" | base64 -d 2>/dev/null)" || { echo '{"error":"Не удалось декодировать подписку"}'; exit 0; }
+settings="$(printf '%s' "$encoded_settings" | base64 -d 2>/dev/null)" || { echo '{"error":"Не удалось декодировать настройки"}'; exit 0; }
 [ -n "$subscription" ] || { echo '{"error":"Подписка пуста"}'; exit 0; }
+[ -n "$settings" ] || { echo '{"error":"Настройки пусты"}'; exit 0; }
 case "$subscription" in
   http://*|https://*|hiddify://*|vless://*|vmess://*|trojan://*|ss://*|tuic://*|hy2://*|hysteria2://*) ;;
   *) echo '{"error":"Неподдерживаемый формат ссылки"}'; exit 0;;
 esac
+umask 077
+printf '%s\\n' "$subscription" > "$APP/subscription.candidate.txt"
+printf '%s' "$settings" > "$APP/settings.candidate.json"
+# Build the actual Hiddify config before touching the currently running core.
+if ! "$APP/hiddify-core" build -c "$APP/subscription.candidate.txt" -d "$APP/settings.candidate.json" -o "$APP/config-check.json" > "$APP/validate.log" 2>&1; then
+  echo '{"error":"Core не принял настройки DNS/маршрутов или подписку. Старое подключение не тронуто; смотри validate.log."}'
+  exit 0
+fi
+[ -s "$APP/config-check.json" ] || { echo '{"error":"Core не создал проверочную конфигурацию. Старое подключение не тронуто."}'; exit 0; }
+mv "$APP/subscription.candidate.txt" "$APP/subscription.txt"
+mv "$APP/settings.candidate.json" "$APP/settings.json"
 if [ -s "$APP/core.pid" ] && kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then
   wget -qO- -T 5 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop >/dev/null 2>&1 || true
   oldpid="$(cat "$APP/core.pid")"
@@ -23,10 +39,13 @@ if [ -s "$APP/core.pid" ] && kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then
   while kill -0 "$oldpid" 2>/dev/null && [ "$n" -lt 5 ]; do sleep 1; n=$((n+1)); done
   kill -9 "$oldpid" 2>/dev/null || true
 fi
-printf '%s\n' "$subscription" > "$APP/subscription.txt"
-# Core run accepts a file of share links or a subscription URL in that file.
-# Keep router mode disabled until firewall4/nftables rollback is implemented.
-nohup "$APP/hiddify-core" -D "$APP/work" run -c "$APP/subscription.txt" >> "$APP/core.log" 2>&1 &
+cd "$APP"
+nohup "$APP/hiddify-core" -D "$APP/work" run -c "$APP/subscription.txt" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
 echo $! > "$APP/core.pid"
-sleep 1
-if kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then echo '{"ok":true}'; else rm -f "$APP/core.pid"; echo '{"error":"Core завершился при запуске. Открой журнал для подробностей."}'; fi
+sleep 2
+if kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then
+  echo '{"ok":true,"validated":true}'
+else
+  rm -f "$APP/core.pid"
+  echo '{"error":"Core завершился при запуске. Открой core.log и validate.log."}'
+fi
