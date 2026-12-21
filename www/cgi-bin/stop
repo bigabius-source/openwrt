@@ -5,11 +5,16 @@ printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 # Notify the Core control API first so its live status changes to STOPPED.
 wget -qO- -T 5 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop >/dev/null 2>&1 || true
 if [ -s "$APP/core.pid" ]; then
-  pid="$(cat "$APP/core.pid")"
-  if [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core"; then kill "$pid" 2>/dev/null || true; fi
-  n=0
-  while kill -0 "$pid" 2>/dev/null && [ "$n" -lt 5 ]; do sleep 1; n=$((n+1)); done
-  kill -9 "$pid" 2>/dev/null || true
+  pid="$(cat "$APP/core.pid" 2>/dev/null || true)"
+  case "$pid" in ''|*[!0-9]*) pid="";; esac
+  if [ -n "$pid" ] && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core"; then
+    kill "$pid" 2>/dev/null || true
+    n=0
+    while kill -0 "$pid" 2>/dev/null && [ "$n" -lt 5 ]; do sleep 1; n=$((n+1)); done
+    if kill -0 "$pid" 2>/dev/null && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core"; then
+      kill -9 "$pid" 2>/dev/null || true
+    fi
+  fi
   rm -f "$APP/core.pid"
 fi
 echo '{"ok":true}'
