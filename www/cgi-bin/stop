@@ -10,9 +10,11 @@ if [ -s "$APP/router.mode" ] || [ -s "$APP/router.tun" ] || [ -s "$APP/router-wa
   QUERY_STRING=action=disable REQUEST_METHOD=POST SULFAT_INTERNAL_ACTION=1 sh "$APP/www/cgi-bin/router-mode" >/dev/null 2>&1 || true
 fi
 
-# grpcweb is a permanent loopback control bridge. Do NOT kill it: it owns
-# port 18088 and is needed for the next start. Stop the Core through its API.
-wget -qO- -T 8 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop > "$APP/stop-api.log" 2>&1 || true
+# grpcweb is a permanent loopback control bridge. Do NOT kill it.
+# The "run" command is a supervisor: API /stop stops its inner service, but
+# leaves the run process alive and it may bring the service up again.
+# Stop the managed run process with SIGINT (the documented Ctrl+C signal).
+printf '%s\\n' "SIGINT requested for managed Hiddify Core run process" > "$APP/stop-api.log"
 
 core_matches() {
   p="$1"
@@ -29,9 +31,14 @@ stop_pid() {
   p="$1"
   case "$p" in ''|*[!0-9]*) return 0;; esac
   core_matches "$p" || return 0
-  kill "$p" 2>/dev/null || true
+  kill -INT "$p" 2>/dev/null || true
   n=0
   while core_matches "$p" && [ "$n" -lt 8 ]; do sleep 1; n=$((n+1)); done
+  if core_matches "$p"; then
+    kill -TERM "$p" 2>/dev/null || true
+    n=0
+    while core_matches "$p" && [ "$n" -lt 3 ]; do sleep 1; n=$((n+1)); done
+  fi
   if core_matches "$p"; then kill -9 "$p" 2>/dev/null || true; fi
   n=0
   while core_matches "$p" && [ "$n" -lt 2 ]; do sleep 1; n=$((n+1)); done
