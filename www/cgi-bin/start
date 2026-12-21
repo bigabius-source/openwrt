@@ -4,7 +4,7 @@ APP=/tmp/sulfat-router
 trap '' HUP
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 [ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется POST-запрос."}'; exit 0; }
-[ ! -s "$APP/router.mode" ] || { echo '{"error":"Сначала отключи прозрачный режим, затем меняй подписку или настройки."}'; exit 0; }
+[ ! -s "$APP/router.mode" ] && [ ! -s "$APP/router-host.before" ] && [ ! -s "$APP/router-endpoints.json" ] || { echo '{"error":"Сначала штатно останови прозрачный режим и очисти состояние Core."}'; exit 0; }
 [ -x "$APP/hiddify-core" ] || { echo '{"error":"Hiddify Core не найден. Повторно запусти install.sh."}'; exit 0; }
 len="${CONTENT_LENGTH:-0}"
 case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный запрос"}'; exit 0;; esac
@@ -57,6 +57,16 @@ esac
 umask 077
 printf '%s\n' "$subscription" > "$APP/subscription.candidate.txt"
 printf '%s' "$settings" > "$APP/settings.candidate.json"
+ROUTER_MODE=0
+if grep -Eq '"router-mode"[[:space:]]*:[[:space:]]*true' "$APP/settings.candidate.json"; then
+  ROUTER_MODE=1
+  grep -Eq '"ipv6-mode"[[:space:]]*:[[:space:]]*"prefer_ipv4"' "$APP/settings.candidate.json" || { echo '{"error":"Для двухстекового режима требуется ipv6-mode=prefer_ipv4."}'; exit 0; }
+  grep -q '"route-exclude-address"' "$APP/settings.candidate.json" && { echo '{"error":"route-exclude-address задаётся только сервером по endpoint WireGuard."}'; exit 0; }
+  [ -x "$APP/router-endpoints.sh" ] || { echo '{"error":"Не найден сборщик endpoint WireGuard. Повтори установку Sulfat."}'; exit 0; }
+  endpoint_excludes="$(sh "$APP/router-endpoints.sh" wg0 2>/dev/null)" || { echo '{"error":"Не удалось безопасно определить внешний endpoint wg0 или независимый маршрут к нему. Прозрачный режим не запущен."}'; exit 0; }
+  sed "s|}$| ,\"route-exclude-address\":$endpoint_excludes}|" "$APP/settings.candidate.json" > "$APP/settings.with-endpoint.json" || exit 0
+  mv "$APP/settings.with-endpoint.json" "$APP/settings.candidate.json"
+fi
 # A subscription URL is a source, not a config file: download its actual profile before parsing.
 PARSE_INPUT="$APP/subscription.candidate.txt"
 case "$subscription" in
@@ -117,6 +127,10 @@ case "$subscription" in
     ;;
 esac
 
+if [ "$ROUTER_MODE" -eq 1 ]; then
+  [ -x "$APP/router-host-state.sh" ] || { echo '{"error":"Не найден модуль резервирования sysctl. Повтори установку Sulfat."}'; exit 0; }
+  APP="$APP" sh "$APP/router-host-state.sh" snapshot || { echo '{"error":"Не удалось сохранить исходные IPv4/IPv6 sysctl. Прозрачный режим не запущен."}'; exit 0; }
+fi
 if [ "$OLD_RUNNING" -eq 1 ]; then
   wget -qO- -T 5 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop >/dev/null 2>&1 || true
   oldpid="$(cat "$APP/core.pid")"
@@ -143,16 +157,83 @@ while [ "$n" -lt 12 ]; do
   n=$((n+1))
 done
 rm -f "$APP/core-api-check.tmp"
+if [ "$READY" -eq 1 ] && [ "$ROUTER_MODE" -eq 1 ]; then
+  tun=""
+  n=0
+  while [ "$n" -lt 12 ]; do
+    tun="$(APP="$APP" sh "$APP/router-runtime.sh" detect 2>/dev/null || true)"
+    [ -n "$tun" ] && break
+    sleep 1; n=$((n+1))
+  done
+  if [ -z "$tun" ]; then
+    READY=0
+    ROUTER_START_ERROR="Core не создал TUN-интерфейс."
+  elif ! APP="$APP" sh "$APP/router-runtime.sh" ensure "$tun" >> "$APP/router-mode.log" 2>&1; then
+    READY=0
+    ROUTER_START_ERROR="Не удалось добавить временные правила firewall4 для TUN."
+  elif ! (umask 077; printf '%s\n' "$endpoint_excludes" > "$APP/router-endpoints.json"); then
+    READY=0
+    ROUTER_START_ERROR="Не удалось сохранить проверенный список endpoint WireGuard."
+  else
+    printf '%s\n' "$tun" > "$APP/router.tun"
+    printf 'dual-stack\n' > "$APP/router.mode"
+    APP="$APP" sh "$APP/router-runtime.sh" watch "$newpid" "$tun" </dev/null >> "$APP/router-mode.log" 2>&1 &
+    watchdog_pid=$!
+    printf '%s\n' "$watchdog_pid" > "$APP/router-watchdog.pid"
+    sleep 1
+    if ! kill -0 "$watchdog_pid" 2>/dev/null || [ ! -s "$APP/router.mode" ] || ! tr '\000' ' ' < "/proc/$watchdog_pid/cmdline" 2>/dev/null | grep -Fq "$APP/router-runtime.sh watch"; then
+      READY=0
+      ROUTER_START_ERROR="Watchdog прозрачного режима не подтвердил запуск."
+      kill "$watchdog_pid" 2>/dev/null || true
+    fi
+  fi
+fi
 if [ "$READY" -eq 1 ]; then
   rm -f "$APP/subscription.previous.txt" "$APP/settings.previous.json" "$APP/subscription-source.previous.txt" "$APP/subscription-pending.txt" "$APP/subscription-pending-source.txt"
-  echo '{"ok":true,"validated":true,"api_ready":true}'
+  if [ "$ROUTER_MODE" -eq 1 ]; then
+    echo '{"ok":true,"validated":true,"api_ready":true,"router_mode":"dual-stack"}'
+  else
+    echo '{"ok":true,"validated":true,"api_ready":true,"router_mode":"proxy-only"}'
+  fi
   exit 0
 fi
-if kill -0 "$newpid" 2>/dev/null; then
-  kill "$newpid" 2>/dev/null || true
-  n=0
-  while kill -0 "$newpid" 2>/dev/null && [ "$n" -lt 4 ]; do sleep 1; n=$((n+1)); done
-  kill -9 "$newpid" 2>/dev/null || true
+if [ "$ROUTER_MODE" -eq 1 ]; then
+  wp="$(cat "$APP/router-watchdog.pid" 2>/dev/null || true)"
+  case "$wp" in ''|*[!0-9]*) ;; *) kill "$wp" 2>/dev/null || true;; esac
+  if kill -0 "$newpid" 2>/dev/null && [ -r "/proc/$newpid/cmdline" ] && tr '\000' ' ' < "/proc/$newpid/cmdline" | grep -Fq "$APP/hiddify-core"; then
+    kill -INT "$newpid" 2>/dev/null || true
+    n=0
+    while kill -0 "$newpid" 2>/dev/null && [ -r "/proc/$newpid/cmdline" ] && tr '\000' ' ' < "/proc/$newpid/cmdline" | grep -Fq "$APP/hiddify-core" && [ "$n" -lt 15 ]; do sleep 1; n=$((n+1)); done
+    if kill -0 "$newpid" 2>/dev/null && [ -r "/proc/$newpid/cmdline" ] && tr '\000' ' ' < "/proc/$newpid/cmdline" | grep -Fq "$APP/hiddify-core"; then
+      kill -TERM "$newpid" 2>/dev/null || true
+      n=0
+      while kill -0 "$newpid" 2>/dev/null && [ -r "/proc/$newpid/cmdline" ] && tr '\000' ' ' < "/proc/$newpid/cmdline" | grep -Fq "$APP/hiddify-core" && [ "$n" -lt 5 ]; do sleep 1; n=$((n+1)); done
+    fi
+    if kill -0 "$newpid" 2>/dev/null && [ -r "/proc/$newpid/cmdline" ] && tr '\000' ' ' < "/proc/$newpid/cmdline" | grep -Fq "$APP/hiddify-core"; then
+      [ -s "$APP/router.mode" ] || printf 'startup-failed\n' > "$APP/router.mode"
+      [ -n "${tun:-}" ] && [ -s "$APP/router.tun" ] || [ -z "${tun:-}" ] || printf '%s\n' "$tun" > "$APP/router.tun"
+      echo '{"error":"Core не остановился штатно. Прозрачный режим и временные firewall4-правила оставлены для безопасного ручного восстановления; не перезагружай роутер."}'
+      exit 0
+    fi
+  fi
+  tun="${tun:-$(cat "$APP/router.tun" 2>/dev/null || true)}"
+  if ! APP="$APP" sh "$APP/router-host-state.sh" restore >/dev/null 2>&1; then
+    [ -z "$tun" ] || printf '%s\n' "$tun" > "$APP/router.tun"
+    echo '{"error":"Не удалось восстановить исходные IPv4/IPv6 sysctl. Снимок сохранён; нажми «Остановить» повторно и не перезагружай роутер."}'
+    exit 0
+  fi
+  [ -n "$tun" ] && APP="$APP" sh "$APP/router-runtime.sh" cleanup "$tun" >/dev/null 2>&1 || true
+  rm -f "$APP/router.mode" "$APP/router.tun" "$APP/router-watchdog.pid" "$APP/router-endpoints.json"
+else
+  if kill -0 "$newpid" 2>/dev/null; then
+    kill -INT "$newpid" 2>/dev/null || true
+    n=0
+    while kill -0 "$newpid" 2>/dev/null && [ "$n" -lt 10 ]; do sleep 1; n=$((n+1)); done
+    if kill -0 "$newpid" 2>/dev/null; then kill -TERM "$newpid" 2>/dev/null || true; fi
+    n=0
+    while kill -0 "$newpid" 2>/dev/null && [ "$n" -lt 5 ]; do sleep 1; n=$((n+1)); done
+    if kill -0 "$newpid" 2>/dev/null; then kill -9 "$newpid" 2>/dev/null || true; fi
+  fi
 fi
 rm -f "$APP/core.pid"
 if [ "$OLD_RUNNING" -eq 1 ] && [ "$OLD_CONFIG_BACKED_UP" -eq 1 ]; then
@@ -170,7 +251,7 @@ if [ "$OLD_RUNNING" -eq 1 ] && [ "$OLD_CONFIG_BACKED_UP" -eq 1 ]; then
   echo "$restorepid" > "$APP/core.pid"
   sleep 2
   if kill -0 "$restorepid" 2>/dev/null; then
-    echo '{"error":"Новая конфигурация не запустилась. Предыдущее подключение восстановлено."}'
+    if [ -n "$ROUTER_START_ERROR" ]; then printf '{"error":"%s Предыдущее подключение восстановлено."}\n' "$ROUTER_START_ERROR"; else echo '{"error":"Новая конфигурация не запустилась. Предыдущее подключение восстановлено."}'; fi
     exit 0
   fi
   rm -f "$APP/core.pid"
@@ -178,4 +259,4 @@ if [ "$OLD_RUNNING" -eq 1 ] && [ "$OLD_CONFIG_BACKED_UP" -eq 1 ]; then
   exit 0
 fi
 
-echo '{"error":"Core завершился при запуске. Открой core.log и validate.log."}'
+if [ -n "$ROUTER_START_ERROR" ]; then printf '{"error":"%s Открой router-mode.log и core.log."}\\n' "$ROUTER_START_ERROR"; else echo '{"error":"Core завершился при запуске. Открой core.log и validate.log."}'; fi
