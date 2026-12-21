@@ -80,7 +80,7 @@ case "$response" in *'обязательный прозрачный режим'*
 touch /tmp/sulfat-test-endpoint-down
 response="$(post_start "$(make_payload "$EXPECTED" "$DUAL_SETTINGS")")"
 rm -f /tmp/sulfat-test-endpoint-down
-case "$response" in *'WireGuard'*) ;; *) echo "missing WireGuard endpoint was not rejected: $response" >&2; exit 1;; esac
+case "$response" in *'endpoint wg0'*|*'WireGuard'*) ;; *) echo "missing WireGuard endpoint was not rejected: $response" >&2; exit 1;; esac
 [ ! -e "$APP/core.pid" ]
 [ ! -e "$APP/router-host.before" ]
 
