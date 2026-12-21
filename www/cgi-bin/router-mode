@@ -168,5 +168,16 @@ fi
 
 printf '%s\n' "enabled" > "$APP/router.mode"
 APP="$APP" PATH="$APP/bin" nohup sh "$RUNTIME" watch "$newpid" "$TUN" >> "$APP/router-watchdog.log" 2>&1 &
-echo $! > "$APP/router-watchdog.pid"
+watchpid=$!
+echo "$watchpid" > "$APP/router-watchdog.pid"
+sleep 1
+if ! kill -0 "$watchpid" 2>/dev/null; then
+  disable_router
+  if [ "$WAS_RUNNING" -eq 1 ]; then
+    nohup "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
+    echo $! > "$APP/core.pid"
+  fi
+  json_error "Не запустился watchdog временных firewall-правил. Прозрачный режим отключён."
+  exit 0
+fi
 echo '{"ok":true,"router_mode":true,"message":"Прозрачная маршрутизация включена. Firewall-правила находятся только в памяти."}'
