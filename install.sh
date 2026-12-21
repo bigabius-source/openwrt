@@ -36,7 +36,7 @@ chmod 0755 "$APP_DIR/hiddify-core"
 rm -f core.tar.gz
 
 say "Загружаю файлы панели…"
-for f in index.html style.css app.js cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log; do
+for f in index.html style.css app.js cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log; do
   wget -q -O "$APP_DIR/www/$f" "$REPO_RAW/$f" || die "Не удалось загрузить $f."
 done
 chmod 0755 "$APP_DIR/www/cgi-bin/"*
@@ -45,6 +45,16 @@ chmod 0755 "$APP_DIR/www/cgi-bin/"*
 LAN_IP="$(uci -q get network.lan.ipaddr 2>/dev/null || true)"
 [ -n "$LAN_IP" ] || die "Не удалось определить LAN IP через UCI; веб-панель не запущена."
 case "$LAN_IP" in *[!0-9.]*|'') die "Некорректный LAN IPv4: $LAN_IP";; esac
+
+# Keep the Core gRPC/HTTP control API on loopback only. The authenticated
+# BusyBox panel is the only LAN-facing entry point.
+if [ -f "$APP_DIR/grpcweb.pid" ] && kill -0 "$(cat "$APP_DIR/grpcweb.pid")" 2>/dev/null; then
+  kill "$(cat "$APP_DIR/grpcweb.pid")" 2>/dev/null || true
+fi
+nohup "$APP_DIR/hiddify-core" grpcweb --listen 127.0.0.1:18088 --workdir "$APP_DIR/work" --mixed-port 12334 >> "$APP_DIR/grpcweb.log" 2>&1 &
+echo $! > "$APP_DIR/grpcweb.pid"
+sleep 2
+wget -q -O /dev/null http://127.0.0.1:18088/api/status || die "Локальный Hiddify Core API не запустился; смотри $APP_DIR/grpcweb.log."
 
 # Generate a temporary per-install password and protect every panel/CGI URL.
 AUTH_USER="sulfat"
