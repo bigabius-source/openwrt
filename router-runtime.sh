@@ -65,13 +65,19 @@ cleanup_fw4_rules() {
   log_router "removed temporary fw4 rules for $tun"
 }
 
+core_matches() {
+  pid="$1"
+  [ -r "/proc/$pid/cmdline" ] || return 1
+  tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -Fq "$APP/hiddify-core"
+}
+
 router_watch() {
   core_pid="$1"
   tun="$2"
-  while kill -0 "$core_pid" 2>/dev/null; do
+  while kill -0 "$core_pid" 2>/dev/null && core_matches "$core_pid"; do
     if ! ensure_fw4_rules "$tun"; then
       log_router "firewall acceptance rule could not be restored; stopping router-mode Core"
-      kill "$core_pid" 2>/dev/null || true
+      if core_matches "$core_pid"; then kill "$core_pid" 2>/dev/null || true; fi
       n=0
       while kill -0 "$core_pid" 2>/dev/null && [ "$n" -lt 8 ]; do sleep 1; n=$((n+1)); done
       break
