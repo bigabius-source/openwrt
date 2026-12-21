@@ -19,7 +19,6 @@ Implemented in this snapshot:
 - initial Core launch is deliberately **proxy-only**. It does not enable transparent router mode or modify firewall, DNS, LAN addressing, UCI, or persistent storage.
 
 Not implemented yet:
-- DNS settings and RU/direct routing rules;
 - manual subscription refresh controls in the panel (Core can follow the provider's subscription update interval);
 - transparent router mode with verified rollback;
 - end-to-end validation on the target router.
