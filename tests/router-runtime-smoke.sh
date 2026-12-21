@@ -28,8 +28,8 @@ if [ "$1" = -a ] && [ "$2" = list ] && [ "$3" = chain ]; then
   exit 0
 fi
 if [ "$1" = insert ] && [ "$2" = rule ]; then
-  chain="$4"
-  shift 4
+  chain="$5"
+  shift 5
   comment=""
   while [ "$#" -gt 0 ]; do
     if [ "$1" = comment ]; then shift; comment="$1"; break; fi
