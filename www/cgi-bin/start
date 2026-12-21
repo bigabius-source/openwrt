@@ -16,7 +16,35 @@ esac
 [ -n "${HTTP_ORIGIN:-}" ] && [ "$HTTP_ORIGIN" = "http://${HTTP_HOST:-}" ] || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }
 # Base64 uses only three characters that encodeURIComponent escapes.
 urldecode() {
-  printf '%b' "$(printf '%s' "$1" | sed 's/+/ /g; s/%/\\x/g')"
+  printf '%s' "$1" | awk '
+    function hex(c, p) {
+      c = toupper(c)
+      p = index("0123456789ABCDEF", c)
+      return p ? p - 1 : -1
+    }
+    {
+      s = $0
+      out = ""
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (c == "+") {
+          out = out " "
+        } else if (c == "%" && i + 2 <= length(s)) {
+          hi = hex(substr(s, i + 1, 1))
+          lo = hex(substr(s, i + 2, 1))
+          if (hi >= 0 && lo >= 0) {
+            out = out sprintf("%c", hi * 16 + lo)
+            i += 2
+          } else {
+            out = out c
+          }
+        } else {
+          out = out c
+        }
+      }
+      printf "%s", out
+    }
+  '
 }
 subscription="$(urldecode "$encoded")" || { echo '{"error":"Не удалось декодировать подписку"}'; exit 0; }
 settings="$(urldecode "$encoded_settings")" || { echo '{"error":"Не удалось декодировать настройки"}'; exit 0; }
