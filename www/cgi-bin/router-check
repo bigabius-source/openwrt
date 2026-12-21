@@ -21,7 +21,7 @@ if [ -c /dev/net/tun ]; then has_tun=true; fi
 if [ -d /sys/module/nfnetlink_queue ] && [ -d /sys/module/nft_queue ]; then has_nfqueue=true; fi
 if [ -s "$APP/router.mode" ] && [ -s "$APP/core.pid" ]; then
   pid="$(cat "$APP/core.pid")"
-  if kill -0 "$pid" 2>/dev/null && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core"; then router_enabled=true; fi
+  if kill -0 "$pid" 2>/dev/null && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core" && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq -- "--router"; then router_enabled=true; fi
 fi
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 printf '{"nftables":%s,"iproute2":%s,"iptables":%s,"ip6tables":%s,"root":%s,"tun_device":%s,"nfnetlink_queue_loaded":%s,"hiddify_core":%s,"fw4_available":%s,"nfqueue_ready":%s,"router_mode_enabled":%s,"rollback_ready":%s}\n' \
