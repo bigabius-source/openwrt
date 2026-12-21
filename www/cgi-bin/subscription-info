@@ -3,7 +3,7 @@ APP=/tmp/sulfat-router
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 if [ -s "$APP/subscription-pending.txt" ]; then
   value="$(cat "$APP/subscription-pending.txt" | sed 's/\\/\\\\/g; s/"/\\"/g; :a;N;$!ba;s/\n/\\n/g')"
-  printf '{"subscription":"%s"}\\n' "$value"
+  printf '{"subscription":"%s"}\n' "$value"
 elif [ -s "$APP/subscription.txt" ]; then
   value="$(cat "$APP/subscription.txt" | sed 's/\\/\\\\/g; s/"/\\"/g; :a;N;$!ba;s/\n/\\n/g')"
   printf '{"subscription":"%s"}\n' "$value"
