@@ -28,11 +28,11 @@ esac
 
 URL="http://127.0.0.1:18088$endpoint"
 if [ "$method" = POST ]; then
-  response="$(wget -qO- --timeout=120 --header='Content-Type: application/json' --post-data="$body" "$URL" 2>/dev/null)" || {
+  response="$(wget -qO- -T 120 --header='Content-Type: application/json' --post-data="$body" "$URL" 2>/dev/null)" || {
     echo '{"error":"Core API не ответил или отклонил запрос; смотри журнал."}'; exit 0;
   }
 else
-  response="$(wget -qO- --timeout=10 "$URL" 2>/dev/null)" || {
+  response="$(wget -qO- -T 10 "$URL" 2>/dev/null)" || {
     echo '{"error":"Локальный Core API недоступен."}'; exit 0;
   }
 fi
