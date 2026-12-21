@@ -33,7 +33,7 @@ trap cleanup_install EXIT
 CORE_VERSION="v6.1.1"
 CORE_URL="https://api.github.com/repos/bigabius-source/openwrt/releases/assets/914538586"
 CORE_SHA256="51ebaf9f7bd3b7dbaf67f23fb4f027228f8ea25d6a8d230efbb09d21ea25f7fb"
-REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/feature/router-dualstack-clean"
+REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/3397a9818553f5623f7a92b4a5c064a122f3d192"
 say() { printf '%s\n' "[router-panel] $*"; }
 die() { say "ОШИБКА: $*" >&2; exit 1; }
 stop_managed() {
