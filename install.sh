@@ -4,9 +4,32 @@ set -eu
 trap '' HUP
 APP_DIR="/tmp/sulfat-router"
 STAGE_DIR="/tmp/sulfat-router.stage.$$"
-OLD_DIR="/tmp/sulfat-router.previous.$$"
-cleanup_stage() { [ ! -d "$STAGE_DIR" ] || rm -rf "$STAGE_DIR"; }
-trap cleanup_stage EXIT
+OLD_DIR="/tmp/sulfat-router.previous.$"
+FAILED_DIR="/tmp/sulfat-router.failed.$"
+INSTALL_SWITCHED=0
+cleanup_install() {
+  status=$?
+  trap - EXIT
+  [ ! -d "$STAGE_DIR" ] || rm -rf "$STAGE_DIR"
+  if [ "$INSTALL_SWITCHED" -eq 1 ] && [ -d "$OLD_DIR" ]; then
+    say "Ошибка после переключения. Останавливаю только новые процессы и возвращаю предыдущую версию…"
+    stop_managed "$APP_DIR/httpd.pid" "$APP_DIR/www"
+    stop_managed "$APP_DIR/subscription-httpd.pid" "$APP_DIR/www"
+    stop_managed "$APP_DIR/grpcweb.pid" "$APP_DIR/hiddify-core"
+    stop_managed "$APP_DIR/core.pid" "$APP_DIR/hiddify-core"
+    if [ -d "$APP_DIR" ] && mv "$APP_DIR" "$FAILED_DIR"; then
+      if mv "$OLD_DIR" "$APP_DIR"; then
+        say "Предыдущая версия восстановлена. Неудачная сборка сохранена в $FAILED_DIR."
+      else
+        say "КРИТИЧЕСКАЯ ОШИБКА: не удалось вернуть предыдущую папку из $OLD_DIR."
+      fi
+    else
+      say "КРИТИЧЕСКАЯ ОШИБКА: не удалось сохранить неудачную версию для отката."
+    fi
+  fi
+  exit "$status"
+}
+trap cleanup_install EXIT
 CORE_VERSION="v6.1.1"
 CORE_URL="https://api.github.com/repos/bigabius-source/openwrt/releases/assets/914538586"
 CORE_SHA256="51ebaf9f7bd3b7dbaf67f23fb4f027228f8ea25d6a8d230efbb09d21ea25f7fb"
@@ -105,6 +128,7 @@ if ! mv "$STAGE_DIR" "$APP_DIR"; then
   [ ! -d "$OLD_DIR" ] || mv "$OLD_DIR" "$APP_DIR"
   die "Не удалось активировать новую версию; предыдущая папка восстановлена."
 fi
+[ ! -d "$OLD_DIR" ] || INSTALL_SWITCHED=1
 cd "$APP_DIR"
 if [ "$HTTPD_KIND" = busybox ]; then httpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -f </dev/null >/dev/null 2>&1 & else uhttpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -x /cgi-bin -f </dev/null >/dev/null 2>&1 & fi
 echo $! > "$APP_DIR/subscription-httpd.pid"; sleep 1
@@ -135,6 +159,6 @@ echo $! > "$APP_DIR/httpd.pid"; sleep 1
 kill -0 "$(cat "$APP_DIR/httpd.pid")" 2>/dev/null || die "Веб-сервер не запустился."
 say "Веб-сервер: $HTTPD_KIND"
 say "Панель запущена: http://$LAN_IP:8088"
-say "Логин: $AUTH_USER"; say "Пароль: $AUTH_PASS"
+say "Логин: $AUTH_USER"; say "Пароль сохранён в $APP_DIR/access.txt."
 say "Сетевые настройки, firewall, LAN IP и WireGuard не изменялись."
-say "Прозрачная маршрутизация автоматически не включена."
+say "Прозрачная маршрутизация включается автоматически при запуске Core."
