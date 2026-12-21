@@ -21,6 +21,7 @@ async function refreshRouterMode(){
   const d=await r.json();
   const enabled=!!d.router_mode;
   $('modeLabel').textContent=enabled?'IPv4 + IPv6 через Sulfat':'Локальный прокси';
+  $('routerModeChoice').value=enabled?'dual-stack':'proxy';
   $('routerModeState').textContent=enabled?'Прозрачный двухстековый режим включён ('+(d.tun||'TUN')+'). Endpoint WireGuard исключён из TUN.':'Прозрачный режим выключен.';
  }catch(e){$('routerModeState').textContent='Не удалось получить состояние прозрачного режима.'}
 }
