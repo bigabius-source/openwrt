@@ -82,7 +82,13 @@ if [ "$action" = disable ]; then
   exit 0
 fi
 
-[ -x "$APP/hiddify-core" ] || { json_error "Hiddify Core не найден. Повторно запусти install.sh."; exit 0; }
+# Hiddify Core --router currently changes both IPv4 and IPv6 forwarding/routing.
+# IPv6 is an intentional bypass path for this installation. Do not start the
+# dual-stack backend until a separately implemented and tested IPv4-only backend exists.
+json_error "Прозрачный режим пока заблокирован: штатный Hiddify Core --router меняет также IPv6. IPv6 оставлен вне Sulfat; включение запрещено до появления отдельного проверенного IPv4-only механизма."
+exit 0
+
+[ -x "$APP/hiddify-core"] || { json_error "Hiddify Core не найден. Повторно запусти install.sh."; exit 0; }
 [ -s "$APP/settings.json" ] && [ -s "$APP/subscription.txt" ] || { json_error "Сначала добавь подписку и запусти Core в обычном режиме."; exit 0; }
 [ -c /dev/net/tun ] || { json_error "Нет /dev/net/tun. Прозрачный режим не запущен."; exit 0; }
 command -v nft >/dev/null 2>&1 || { json_error "Не найдена команда nft."; exit 0; }
