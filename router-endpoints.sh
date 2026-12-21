@@ -29,6 +29,7 @@ while IFS=' ' read -r peer endpoint rest; do
       host="${endpoint%:*}"; port="${endpoint##*:}"
       case "$host" in *:*|*[!0-9.]*|'') echo "Invalid IPv4 WireGuard endpoint" >&2; exit 1;; esac
       case "$port" in ''|*[!0-9]*) echo "Invalid WireGuard endpoint port" >&2; exit 1;; esac
+      [ "$port" -ge 1 ] 2>/dev/null && [ "$port" -le 65535 ] 2>/dev/null || { echo "Invalid WireGuard endpoint port" >&2; exit 1; }
       printf '%s\n' "$host" | awk -F. 'NF!=4 {exit 1} {for(i=1;i<=4;i++) if($i !~ /^[0-9]+$/ || $i<0 || $i>255) exit 1}' || { echo "Invalid IPv4 WireGuard endpoint" >&2; exit 1; }
       route="$(ip -4 route get "$host" 2>/dev/null)" || { echo "No independent IPv4 route to WireGuard endpoint" >&2; exit 1; }
       cidr="$host/32"
