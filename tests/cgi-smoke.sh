@@ -8,6 +8,14 @@ cat > "$APP/hiddify-core" <<'EOF'
 #!/bin/sh
 printf '%s\\n' "$@" > /tmp/sulfat-router/last-core-args.txt
 case " $* " in
+  *" parse "*)
+    printf '%s\\n' "$@" > /tmp/sulfat-router/parse-args.txt
+    while [ "$#" -gt 0 ]; do
+      if [ "$1" = "-o" ]; then shift; printf '{"outbounds":[{"tag":"sample"}]}\\n' > "$1"; fi
+      shift
+    done
+    exit 0
+    ;;
   *" build "*)
     printf '%s\\n' "$@" > /tmp/sulfat-router/build-args.txt
     while [ "$#" -gt 0 ]; do
@@ -30,6 +38,10 @@ printf '%s' "$PAYLOAD" | CONTENT_LENGTH="${#PAYLOAD}" sh "$ROOT/www/cgi-bin/star
 cat /tmp/sulfat-start-response.txt
 [ -s "$APP/subscription.txt" ]
 [ -s "$APP/settings.json" ]
+[ -s "$APP/subscription-parsed.json" ]
+grep -q 'parse' "$APP/parse-args.txt"
+grep -q 'subscription.candidate.txt' "$APP/parse-args.txt"
+grep -q 'subscription-parsed.json' "$APP/build-args.txt"
 grep -q '"ok":true' /tmp/sulfat-start-response.txt
 [ "$(cat "$APP/subscription.txt")" = "$EXPECTED" ]
 [ "$(cat "$APP/settings.json")" = "$SETTINGS" ]
