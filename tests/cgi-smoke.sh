@@ -30,6 +30,12 @@ case " $* " in
     ;;
   *)
     printf '%s\n' "$@" > /tmp/sulfat-router/run-args.txt
+    settings_file=""
+    while [ "$#" -gt 0 ]; do
+      if [ "$1" = "-d" ]; then shift; settings_file="$1"; fi
+      shift
+    done
+    if [ -n "$settings_file" ] && grep -q 'FAIL_RUN' "$settings_file"; then exit 3; fi
     exec sleep 20
     ;;
 esac
@@ -67,7 +73,15 @@ import base64,json,os
 value=json.load(open("/tmp/sulfat-subscription-info.json"))["subscription_b64"]
 assert base64.b64decode(value).decode().strip()=="https://example.com/sub?token=abc+/="
 PY
-kill -0 "$OLD_PID"
+FAIL_SETTINGS='{"remote-dns-address":"https://1.1.1.1/dns-query","direct-dns-address":"1.1.1.1","route-rule":{"rules":[{"list_order":1,"enabled":true,"name":"FAIL_RUN","outbound":"direct","domain_suffixes":["test.local"]}]}}'
+FAIL_PAYLOAD="$(FAIL_SETTINGS="$FAIL_SETTINGS" EXPECTED="$EXPECTED" python3 -c 'import base64,os,urllib.parse; print(urllib.parse.urlencode({"subscription":base64.b64encode(os.environ["EXPECTED"].encode()).decode(),"settings":base64.b64encode(os.environ["FAIL_SETTINGS"].encode()).decode()}))')"
+printf '%s' "$FAIL_PAYLOAD" | CONTENT_LENGTH="$(printf '%s' "$FAIL_PAYLOAD" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-run-failure-response.txt
+grep -q 'Предыдущее подключение восстановлено' /tmp/sulfat-run-failure-response.txt
+[ "$(cat "$APP/settings.json")" = "$OLD_SETTINGS" ]
+[ "$(cat "$APP/subscription-source.txt")" = "$OLD_SOURCE" ]
+RESTORED_PID="$(cat "$APP/core.pid")"
+[ "$RESTORED_PID" != "$OLD_PID" ]
+kill -0 "$RESTORED_PID"
 grep -qx -- '-D' "$APP/run-args.txt"
 [ "$(sed -n '1p' "$APP/run-args.txt")" = '-D' ]
 [ "$(sed -n '2p' "$APP/run-args.txt")" = "$APP/work" ]
