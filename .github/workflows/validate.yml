@@ -28,6 +28,8 @@ jobs:
           sh -n www/cgi-bin/subscription-info
           sh -n tests/cgi-smoke.sh
           if grep -R -n 'nohup' install.sh router-runtime.sh www/cgi-bin; then echo 'Unexpected nohup dependency'; exit 1; fi
+      - name: Test installer source pin and data preservation
+        run: sh tests/install-smoke.sh
       - name: Test runtime-only router firewall helpers
         run: sh tests/router-runtime-smoke.sh
       - name: Test WireGuard endpoint exclusions
