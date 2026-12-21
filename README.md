@@ -17,10 +17,8 @@ Implemented in this snapshot:
 
 Not implemented yet:
 - DNS settings and RU/direct routing rules;
-- subscription parsing/refresh UI;
-- DNS and RU/direct routing rules;
+- manual subscription refresh controls in the panel (Core can follow the provider's subscription update interval);
 - transparent router mode with verified rollback;
-- LAN-only binding and temporary Basic Authentication credentials;
 - end-to-end validation on the target router.
 
 ## Quick start
@@ -31,13 +29,7 @@ Run as root on OpenWrt 25.12+ x86_64:
 wget -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh && sh /tmp/sulfat-router-install.sh
 ```
 
-Then open:
-
-```
-http://192.168.80.100:8088
-```
-
-Change the address to the router's current LAN address if it differs. The bootstrap checks the platform, downloads the official Hiddify Core `v6.1.1` musl x86_64 archive, and places the runtime under `/tmp/sulfat-router`.
+The installer prints the panel URL and temporary login/password after startup. It reads the existing LAN IPv4 address; it does not change it. The bootstrap downloads the official Hiddify Core `v6.1.1` musl x86_64 archive and places the runtime under `/tmp/sulfat-router`.
 
 ## Runtime and persistence
 
