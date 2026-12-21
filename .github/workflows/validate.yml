@@ -32,3 +32,5 @@ jobs:
         run: node --check www/app.js
       - name: Exercise CGI subscription launch
         run: sh tests/cgi-smoke.sh
+      - name: Verify IPv6-preserving router-mode safety gate
+        run: sh tests/router-mode-safety-smoke.sh
