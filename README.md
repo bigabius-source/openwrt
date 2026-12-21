@@ -17,13 +17,14 @@ Implemented in this snapshot:
 - subscription and settings are parsed/built by Hiddify Core before replacing the active profile; invalid settings leave the current Core process untouched, and a new Core process that fails its startup check triggers restoration of the previous profile;
 - the Core control API is bound to loopback (`127.0.0.1`) and reached only through the authenticated LAN panel;
 - read-only router-mode prerequisite check for nftables, firewall4, iproute2, TUN and both queue modules;
-- router-mode safety gate: the current Hiddify Core `--router` backend is blocked because upstream router mode changes both IPv4 and IPv6 forwarding/routing; IPv6 must remain an independent bypass path;
+- dual-stack router mode uses Hiddify Core `router-mode`, routes IPv4 and IPv6 through the TUN, and requires `ipv6-mode=prefer_ipv4`; the server derives `route-exclude-address` only from actual WireGuard peer endpoints after verifying their system route does not loop through `wg*`, `tun*`, or Sulfat interfaces; startup fails closed if no endpoint or independent route exists;
 - initial Core launch is deliberately **proxy-only**. It does not enable transparent router mode or modify firewall, DNS, LAN addressing, UCI, or persistent storage.
 
 Not implemented yet:
-- end-to-end validation of transparent router mode on the target OpenWrt 25.12.2 device, including SSH/LuCI reachability, port forwards, IPv4/IPv6, DNS, RU Direct, and stop/crash recovery.
+- IPv4-only transparent routing with IPv6 left outside Sulfat; the UI option remains disabled.
+- end-to-end validation of dual-stack transparent routing on the target OpenWrt 25.12.2 device, including SSH/LuCI reachability, port forwards, IPv4/IPv6, DNS, RU Direct, WireGuard continuity, and stop/crash recovery.
 
-Transparent mode is intentionally blocked in this build. Hiddify Core's documented `--router` mode changes both IPv4 and IPv6 forwarding, so it cannot satisfy the requirement that IPv6 remain completely outside Sulfat as an independent bypass path. The runtime helper now checks only IPv4 route identifiers and its cleanup removes only Sulfat-tagged temporary firewall4 rules; it never deletes routing rules, flushes route tables, or deletes the Core nftables table. A separate IPv4-only routing backend must be implemented and tested before the toggle can be enabled.
+The dual-stack transparent mode is implemented behind an explicit mode selector, but is not yet approved for production use until it passes the target-router acceptance test. Hiddify Core enables and restores IPv4/IPv6 forwarding as part of its router-mode lifecycle. Sulfat excludes only the real WireGuard peer endpoint IPs from the TUN, and rejects startup when the endpoint or its independent route cannot be proven. The watchdog removes only Sulfat-tagged temporary firewall4 rules; it never flushes route tables, deletes policy rules, or deletes the Core-owned nftables table. The IPv4-only mode remains disabled until a separate backend can preserve IPv6 direct routing safely.
 
 ## Quick start
 
