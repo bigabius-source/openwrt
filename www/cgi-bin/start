@@ -1,0 +1,18 @@
+#!/bin/sh
+APP=/tmp/sulfat-router
+printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
+[ -x "$APP/hiddify-core" ] || { echo '{"error":"Hiddify Core не найден. Повторно запусти install.sh."}'; exit 0; }
+[ -c /dev/net/tun ] || { echo '{"error":"Не найден /dev/net/tun. Проверь поддержку TUN в OpenWrt."}'; exit 0; }
+len="${CONTENT_LENGTH:-0}"
+case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный запрос"}'; exit 0;; esac
+body="$(dd bs=1 count="$len" 2>/dev/null)"
+encoded="$(printf '%s' "$body" | sed -n 's/^subscription=//p' | tr -d '\r\n')"
+[ -n "$encoded" ] || { echo '{"error":"Не указана подписка"}'; exit 0; }
+subscription="$(printf '%s' "$encoded" | base64 -d 2>/dev/null)" || { echo '{"error":"Не удалось декодировать подписку"}'; exit 0; }
+case "$subscription" in http://*|https://*|hiddify://*|vless://*|vmess://*|trojan://*|ss://*|tuic://*|hy2://*|hysteria2://*) ;; *) echo '{"error":"Неподдерживаемый формат ссылки"}'; exit 0;; esac
+if [ -s "$APP/core.pid" ] && kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then echo '{"error":"Core уже запущен"}'; exit 0; fi
+printf '%s\n' "$subscription" > "$APP/subscription.txt"
+nohup "$APP/hiddify-core" run -c "$APP/subscription.txt" -D "$APP/work" --router >> "$APP/core.log" 2>&1 &
+echo $! > "$APP/core.pid"
+sleep 1
+if kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then echo '{"ok":true}'; else echo '{"error":"Core завершился при запуске. Открой журнал для подробностей."}'; fi
