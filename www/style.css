@@ -50,6 +50,7 @@ button:disabled{opacity:.55;cursor:wait}
 .status-card .muted{min-height:20px}
 .card-topline,.card-heading-row,.section-title{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .status-label,.soft-tag{padding:6px 9px;border:1px solid #343d50;border-radius:20px;color:#b7c1d1;font-size:9px;letter-spacing:.8px;font-weight:700;white-space:nowrap}
+.status-label.status-live{border-color:#326b55;background:#14251f;color:var(--green)}
 .metric-row{display:flex;justify-content:space-between;gap:15px;padding:12px 0;border-top:1px solid #273143;color:var(--muted);font-size:12px}
 .metric-row b{color:#e8edf6;font-weight:650}
 .card-actions,.button-row{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin-top:17px}
