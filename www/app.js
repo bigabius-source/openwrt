@@ -61,7 +61,7 @@ $('start').onclick=async()=>{
   toast('Проверяю DNS и правила, затем запускаю Core…');
   const enc=v=>encodeURIComponent(btoa(unescape(encodeURIComponent(v))));
   const body='subscription='+enc(value)+'&settings='+enc(settings);
-  const r=await fetch('/cgi-bin/start',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body,credentials:'same-origin'});
+  const r=await fetch('/cgi-bin/start',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body,credentials:'same-origin'});
   const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось запустить Core');
   toast('Настройки проверены, Core запускается');setTimeout(refresh,1800)
  }catch(e){toast(e.message);refresh()}
