@@ -20,3 +20,5 @@ jobs:
           sh -n www/cgi-bin/log
       - name: Check panel JavaScript
         run: node --check www/app.js
+      - name: Exercise CGI subscription launch
+        run: sh tests/cgi-smoke.sh
