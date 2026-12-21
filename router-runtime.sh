@@ -1,0 +1,91 @@
+#!/bin/sh
+# Runtime-only helpers for Hiddify Core router mode.
+APP="${APP:-/tmp/sulfat-router}"
+LOG="$APP/router-mode.log"
+
+log_router() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo router)" "$*" >> "$LOG"; }
+
+prepare_router_path() {
+  mkdir -p "$APP/bin"
+  for dir in /bin /usr/bin /sbin /usr/sbin; do
+    [ -d "$dir" ] || continue
+    for src in "$dir"/*; do
+      [ -x "$src" ] && [ ! -d "$src" ] || continue
+      name="${src##*/}"
+      [ "$name" = fw4 ] && continue
+      [ -e "$APP/bin/$name" ] || ln -s "$src" "$APP/bin/$name" 2>/dev/null || true
+    done
+  done
+  rm -f "$APP/bin/fw4"
+  [ -x "$APP/bin/ip" ] || { log_router "ip utility is unavailable in isolated PATH"; return 1; }
+  [ -x "$APP/bin/modprobe" ] || { log_router "modprobe is unavailable in isolated PATH"; return 1; }
+  [ ! -e "$APP/bin/fw4" ] || return 1
+}
+
+detect_tun_interface() {
+  for entry in /sys/class/net/*/tun_flags; do
+    [ -r "$entry" ] || continue
+    dir="${entry%/tun_flags}"
+    printf '%s\n' "${dir##*/}"
+    return 0
+  done
+  return 1
+}
+
+ensure_fw4_rules() {
+  tun="$1"
+  nft list chain inet fw4 input >/dev/null 2>&1 || { log_router "fw4 input chain is unavailable"; return 1; }
+  nft list chain inet fw4 forward >/dev/null 2>&1 || { log_router "fw4 forward chain is unavailable"; return 1; }
+  for spec in "input:iifname" "forward:iifname" "forward:oifname"; do
+    chain="${spec%%:*}"
+    direction="${spec#*:}"
+    comment="sulfat-runtime-${chain}-${direction}-${tun}"
+    if ! nft -a list chain inet fw4 "$chain" 2>/dev/null | grep -Fq "$comment"; then
+      nft insert rule inet fw4 "$chain" "$direction" "$tun" accept comment "$comment" || {
+        log_router "failed to add temporary fw4 rule: $comment"
+        return 1
+      }
+      log_router "added temporary fw4 rule: $comment"
+    fi
+  done
+}
+
+cleanup_fw4_rules() {
+  tun="$1"
+  [ -n "$tun" ] || return 0
+  for chain in input forward; do
+    nft -a list chain inet fw4 "$chain" 2>/dev/null | awk -v prefix="sulfat-runtime-" -v chain="$chain" -v tun="$tun" '
+      index($0, "comment \"" prefix chain "-") && index($0, tun "\"") {
+        for (i=1; i<=NF; i++) if ($i=="handle") print $(i+1)
+      }' | while IFS= read -r handle; do
+        case "$handle" in ''|*[!0-9]*) continue;; esac
+        nft delete rule inet fw4 "$chain" handle "$handle" >/dev/null 2>&1 || true
+      done
+  done
+  log_router "removed temporary fw4 rules for $tun"
+}
+
+router_watch() {
+  core_pid="$1"
+  tun="$2"
+  while kill -0 "$core_pid" 2>/dev/null; do
+    if ! ensure_fw4_rules "$tun"; then
+      log_router "firewall acceptance rule could not be restored; stopping router-mode Core"
+      kill "$core_pid" 2>/dev/null || true
+      n=0
+      while kill -0 "$core_pid" 2>/dev/null && [ "$n" -lt 8 ]; do sleep 1; n=$((n+1)); done
+      break
+    fi
+    sleep 2
+  done
+  cleanup_fw4_rules "$tun"
+  log_router "router-mode watchdog exited"
+}
+
+case "${1:-}" in
+  prepare-path) prepare_router_path ;;
+  ensure) ensure_fw4_rules "$2" ;;
+  cleanup) cleanup_fw4_rules "$2" ;;
+  watch) router_watch "$2" "$3" ;;
+  *) echo "usage: $0 prepare-path|ensure TUN|cleanup TUN|watch PID TUN" >&2; exit 2 ;;
+esac
