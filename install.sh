@@ -7,8 +7,36 @@ CORE_VERSION="v6.1.1"
 CORE_URL="https://github.com/hiddify/hiddify-core/releases/download/${CORE_VERSION}/hiddify-core-linux-amd64-musl.tar.gz"
 REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/main"
 
-say() { printf '%s\n' "[router-panel] $*"; }
+say() { printf '%s\\n' "[router-panel] $*"; }
 die() { say "ОШИБКА: $*" >&2; exit 1; }
+
+# Only stop processes whose live command line proves they belong to this runtime.
+# A stale PID file must never cause an unrelated process to be killed.
+stop_managed() {
+  pidfile="$1"
+  needle="$2"
+  [ -s "$pidfile" ] || return 0
+  pid="$(cat "$pidfile" 2>/dev/null || true)"
+  case "$pid" in ''|*[!0-9]*) rm -f "$pidfile"; return 0;; esac
+  if [ -r "/proc/$pid/cmdline" ]; then
+    cmdline="$(tr '\\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)"
+    case "$cmdline" in
+      *"$needle"*)
+        kill "$pid" 2>/dev/null || true
+        n=0
+        while kill -0 "$pid" 2>/dev/null && [ "$n" -lt 5 ]; do
+          sleep 1
+          n=$((n+1))
+        done
+        if kill -0 "$pid" 2>/dev/null; then
+          cmdline="$(tr '\\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)"
+          case "$cmdline" in *"$needle"*) kill -9 "$pid" 2>/dev/null || true;; esac
+        fi
+        ;;
+    esac
+  fi
+  rm -f "$pidfile"
+}
 
 [ "$(id -u)" = "0" ] || die "Запусти скрипт от root."
 [ -r /etc/openwrt_release ] || die "Это не OpenWrt."
@@ -45,10 +73,14 @@ for f in index.html style.css app.js cgi-bin/api cgi-bin/status cgi-bin/start cg
 done
 chmod 0755 "$APP_DIR/www/cgi-bin/"*
 
+# Stop a previous runtime only after the new Core and panel files are downloaded.
+# Match /proc command lines before signalling so reused/stale PIDs are harmless.
+stop_managed "$APP_DIR/core.pid" "$APP_DIR/hiddify-core"
+stop_managed "$APP_DIR/grpcweb.pid" "$APP_DIR/hiddify-core"
+stop_managed "$APP_DIR/subscription-httpd.pid" "$APP_DIR/www"
+stop_managed "$APP_DIR/httpd.pid" "$APP_DIR/www"
+
 # A loopback-only subscription relay enforces an 8-hour refresh interval (about 3/day).
-if [ -f "$APP_DIR/subscription-httpd.pid" ] && kill -0 "$(cat "$APP_DIR/subscription-httpd.pid")" 2>/dev/null; then
-  kill "$(cat "$APP_DIR/subscription-httpd.pid")" 2>/dev/null || true
-fi
 httpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -f &
 echo $! > "$APP_DIR/subscription-httpd.pid"
 sleep 1
@@ -61,9 +93,6 @@ case "$LAN_IP" in *[!0-9.]*|'') die "Некорректный LAN IPv4: $LAN_IP"
 
 # Keep the Core gRPC/HTTP control API on loopback only. The authenticated
 # BusyBox panel is the only LAN-facing entry point.
-if [ -f "$APP_DIR/grpcweb.pid" ] && kill -0 "$(cat "$APP_DIR/grpcweb.pid")" 2>/dev/null; then
-  kill "$(cat "$APP_DIR/grpcweb.pid")" 2>/dev/null || true
-fi
 nohup "$APP_DIR/hiddify-core" grpcweb --connect --grpc 127.0.0.1:17078 --listen 127.0.0.1:18088 --workdir "$APP_DIR/work" >> "$APP_DIR/grpcweb.log" 2>&1 &
 echo $! > "$APP_DIR/grpcweb.pid"
 sleep 2
@@ -80,9 +109,6 @@ printf 'user=%s\npassword=%s\n' "$AUTH_USER" "$AUTH_PASS" > "$APP_DIR/access.txt
 chmod 0600 "$APP_DIR/httpd.conf" "$APP_DIR/access.txt"
 
 # Do not alter UCI, firewall, LAN address, or persistent filesystem.
-if [ -f "$APP_DIR/httpd.pid" ] && kill -0 "$(cat "$APP_DIR/httpd.pid")" 2>/dev/null; then
-  kill "$(cat "$APP_DIR/httpd.pid")" 2>/dev/null || true
-fi
 httpd -p "$LAN_IP:8088" -r "Sulfat Router" -h "$APP_DIR/www" -c "$APP_DIR/httpd.conf" -f &
 echo $! > "$APP_DIR/httpd.pid"
 sleep 1
