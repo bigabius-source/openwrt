@@ -50,6 +50,16 @@ subscription="$(urldecode "$encoded")" || { echo '{"error":"Не удалось 
 settings="$(urldecode "$encoded_settings")" || { echo '{"error":"Не удалось декодировать настройки"}'; exit 0; }
 [ -n "$subscription" ] || { echo '{"error":"Подписка пуста"}'; exit 0; }
 [ -n "$settings" ] || { echo '{"error":"Настройки пусты"}'; exit 0; }
+ROUTER_MODE=0
+if grep -Eq '"router-mode"[[:space:]]*:[[:space:]]*true' "$APP/settings.candidate.json"; then
+  ROUTER_MODE=1
+  grep -Eq '"ipv6-mode"[[:space:]]*:[[:space:]]*"prefer_ipv4"' "$APP/settings.candidate.json" || { echo '{"error":"Для двухстекового режима требуется ipv6-mode=prefer_ipv4."}'; exit 0; }
+  grep -q '"route-exclude-address"' "$APP/settings.candidate.json" && { echo '{"error":"route-exclude-address задаётся только сервером по endpoint WireGuard."}'; exit 0; }
+  [ -x "$APP/router-endpoints.sh" ] || { echo '{"error":"Не найден сборщик endpoint WireGuard. Повтори установку Sulfat."}'; exit 0; }
+  endpoint_excludes="$(sh "$APP/router-endpoints.sh" wg0 2>/dev/null)" || { echo '{"error":"Не удалось безопасно определить внешний endpoint wg0 или независимый маршрут к нему. Прозрачный режим не запущен."}'; exit 0; }
+  sed "s/}$/ ,\"route-exclude-address\":$endpoint_excludes}/" "$APP/settings.candidate.json" > "$APP/settings.with-endpoint.json" || exit 0
+  mv "$APP/settings.with-endpoint.json" "$APP/settings.candidate.json"
+fi
 case "$subscription" in
   http://*|https://*|hiddify://*|vless://*|vmess://*|trojan://*|ss://*|tuic://*|hy2://*|hysteria2://*) ;;
   *) echo '{"error":"Неподдерживаемый формат ссылки"}'; exit 0;;
