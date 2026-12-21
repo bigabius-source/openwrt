@@ -6,7 +6,7 @@ action="${QUERY_STRING#action=}"
 case "$QUERY_STRING" in action=*) ;; *) echo '{"error":"Не задано действие"}'; exit 0;; esac
 case "$action" in
   status) endpoint="/api/status"; method="GET";;
-  settings) endpoint="/api/settings"; method="${REQUEST_METHOD:-GET}";;
+  settings) endpoint="/api/settings"; method="GET";;
   select) endpoint="/api/select"; method="POST";;
   urltest) endpoint="/api/urltest"; method="POST";;
   urltest-active) endpoint="/api/urltest-active"; method="POST";;
