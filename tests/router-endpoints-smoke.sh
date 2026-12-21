@@ -18,7 +18,7 @@ case "$*" in
 esac
 EOF
 chmod 0755 "$T/bin/"*
-printf 'peer1 198.51.100.2:51820\npeer2 [2001:db8::2]:51820\n' > "$T/good"
+printf 'peer1\t198.51.100.2:51820\npeer2\t[2001:db8::2]:51820\n' > "$T/good"
 got="$(PATH="$T/bin:$PATH" WG_FIXTURE="$T/good" sh "$ROOT/router-endpoints.sh" wg0)"
 [ "$got" = '["198.51.100.2/32","2001:db8::2/128"]' ]
 printf 'peer1 (none)\n' > "$T/no-endpoint"
