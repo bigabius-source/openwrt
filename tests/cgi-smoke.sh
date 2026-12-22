@@ -205,6 +205,7 @@ PY
 mkdir -p "$SULFAT_PERSIST_DIR/catalog/1234567890abcdef"
 printf '%s\\n' 'https://example.com/other' > "$SULFAT_PERSIST_DIR/catalog/1234567890abcdef/source.txt"
 printf 'action=1&id=1234567890abcdef' | REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 CONTENT_LENGTH=28 sh "$ROOT/www/cgi-bin/delete-subscription" > /tmp/sulfat-delete-response.txt
+cat /tmp/sulfat-delete-response.txt
 grep -q '"deleted":true' /tmp/sulfat-delete-response.txt
 [ ! -e "$SULFAT_PERSIST_DIR/catalog/1234567890abcdef" ]
 rm -rf "$APP"
