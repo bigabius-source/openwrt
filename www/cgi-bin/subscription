@@ -2,6 +2,7 @@
 APP=/tmp/sulfat-router
 URL_FILE="$APP/subscription-source.txt"
 CACHE="$APP/subscription-cache.txt"
+USER_AGENT='HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box'
 if [ ! -s "$URL_FILE" ]; then
   printf 'Status: 404 Not Found\r\nContent-Type: text/plain\r\n\r\nSubscription URL is not configured.\n'
   exit 0
@@ -11,10 +12,44 @@ case "$url" in
   http://*|https://*) ;;
   *) printf 'Status: 400 Bad Request\r\nContent-Type: text/plain\r\n\r\nInvalid subscription URL.\n'; exit 0;;
 esac
-if ! wget -qO "$CACHE" -T 60 --header='User-Agent: HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box' "$url"; then
-  printf 'Status: 502 Bad Gateway\r\nContent-Type: text/plain\r\n\r\nCould not fetch upstream subscription.\n'
+now="$(date +%s)"
+cached_at="$(cat "$APP/subscription-cache-time.txt" 2>/dev/null || echo 0)"
+case "$cached_at" in ''|*[!0-9]*) cached_at=0;; esac
+# Serve a valid cache immediately. If older than eight hours, refresh it in the
+# background and keep serving the last known-good profile if the upstream fails.
+if [ -s "$CACHE" ]; then
+  age=$((now-cached_at))
+  if [ "$age" -ge 28800 ]; then
+    (
+      tmp="$APP/subscription-cache.refresh.$$"
+      if wget -qO "$tmp" -T 60 --header="User-Agent: $USER_AGENT" "$url" && [ -s "$tmp" ]; then
+        if "$APP/hiddify-core" parse "$tmp" -o "$APP/subscription-cache-parsed.refresh.$$" >/dev/null 2>&1; then
+          mv "$tmp" "$CACHE"
+          mv "$APP/subscription-cache-parsed.refresh.$$" "$APP/subscription-cache-parsed.json"
+          date +%s > "$APP/subscription-cache-time.txt"
+        else
+          rm -f "$tmp" "$APP/subscription-cache-parsed.refresh.$$"
+        fi
+      else
+        rm -f "$tmp"
+      fi
+    ) </dev/null >/dev/null 2>&1 &
+  fi
+  printf 'Content-Type: text/plain; charset=utf-8\r\nProfile-Update-Interval: 8\r\nCache-Control: no-store\r\n\r\n'
+  cat "$CACHE"
   exit 0
 fi
-[ -s "$CACHE" ] || { printf 'Status: 502 Bad Gateway\r\nContent-Type: text/plain\r\n\r\nUpstream subscription is empty.\n'; exit 0; }
+# First run without a prefetch: fetch synchronously, validate, and atomically cache.
+tmp="$APP/subscription-cache.first.$$"
+parsed="$APP/subscription-cache-parsed.first.$$"
+if ! wget -qO "$tmp" -T 60 --header="User-Agent: $USER_AGENT" "$url" || [ ! -s "$tmp" ] ||
+   ! "$APP/hiddify-core" parse "$tmp" -o "$parsed" >/dev/null 2>&1 || [ ! -s "$parsed" ]; then
+  rm -f "$tmp" "$parsed"
+  printf 'Status: 502 Bad Gateway\r\nContent-Type: text/plain\r\n\r\nCould not fetch a valid upstream subscription.\n'
+  exit 0
+fi
+mv "$tmp" "$CACHE"
+mv "$parsed" "$APP/subscription-cache-parsed.json"
+date +%s > "$APP/subscription-cache-time.txt"
 printf 'Content-Type: text/plain; charset=utf-8\r\nProfile-Update-Interval: 8\r\nCache-Control: no-store\r\n\r\n'
 cat "$CACHE"
