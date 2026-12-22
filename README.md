@@ -69,6 +69,8 @@ See [current implementation and limitations](docs/STATUS.md) for platform requir
 
 **Supported target:** OpenWrt 25.12 or newer, x86_64.
 
+**Web panel:** after installation, open `http://<router-address>:8088` in a browser. Replace `<router-address>` with the router's LAN IP address or hostname (for example, `http://192.168.80.100:8088`).
+
 Connect to the router over SSH and run as root:
 
 ```sh
