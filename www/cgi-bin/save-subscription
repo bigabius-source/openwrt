@@ -13,6 +13,7 @@ case "$subscription" in http://*|https://*) ;; *) echo '{"error":"Для сох�
 case "$subscription" in *'
 '*) echo '{"error":"Ссылка содержит недопустимый перенос строки"}'; exit 0;; esac
 umask 077
+[ ! -s "$APP/router.mode" ] || { echo '{"error":"Сначала выключи прозрачную маршрутизацию, затем добавляй или переключай подписки."}'; exit 0; }
 [ -x "$APP/hiddify-core" ] || { echo '{"error":"Hiddify Core не найден. Сначала установи Sulfat."}'; exit 0; }
 TMP="$APP/subscription-prefetch.candidate.$"
 PARSED="$APP/subscription-prefetch-parsed.candidate.$"
