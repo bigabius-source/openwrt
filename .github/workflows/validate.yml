@@ -63,7 +63,7 @@ jobs:
           set -eu
           PERSIST_DIR="$(mktemp -d)"
           trap 'rm -rf "$PERSIST_DIR"' EXIT
-          printf '%s\\n' 'https://example.com/sub?token=test' > "$PERSIST_DIR/subscription-source.txt"
+          printf '%s\n' 'https://example.com/sub?token=test' > "$PERSIST_DIR/subscription-source.txt"
           SULFAT_PERSIST_DIR="$PERSIST_DIR" sh www/cgi-bin/subscription-list | sed '1,3d' > /tmp/sulfat-subscription-list.json
           python3 - <<'PY'
           import json
