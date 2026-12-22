@@ -61,11 +61,8 @@ jobs:
             "direct-dns-address": "local",
             "remote-dns-domain-strategy": "prefer_ipv4",
             "direct-dns-domain-strategy": "prefer_ipv4",
-            "experimental": {
-              "monitoring": {
-                "interval": "5m"
-              }
-            },
+            "url-test-interval": 300,
+            "balancer-strategy": "round-robin",
             "route-rule": {
               "rules": [
                 {
@@ -124,7 +121,7 @@ jobs:
           assert direct_dns is not None, "direct DNS missing"
           assert direct_dns.get("type")=="local", f"RU direct DNS must use system resolver: {direct_dns}"
           monitoring=(c.get("experimental") or {}).get("monitoring") or {}
-          assert monitoring.get("interval")=="5m", f"five-minute monitoring interval missing: {monitoring}"
+          assert monitoring.get("interval") in {"5m0s", "5m"}, f"five-minute monitoring interval missing: {monitoring}"
           outbounds=c.get("outbounds", [])
           groups={o.get("tag"):o.get("type") for o in outbounds}
           assert groups.get("lowest")=="balancer", f"built-in lowest-delay balancer missing: {groups}"
