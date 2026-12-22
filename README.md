@@ -86,7 +86,7 @@ Bug reports and feature requests are welcome through [GitHub Issues](https://git
 
 ## License
 
-Sulfat's own licensing terms are documented in the repository's [LICENSE](LICENSE) file. Third-party components retain their respective upstream licenses. Hiddify Core is distributed under GPL-3.0; see the [Hiddify Core license](licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt) and [third-party notices](licenses/THIRD-PARTY-NOTICES.md).
+The license for Sulfat-specific files has not yet been declared. Until a project license is added, do not assume that the Sulfat code is covered by Hiddify Core's GPL-3.0 license or that it may be redistributed under that license. Third-party components retain their respective upstream licenses. Hiddify Core is distributed under GPL-3.0; see the [Hiddify Core license](licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt) and [third-party notices](licenses/THIRD-PARTY-NOTICES.md).
 
 ---
 
