@@ -24,6 +24,9 @@ Object.assign(dict.zh,{"Sulfat — на главную":"Sulfat — 首页","Р�
 Object.assign(dict.en,{"↻ Обновить Sulfat":"↻ Update Sulfat","× Удалить Sulfat":"× Remove Sulfat","Проверяю состояние…":"Checking status…","ПОДКЛЮЧЕНИЕ":"CONNECTION","DNS И МАРШРУТИЗАЦИЯ":"DNS & ROUTING","НАСТРОЙКИ CORE":"CORE SETTINGS","СИСТЕМА":"SYSTEM","Проверка роутера и диагностика":"Router checks & diagnostics"});
 Object.assign(dict.fa,{"↻ Обновить Sulfat":"↻ به‌روزرسانی Sulfat","× Удалить Sulfat":"× حذف Sulfat","Проверяю состояние…":"در حال بررسی وضعیت…","ПОДКЛЮЧЕНИЕ":"اتصال","DNS И МАРШРУТИЗАЦИЯ":"DNS و مسیریابی","НАСТРОЙКИ CORE":"تنظیمات Core","СИСТЕМА":"سیستم","Проверка роутера и диагностика":"بررسی روتر و عیب‌یابی"});
 Object.assign(dict.zh,{"↻ Обновить Sulfat":"↻ 更新 Sulfat","× Удалить Sulfat":"× 卸载 Sulfat","Проверяю состояние…":"正在检查状态…","ПОДКЛЮЧЕНИЕ":"连接","DNS И МАРШРУТИЗАЦИЯ":"DNS 与路由","НАСТРОЙКИ CORE":"核心设置","СИСТЕМА":"系统","Проверка роутера и диагностика":"路由器检查与诊断"});
+Object.assign(dict.en,{"https://… или vless://…":"https://… or vless://…","1.1.1.1 или https://…":"1.1.1.1 or https://…"});
+Object.assign(dict.fa,{"https://… или vless://…":"https://… یا vless://…","1.1.1.1 или https://…":"1.1.1.1 یا https://…"});
+Object.assign(dict.zh,{"https://… или vless://…":"https://… 或 vless://…","1.1.1.1 или https://…":"1.1.1.1 或 https://…"});
 const names={en:'English',ru:'Русский',fa:'فارسی',zh:'中文'};
 let lang='en';
 const translate=s=>{const count=String(s).match(/^(\d+) серверов$/);if(count)return lang==='en'?count[1]+' servers':lang==='fa'?count[1]+' سرور':lang==='zh'?count[1]+' 个服务器':s;const exact=dict[lang]?.[s];if(exact)return exact;const keys=Object.keys(dict[lang]||{}).filter(k=>k.length>8&&s.startsWith(k)).sort((a,b)=>b.length-a.length);return keys.length?dict[lang][keys[0]]+s.slice(keys[0].length):s;};
