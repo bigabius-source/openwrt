@@ -7,6 +7,15 @@ PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
 if [ ! -s "$APP/subscription-source.txt" ] && [ -s "$PERSIST_DIR/subscription-source.txt" ]; then cp "$PERSIST_DIR/subscription-source.txt" "$APP/subscription-source.txt"; fi
 for f in subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt; do [ -s "$APP/$f" ] || { [ ! -s "$PERSIST_DIR/$f" ] || cp "$PERSIST_DIR/$f" "$APP/$f"; }; done
 USER_AGENT='HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box'
+fetch_subscription() {
+  output="$1"; url="$2"
+  wget -qO "$output" -T 60 --header="User-Agent: $USER_AGENT" "$url" && return 0
+  rest="${url#*://}"; authority="${rest%%/*}"; host="${authority%%:*}"
+  case "$host" in ''|*[!0-9.]*) return 1;; esac
+  dots="$(printf '%s' "$host" | tr -cd '.' | wc -c | tr -d ' ')"
+  [ "$dots" = 3 ] || return 1
+  wget --no-check-certificate -qO "$output" -T 60 --header="User-Agent: $USER_AGENT" "$url"
+}
 if [ ! -s "$URL_FILE" ]; then
   printf 'Status: 404 Not Found\r\nContent-Type: text/plain\r\n\r\nSubscription URL is not configured.\n'
   exit 0
@@ -27,7 +36,7 @@ if [ -s "$CACHE" ]; then
     tmp="$APP/subscription-cache.refresh.$"
     parsed="$APP/subscription-cache-parsed.refresh.$"
     # Refresh on the scheduled profile request; never discard the last good cache.
-    if wget -qO "$tmp" -T 60 --header="User-Agent: $USER_AGENT" "$url" && [ -s "$tmp" ] &&
+    if fetch_subscription "$tmp" "$url" && [ -s "$tmp" ] &&
        "$APP/hiddify-core" parse "$tmp" -o "$parsed" >/dev/null 2>&1 && [ -s "$parsed" ]; then
       mv "$tmp" "$CACHE"
       mv "$parsed" "$APP/subscription-cache-parsed.json"
