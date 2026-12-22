@@ -1,0 +1,57 @@
+#!/bin/sh
+APP=/tmp/sulfat-router
+PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
+USER_AGENT='HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box'
+LOG="$APP/server-pool-refresh.log"
+mkdir -p "$PERSIST_DIR/catalog" "$APP"
+refresh_one(){
+ dir="$1"
+ [ -s "$dir/source.txt" ] || return 0
+ url="$(cat "$dir/source.txt")"
+ case "$url" in http://*|https://*) ;; *) return 0;; esac
+ now="$(date +%s)"
+ updated="$(cat "$dir/time.txt" 2>/dev/null || echo 0)"
+ case "$updated" in ''|*[!0-9]*) updated=0;; esac
+ if [ -s "$dir/cache.txt" ] && [ -s "$dir/parsed.json" ] && [ $((now-updated)) -lt 28800 ]; then return 0; fi
+ id="${dir##*/}"
+ tmp="$APP/pool-refresh-$id.tmp"
+ parsed="$APP/pool-refresh-$id.json"
+ download_url="${url%%#*}"
+ if ! wget -q -T 60 -O "$tmp" --header="User-Agent: $USER_AGENT" "$download_url"; then
+  rest="${download_url#*://}"; authority="${rest%%/*}"; host="${authority%%:*}"
+  dots="$(printf '%s' "$host" | tr -cd '.' | wc -c | tr -d ' ')"
+  case "$host:$dots" in *[!0-9.:]*|:*) ;; *)
+   if [ "$dots" = 3 ]; then wget --no-check-certificate -q -T 60 -O "$tmp" --header="User-Agent: $USER_AGENT" "$download_url" || { rm -f "$tmp"; echo "[$(date)] refresh failed for $id; keeping cached profile" >> "$LOG"; return 0; }
+   else rm -f "$tmp"; echo "[$(date)] refresh failed for $id; keeping cached profile" >> "$LOG"; return 0; fi;;
+   *) rm -f "$tmp"; echo "[$(date)] refresh failed for $id; keeping cached profile" >> "$LOG"; return 0;;
+  esac
+ fi
+ if [ ! -s "$tmp" ] || ! "$APP/hiddify-core" parse "$tmp" -o "$parsed" >> "$LOG" 2>&1 || [ ! -s "$parsed" ] ||
+    ! jq -e 'type=="object" and ((.outbounds|type)=="array" or (.endpoints|type)=="array")' "$parsed" >/dev/null 2>&1; then
+  rm -f "$tmp" "$parsed"
+  echo "[$(date)] invalid refresh for $id; keeping cached profile" >> "$LOG"
+  return 0
+ fi
+ mv "$tmp" "$dir/cache.txt.tmp" && mv "$dir/cache.txt.tmp" "$dir/cache.txt"
+ mv "$parsed" "$dir/parsed.json.tmp" && mv "$dir/parsed.json.tmp" "$dir/parsed.json"
+ date +%s > "$dir/time.txt.tmp" && mv "$dir/time.txt.tmp" "$dir/time.txt"
+ chmod 0600 "$dir"/*
+ echo "[$(date)] refreshed subscription $id" >> "$LOG"
+}
+LOCK="$PERSIST_DIR/pool-refresh.lock"
+if mkdir "$LOCK" 2>/dev/null; then
+ trap 'rm -rf "$LOCK"' EXIT HUP INT TERM
+ for dir in "$PERSIST_DIR"/catalog/*; do [ -d "$dir" ] && refresh_one "$dir"; done
+ rm -rf "$LOCK"
+ trap - EXIT HUP INT TERM
+fi
+if ! sh "$APP/server-pool.sh" >> "$LOG" 2>&1; then
+ printf 'Status: 503 Service Unavailable\r\nContent-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n{"error":"Не удалось собрать общий пул серверов."}\n'
+ exit 0
+fi
+if ! jq -e '.outbounds|length>0' "$APP/server-pool.json" >/dev/null 2>&1; then
+ printf 'Status: 503 Service Unavailable\r\nContent-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n{"error":"В сохранённых подписках нет доступных серверов."}\n'
+ exit 0
+fi
+printf 'Content-Type: application/json; charset=utf-8\r\nProfile-Update-Interval: 8\r\nCache-Control: no-store\r\n\r\n'
+cat "$APP/server-pool.json"
