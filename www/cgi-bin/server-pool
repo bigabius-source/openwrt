@@ -39,8 +39,14 @@ refresh_one(){
  chmod 0600 "$dir"/*
  echo "[$(date)] refreshed subscription $id" >> "$LOG"
 }
-LOCK="$PERSIST_DIR/pool-refresh.lock"
+LOCK="$APP/pool-refresh.lock"
+if [ -d "$LOCK" ]; then
+ lock_pid="$(cat "$LOCK/pid" 2>/dev/null || true)"
+ case "$lock_pid" in ''|*[!0-9]*) lock_pid="";; esac
+ if [ -z "$lock_pid" ] || ! kill -0 "$lock_pid" 2>/dev/null; then rm -rf "$LOCK"; fi
+fi
 if mkdir "$LOCK" 2>/dev/null; then
+ printf '%s\n' "$" > "$LOCK/pid"
  trap 'rm -rf "$LOCK"' EXIT HUP INT TERM
  for dir in "$PERSIST_DIR"/catalog/*; do [ -d "$dir" ] && refresh_one "$dir"; done
  rm -rf "$LOCK"
