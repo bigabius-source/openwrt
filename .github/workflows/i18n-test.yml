@@ -16,7 +16,7 @@ jobs:
           node --check www/app.js
           node --check www/diagnostics.js
       - name: Check shell syntax
-        run: sh -n install.sh update-panel.sh www/cgi-bin/language
+        run: sh -n install.sh update-panel.sh update-i18n-test.sh www/cgi-bin/language
       - name: Verify translation assets are wired
         run: |
           grep -q '/i18n.js' www/index.html
