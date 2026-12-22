@@ -49,6 +49,24 @@ if command -v httpd >/dev/null 2>&1; then HTTPD_KIND=busybox; elif command -v uh
 [ -r /proc/sys/kernel/random/uuid ] || die "Не доступен генератор UUID."
 command -v uci >/dev/null 2>&1 || die "Не найдена uci."
 command -v sha256sum >/dev/null 2>&1 || die "Не найдена sha256sum."
+# A reinstall is a full runtime reset. Stop only Sulfat-owned processes and
+# remove only the temporary application directory; never touch UCI/network config.
+if [ -d "$APP_DIR" ]; then
+  say "Останавливаю предыдущую установку Sulfat…"
+  old_tun="$(cat "$APP_DIR/router.tun" 2>/dev/null || true)"
+  stop_managed "$APP_DIR/router-watchdog.pid" "$APP_DIR/router-runtime.sh"
+  stop_managed "$APP_DIR/core.pid" "$APP_DIR/hiddify-core"
+  stop_managed "$APP_DIR/grpcweb.pid" "$APP_DIR/hiddify-core"
+  stop_managed "$APP_DIR/httpd.pid" "$APP_DIR/www"
+  stop_managed "$APP_DIR/subscription-httpd.pid" "$APP_DIR/www"
+  if [ -x "$APP_DIR/router-runtime.sh" ]; then
+    sh "$APP_DIR/router-runtime.sh" cleanup "$old_tun" >/dev/null 2>&1 || true
+  fi
+  stop_matching "$APP_DIR/hiddify-core"
+  stop_matching "$APP_DIR/www"
+  rm -rf "$APP_DIR"
+fi
+say "Готовлю чистый каталог установки в /tmp…"
 mkdir -p "$APP_DIR/www/cgi-bin" "$APP_DIR/work" "$APP_DIR/data"; cd "$APP_DIR"
 say "Загружаю Hiddify Core $CORE_VERSION…"
 wget -q --header="Accept: application/octet-stream" -O core.tar.gz "$CORE_URL" || die "Не удалось скачать Hiddify Core."
