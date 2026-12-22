@@ -42,5 +42,6 @@ for pair in "source.txt:subscription-source.txt" "cache.txt:subscription-cache.t
   [ ! -s "$entry/$src" ] || cp "$entry/$src" "$PERSIST_DIR/$dst"
 done
 cp "$entry/source.txt" "$PERSIST_DIR/subscription.txt"
+for stored in "$PERSIST_DIR"/subscription-* "$PERSIST_DIR/subscription.txt" "$PERSIST_DIR/active-id.txt"; do [ ! -f "$stored" ] || chmod 0600 "$stored"; done
 chmod 0600 "$APP"/subscription* 2>/dev/null || true
 echo '{"ok":true,"selected":true,"message":"Сохранённая подписка выбрана без повторной загрузки. Нажми «Подключить»."}'
