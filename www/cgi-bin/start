@@ -101,6 +101,21 @@ if ! "$APP/hiddify-core" build -c "$APP/subscription-parsed.json" -d "$APP/setti
 fi
 [ -s "$APP/config-check.json" ] || { echo '{"error":"Core не создал проверочную конфигурацию. Старое подключение не тронуто."}'; exit 0; }
 
+# Build and validate one profile from every saved subscription before touching the running Core.
+if ! sh "$APP/server-pool.sh" >> "$APP/validate.log" 2>&1; then
+  echo '{"error":"Не удалось собрать общий пул серверов. Старое подключение не тронуто."}'
+  exit 0
+fi
+if ! jq -e '.outbounds|length>0' "$APP/server-pool.json" >/dev/null 2>&1; then
+  echo '{"error":"В сохранённых подписках не найдено ни одного сервера."}'
+  exit 0
+fi
+if ! "$APP/hiddify-core" build -c "$APP/server-pool.json" -d "$APP/settings.candidate.json" -o "$APP/config-pool-check.json" >> "$APP/validate.log" 2>&1; then
+  echo '{"error":"Hiddify Core не принял общий пул серверов. Старое подключение не тронуто; смотри validate.log."}'
+  exit 0
+fi
+[ -s "$APP/config-pool-check.json" ] || { echo '{"error":"Core не создал проверочную конфигурацию общего пула."}'; exit 0; }
+
 OLD_RUNNING=0
 OLD_CONFIG_BACKED_UP=0
 if [ -s "$APP/core.pid" ] && kill -0 "$(cat "$APP/core.pid")" 2>/dev/null; then
@@ -138,6 +153,8 @@ case "$subscription" in
     CONFIG_ARG="$APP/subscription.txt"
     ;;
 esac
+# All saved subscription sources now feed one shared Core profile; no primary source is selected.
+CONFIG_ARG="$APP/server-pool.json"
 
 # Keep the last validated connection input and parsed profile on persistent storage.
 PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
