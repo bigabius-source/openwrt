@@ -17,7 +17,7 @@
   <img src="https://img.shields.io/badge/status-experimental-orange" alt="Experimental">
 </p>
 
-Sulfat Router is an independent web application for managing proxy connectivity on an OpenWrt router. Its source is publicly available; the license for Sulfat-specific files has not yet been declared. It brings subscription management, server selection, DNS options and split-routing controls into one lightweight panel.
+Sulfat Router is an independent web application for managing proxy connectivity on an OpenWrt router. Sulfat-specific files in this repository are licensed under the GNU General Public License v3.0 (GPL-3.0). It brings subscription management, server selection, DNS options and split-routing controls into one lightweight panel.
 
 Sulfat uses the **official [Hiddify Core](https://github.com/hiddify/hiddify-core)** as its proxy engine. The application and its interface are developed independently.
 
@@ -86,7 +86,7 @@ Bug reports and feature requests are welcome through [GitHub Issues](https://git
 
 ## License
 
-The license for Sulfat-specific files has not yet been declared. Until a project license is added, do not assume that the Sulfat code is covered by Hiddify Core's GPL-3.0 license or that it may be redistributed under that license. Third-party components retain their respective upstream licenses. Hiddify Core is distributed under GPL-3.0; see the [Hiddify Core license](licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt) and [third-party notices](licenses/THIRD-PARTY-NOTICES.md).
+Sulfat-specific files in this repository are licensed under **GNU GPL-3.0-only**; see the [LICENSE](LICENSE). Hiddify Core and other third-party components remain under their own respective licenses. The Hiddify Core license is included separately at [LICENSE-HIDDIFY-CORE-GPL-3.0.txt](licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt). See [third-party notices](licenses/THIRD-PARTY-NOTICES.md).
 
 ---
 
