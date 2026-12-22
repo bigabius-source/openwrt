@@ -53,6 +53,8 @@ case " $* " in
 esac
 EOF
 chmod 0755 "$APP/hiddify-core"
+cp "$ROOT/server-pool.sh" "$APP/server-pool.sh"
+chmod 0755 "$APP/server-pool.sh"
 mkdir -p "$APP/fakebin"
 cat > "$APP/fakebin/wget" <<'EOF'
 #!/bin/sh
