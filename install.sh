@@ -51,7 +51,11 @@ if command -v httpd >/dev/null 2>&1; then HTTPD_KIND=busybox; elif command -v uh
 [ -r /proc/sys/kernel/random/uuid ] || die "Не доступен генератор UUID."
 command -v uci >/dev/null 2>&1 || die "Не найдена uci."
 command -v sha256sum >/dev/null 2>&1 || die "Не найдена sha256sum."
-if ! command -v jq >/dev/null 2>&1; then apk add jq >/dev/null 2>&1 || die "Не удалось установить компактный jq для объединения серверов подписок."; fi
+if ! command -v jq >/dev/null 2>&1; then
+  command -v apk >/dev/null 2>&1 || die "Не найден APK для установки компактного jq."
+  apk update >/dev/null 2>&1 || die "Не удалось обновить список пакетов OpenWrt."
+  apk add jq >/dev/null 2>&1 || die "Не удалось установить компактный jq для объединения серверов подписок."
+fi
 # Persistent subscription storage lives on the router overlay, not in volatile /tmp.
 mkdir -p "$PERSIST_DIR"
 chmod 0700 /etc/sulfat "$PERSIST_DIR"
