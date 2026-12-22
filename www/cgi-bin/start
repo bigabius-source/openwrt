@@ -118,7 +118,8 @@ fi
 [ -s "$APP/config-check.json" ] || { echo '{"error":"Core не создал проверочную конфигурацию. Старое подключение не тронуто."}'; exit 0; }
 
 # Build and validate one profile from every saved subscription before touching the running Core.
-if ! sh "$APP/server-pool.sh" >> "$APP/validate.log" 2>&1; then
+POOL_PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
+if ! SULFAT_PERSIST_DIR="$POOL_PERSIST_DIR" sh "$APP/server-pool.sh" >> "$APP/validate.log" 2>&1; then
   echo '{"error":"Не удалось собрать общий пул серверов. Старое подключение не тронуто."}'
   exit 0
 fi
