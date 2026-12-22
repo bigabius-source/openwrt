@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0b0e14">
   <title>Sulfat Router</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/style.css?v=20261222-panel5">
+  <link rel="stylesheet" href="/style.css?v=20261222-panel6">
 </head>
 <body>
   <div class="app-shell">
@@ -26,7 +26,7 @@
       </nav>
       <div class="sidebar-bottom">
         <span class="runtime-indicator"></span>
-        <div><b>Временный режим</b><small>Все данные в /tmp</small></div>
+        <div><b>Временный режим</b><small>Приложение в /tmp · подписка сохранена</small></div>
       </div>
     </aside>
 
@@ -113,8 +113,8 @@
             <div class="info-strip"><span class="info-icon">i</span><p>Правила и DNS применяются при запуске или обновлении конфигурации. Все настройки хранятся только во временном каталоге роутера.</p></div>
           </article>
           <article class="panel-card warning-panel">
-            <div class="card-heading-row"><div><div class="eyebrow">ЭКСПЕРИМЕНТАЛЬНАЯ ФУНКЦИЯ</div><h2>Прозрачная маршрутизация</h2></div><span class="soft-tag">НЕ ВКЛЮЧАЕТСЯ АВТОМАТИЧЕСКИ</span></div>
-            <p class="muted">Этот режим управляет временными правилами firewall4 и TUN. Пока он не прошёл полную проверку на целевом роутере, не считай его готовым режимом для всей домашней сети.</p>
+            <div class="card-heading-row"><div><div class="eyebrow">ЭКСПЕРИМЕНТАЛЬНАЯ ФУНКЦИЯ</div><h2>Прозрачная маршрутизация</h2></div><span class="soft-tag">СОХРАНЯЕТСЯ ПОСЛЕ ПЕРЕЗАГРУЗКИ</span></div>
+            <p class="muted">Режим включает прозрачную маршрутизацию для домашней сети. После включения настройка сохраняется на диске и автоматически восстанавливается после перезагрузки роутера.</p>
             <div id="routerModeState" class="router-check-note">Прозрачный режим выключен.</div>
             <button class="button button-danger-quiet" id="routerModeToggle" data-enabled="false">Включить прозрачный режим</button>
           </article>
@@ -122,7 +122,7 @@
 
         <section class="view" data-view-panel="servers" hidden>
           <div class="page-heading compact-heading"><div><div class="eyebrow">ВЫБОР МАРШРУТА</div><h1>Серверы и группы</h1><p>Выбери активный сервер или проверь задержку группы.</p></div><button class="button button-quiet" id="testAll">Проверить задержку</button></div>
-          <article class="panel-card"><div id="servers" class="servers"><p class="muted">Добавь подписку и запусти Core, чтобы загрузить список серверов.</p></div></article>
+          <article class="panel-card"><div id="servers" class="servers"><p class="muted">Сохранённые серверы загружаются сразу, даже если Core ещё не запущен.</p></div></article>
         </section>
 
         <section class="view" data-view-panel="system" hidden>
@@ -135,7 +135,7 @@
     </div>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=20261222-panel5"></script>
-  <script src="/diagnostics.js?v=20261222-panel5"></script>
+  <script src="/app.js?v=20261222-panel6"></script>
+  <script src="/diagnostics.js?v=20261222-panel6"></script>
 </body>
 </html>
