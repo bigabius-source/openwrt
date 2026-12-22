@@ -17,11 +17,17 @@ wget -q -O "$STAGE/cgi-bin/panel-settings" "$RAW/www/cgi-bin/panel-settings" || 
 [ -s "$STAGE/cgi-bin/panel-settings" ] || { echo "Empty file: panel-settings"; exit 1; }
 wget -q -O "$STAGE/cgi-bin/start" "$RAW/www/cgi-bin/start" || { echo "Download failed: start"; exit 1; }
 [ -s "$STAGE/cgi-bin/start" ] || { echo "Empty file: start"; exit 1; }
-grep -q "sleep 20" "$STAGE/cgi-bin/start" || { echo "Updated start script is missing the 20-second subscription wait"; exit 1; }
+wget -q -O "$STAGE/cgi-bin/save-subscription" "$RAW/www/cgi-bin/save-subscription" || { echo "Download failed: save-subscription"; exit 1; }
+[ -s "$STAGE/cgi-bin/save-subscription" ] || { echo "Empty file: save-subscription"; exit 1; }
+wget -q -O "$STAGE/cgi-bin/subscription" "$RAW/www/cgi-bin/subscription" || { echo "Download failed: subscription"; exit 1; }
+[ -s "$STAGE/cgi-bin/subscription" ] || { echo "Empty file: subscription"; exit 1; }
+! grep -q "sleep 20" "$STAGE/cgi-bin/start" || { echo "Updated start script still has the old 20-second wait"; exit 1; }
 grep -q "grpcweb can retain a failed connection if it was started before Core" "$STAGE/cgi-bin/start" || { echo "Updated start script is missing the Core API bridge reconnect fix"; exit 1; }
 chmod 0644 "$STAGE/index.html" "$STAGE/style.css" "$STAGE/app.js" "$STAGE/diagnostics.js"
-chmod 0755 "$STAGE/cgi-bin/panel-settings" "$STAGE/cgi-bin/start"
+chmod 0755 "$STAGE/cgi-bin/panel-settings" "$STAGE/cgi-bin/start" "$STAGE/cgi-bin/save-subscription" "$STAGE/cgi-bin/subscription"
 for file in index.html style.css app.js diagnostics.js; do mv "$STAGE/$file" "$APP/www/$file"; done
 mv "$STAGE/cgi-bin/panel-settings" "$APP/www/cgi-bin/panel-settings"
 mv "$STAGE/cgi-bin/start" "$APP/www/cgi-bin/start"
+mv "$STAGE/cgi-bin/save-subscription" "$APP/www/cgi-bin/save-subscription"
+mv "$STAGE/cgi-bin/subscription" "$APP/www/cgi-bin/subscription"
 echo "Sulfat panel and start handler updated. The running Core, subscription, settings, credentials, logs and router networking were not changed."
