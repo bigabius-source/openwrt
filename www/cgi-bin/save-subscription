@@ -38,4 +38,16 @@ printf '%s\n' "$subscription" > "$APP/subscription-prefetch-source.txt"
 printf '%s\n' "$subscription" > "$APP/subscription-pending.txt"
 printf '%s\n' "$subscription" > "$APP/subscription-pending-source.txt"
 date +%s > "$APP/subscription-prefetch-time.txt"
+# Persist the source URL and validated raw/parsed profile across reboot and clean reinstall.
+PERSIST_DIR="/etc/sulfat/subscriptions"
+mkdir -p "$PERSIST_DIR" || { echo '{"error":"Не удалось создать постоянное хранилище подписки."}'; exit 0; }
+chmod 0700 /etc/sulfat "$PERSIST_DIR" 2>/dev/null || true
+printf '%s\\n' "$subscription" > "$APP/subscription-source.txt"
+cp "$APP/subscription-prefetch.txt" "$APP/subscription-cache.txt"
+cp "$APP/subscription-prefetch-parsed.json" "$APP/subscription-cache-parsed.json"
+cp "$APP/subscription-prefetch-time.txt" "$APP/subscription-cache-time.txt"
+for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
+  [ ! -s "$APP/$f" ] || { cp "$APP/$f" "$PERSIST_DIR/$f.tmp" && mv "$PERSIST_DIR/$f.tmp" "$PERSIST_DIR/$f" || { echo '{"error":"Не удалось сохранить подписку на постоянный диск."}'; exit 0; }; }
+done
+chmod 0600 "$PERSIST_DIR"/* 2>/dev/null || true
 echo '{"ok":true,"prefetched":true,"message":"Подписка загружена и разобрана заранее."}'
