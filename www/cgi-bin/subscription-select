@@ -6,9 +6,11 @@ printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store
 len="${CONTENT_LENGTH:-0}"; case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный запрос"}'; exit 0;; esac
 body="$(dd bs=1 count="$len" 2>/dev/null)"
 case "$body" in action=1\&id=*) id="${body#action=1\&id=}";; *) echo '{"error":"Не указан идентификатор подписки."}'; exit 0;; esac
-case "$id" in ''|*[!0-9]*) echo '{"error":"Некорректный идентификатор подписки."}'; exit 0;; esac
-[ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Нет маркера защищённого действия"}'; exit 0; }
-[ -n "${HTTP_ORIGIN:-}" ] && [ "$HTTP_ORIGIN" = "http://${HTTP_HOST:-}" ] || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }
+case "$id" in *[!0-9a-fA-F]*) echo '{"error":"Некорректный идентификатор подписки."}'; exit 0;; esac
+[ "${#id}" -eq 16 ] || { echo '{"error":"Некорректный идентификатор подписки."}'; exit 0;; }
+# The action marker is in the POST body; uhttpd may omit custom X-* headers.
+case "$body" in action=1\&id=*) ;; *) echo '{"error":"Нет маркера защищённого действия"}'; exit 0;; esac
+case "${HTTP_ORIGIN:-}" in "http://${HTTP_HOST:-}"|"https://${HTTP_HOST:-}") ;; *) echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0;; esac
 [ ! -s "$APP/router.mode" ] || { echo '{"error":"Сначала выключи прозрачную маршрутизацию, затем переключай подписку."}'; exit 0; }
 entry="$PERSIST_DIR/catalog/$id"
 [ -s "$entry/source.txt" ] && [ -s "$entry/cache.txt" ] && [ -s "$entry/parsed.json" ] || { echo '{"error":"Сохранённый профиль неполный. Удали его и добавь ссылку заново."}'; exit 0; }
