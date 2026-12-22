@@ -14,9 +14,9 @@ REPO_CDN="https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@main"
 STAGE_DIR="/tmp/.sulfat-router-stage.$"
 download_repo_file() {
   rel="$1"; dest="$2"
-  if wget -q -T 30 -O "$dest" "$REPO_RAW/$rel" && [ -s "$dest" ]; then return 0; fi
+  if wget -q -O "$dest" "$REPO_RAW/$rel" && [ -s "$dest" ]; then return 0; fi
   rm -f "$dest"
-  if wget -q -T 30 -O "$dest" "$REPO_CDN/$rel" && [ -s "$dest" ]; then return 0; fi
+  if wget -q -O "$dest" "$REPO_CDN/$rel" && [ -s "$dest" ]; then return 0; fi
   rm -f "$dest"; return 1
 }
 cleanup_stage() { rm -rf "$STAGE_DIR"; }
@@ -124,10 +124,10 @@ fi
 # Try the upstream release first, then the pinned Sulfat mirror asset. Both must match the same SHA-256.
 say "Проверяю загрузку Hiddify Core до изменения текущей установки…"
 mkdir -p "$STAGE_DIR/core" "$STAGE_DIR/www/cgi-bin"
-if ! wget -q -T 40 -O "$STAGE_DIR/core.tar.gz" "$CORE_URL_PRIMARY" || [ ! -s "$STAGE_DIR/core.tar.gz" ] || [ "$(sha256sum "$STAGE_DIR/core.tar.gz" | awk '{print $1}')" != "$CORE_SHA256" ]; then
+if ! wget -q -O "$STAGE_DIR/core.tar.gz" "$CORE_URL_PRIMARY" || [ ! -s "$STAGE_DIR/core.tar.gz" ] || [ "$(sha256sum "$STAGE_DIR/core.tar.gz" | awk '{print $1}')" != "$CORE_SHA256" ]; then
   rm -f "$STAGE_DIR/core.tar.gz"
   say "Основной адрес Core недоступен или не прошёл проверку; пробую резервный адрес…"
-  wget -q -T 40 --header="Accept: application/octet-stream" -O "$STAGE_DIR/core.tar.gz" "$CORE_URL_FALLBACK" || rm -f "$STAGE_DIR/core.tar.gz"
+  wget -q --header="Accept: application/octet-stream" -O "$STAGE_DIR/core.tar.gz" "$CORE_URL_FALLBACK" || rm -f "$STAGE_DIR/core.tar.gz"
 fi
 [ -s "$STAGE_DIR/core.tar.gz" ] || die "Не удалось скачать Hiddify Core ни с основного, ни с резервного адреса. Текущая установка не изменена."
 CORE_ACTUAL_SHA256="$(sha256sum "$STAGE_DIR/core.tar.gz" | awk '{print $1}')"
@@ -275,7 +275,7 @@ start() {
     if [ ! -x /tmp/sulfat-router/hiddify-core ] || [ ! -x /tmp/sulfat-router/www/cgi-bin/status ]; then
       n=0
       while [ "$n" -lt 5 ] && { [ ! -x /tmp/sulfat-router/hiddify-core ] || [ ! -x /tmp/sulfat-router/www/cgi-bin/status ]; }; do
-        wget -q -T 25 -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh || wget -q -T 25 -O /tmp/sulfat-router-install.sh https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@main/install.sh || true
+        wget -q -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh || wget -q -O /tmp/sulfat-router-install.sh https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@main/install.sh || true
         if [ -s /tmp/sulfat-router-install.sh ]; then sh /tmp/sulfat-router-install.sh || true; fi
         n=$((n+1)); sleep 15
       done
