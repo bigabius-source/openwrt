@@ -42,6 +42,20 @@ jobs:
           ! grep -q 'sleep 20' www/cgi-bin/start
           ! grep -q 'AUTH_USER=sulfat' install.sh
           grep -q 'router-mode.enabled' install.sh
+          grep -Fq 'CORE_URL_PRIMARY=' install.sh
+          grep -Fq 'CORE_URL_FALLBACK=' install.sh
+          grep -Fq 'REPO_CDN=' install.sh
+          grep -Fq 'download_repo_file()' install.sh
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path('install.sh').read_text()
+          stage=s.index('Stage and validate every required download')
+          stop=s.index('Останавливаю предыдущую установку Sulfat')
+          remove=s.index('rm -rf "$APP_DIR"', stop)
+          assert stage < stop < remove, 'Downloads must be staged before stopping/removing the active runtime'
+          assert 'Текущая установка не изменена' in s[stage:stop]
+          print('Installer staging order and non-destructive download failures verified.')
+          PY
           awk '/^cat > \/etc\/init.d\/sulfat-router <<.SULFAT_INIT.$/ {copy=1; next} copy && /^SULFAT_INIT$/ {exit} copy {print}' install.sh > /tmp/sulfat-init
           test -s /tmp/sulfat-init
           sh -n /tmp/sulfat-init
