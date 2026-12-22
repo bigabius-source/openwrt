@@ -32,7 +32,7 @@ missing = sorted(set(re.findall(r"\$\('([^']+)'\)", js)) - set(parser.ids))
 assert not missing, f"app.js references missing HTML ids: {missing}"
 assert parser.targets == parser.panels, f"Navigation targets do not match views: {parser.targets ^ parser.panels}"
 assert not re.search(r"@import\s+url\(", css, re.I), "Panel CSS must not depend on remote imports"
-assert "/tmp/sulfat-router" in html, "Panel must communicate temporary-runtime architecture"
+assert "Runtime: /tmp" in html, "Panel footer must identify the temporary runtime"
 assert "panel-settings" in js, "Panel must restore last applied runtime settings"
 assert '"$RAW/www/cgi-bin/start"' in updater, "Safe updater must refresh the subscription start handler"
 assert 'grep -q "sleep 20"' in updater, "Safe updater must preserve the 20-second subscription wait"
@@ -45,4 +45,7 @@ assert "Math.round(delay/2)" in js, "Displayed server latency must be estimated 
 assert "Math.round(delay)+'" not in js, "Do not display raw round-trip latency as one-way"
 
 assert 'id="updateSulfat"' in html and 'id="removeSulfat"' in html, "System management actions must be present"
+assert 'id="updateReload"' in html, "Update recovery must offer a manual page reload"
+assert 'id="routerModeToggle"' in html and 'data-view-panel="overview"' in html, "Transparent mode control must be available on the dashboard"
+assert "Временный режим" not in html, "Remove the obsolete temporary-mode sidebar label"
 assert "system-update" in js and "remove-sulfat" in js, "System management actions must be wired"
