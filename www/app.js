@@ -97,7 +97,7 @@ $('saveSubscription').onclick=async()=>{
  try{
   const r=await fetch('/cgi-bin/save-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&subscription='+encodeURIComponent(value),credentials:'same-origin'});
   const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось сохранить ссылку');
-  toast('Ссылка сохранена во временную память роутера');
+  toast(out.prefetched?'Подписка загружена и сохранена в кэш — запуск будет быстрее':'Ссылка сохранена');
  }catch(e){toast(e.message)}
 };
 $('start').onclick=async()=>{
