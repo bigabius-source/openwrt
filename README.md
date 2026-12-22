@@ -1,61 +1,95 @@
-# Sulfat Router for OpenWrt
+# Sulfat Router
 
-Standalone Sulfat web application for OpenWrt 25.12+ (x86_64), using Hiddify Core as the proxy engine.
+<p align="center">
+  <img src="assets/sulfat-mark.svg" width="112" alt="Sulfat Router mark">
+</p>
 
-## Current development snapshot
+<h3 align="center">A lightweight proxy control panel for OpenWrt</h3>
+<p align="center">
+  <strong>Powered by Hiddify Core</strong> · OpenWrt 25.12+ · x86_64
+</p>
 
-The repository contains a standalone runtime bootstrap and a responsive, section-based web panel. This remains a development build until transparent routing is fully validated on the target router.
+<p align="center">
+  <a href="https://github.com/bigabius-source/openwrt/actions/workflows/validate.yml"><img src="https://github.com/bigabius-source/openwrt/actions/workflows/validate.yml/badge.svg?branch=main" alt="Validation"></a>
+  <a href="https://github.com/bigabius-source/openwrt/actions/workflows/core-smoke.yml"><img src="https://github.com/bigabius-source/openwrt/actions/workflows/core-smoke.yml/badge.svg?branch=main" alt="Hiddify Core smoke tests"></a>
+  <img src="https://img.shields.io/badge/platform-OpenWrt%2025.12%2B-00A67D" alt="OpenWrt 25.12+">
+  <img src="https://img.shields.io/badge/architecture-x86__64-64748b" alt="x86_64">
+  <img src="https://img.shields.io/badge/status-experimental-orange" alt="Experimental">
+</p>
 
-Implemented in this snapshot:
-- runtime bootstrap downloads the Hiddify Core Linux x86_64 musl release and panel files;
-- Web server uses the BusyBox `httpd` applet when available, otherwise the already-installed OpenWrt `uhttpd`; CGI endpoints and its temporary auth configuration run from `/tmp`, bound to the configured LAN IPv4 address. The installer does not install packages;
-- subscription URL entry in the web panel, restored from `/tmp` after a panel reload;
-- responsive panel navigation with Overview, Connection, DNS & Routes, Servers, and System/Logs sections; panel assets are self-hosted with no external font/CDN dependency;
-- restoration of the last successfully applied DNS and manual route lists from the temporary Core settings file after a page reload;
-- safe updater (`update-panel.sh`) that refreshes the panel and subscription start handler without stopping Core or deleting subscription, credentials, settings, or logs;
-- start/stop controls, process/log status, and a manual subscription refresh/restart action;
-- live proxy-group/server list, server selection, and latency-test controls through Hiddify Core's local gRPC web API;
-- separate remote DNS (through the selected proxy) and direct DNS settings;
-- RU Direct rules for Russian domains and IP ranges, plus manual domain/IP overrides for direct and proxy routing;
-- subscription and settings are parsed/built by Hiddify Core before replacing the active profile; invalid settings leave the current Core process untouched, and a new Core process that fails its startup check triggers restoration of the previous profile;
-- the Core control API is bound to loopback (`127.0.0.1`) and reached only through the authenticated LAN panel;
-- read-only router-mode prerequisite check for nftables, firewall4, iproute2, TUN and both queue modules;
-- guarded experimental router-mode controller: starts Hiddify Core with `--router`, hides `fw4` from the Core process PATH to prevent its OpenWrt integration from writing `/etc/nftables.d`, and manages the three required firewall4 TUN-accept rules dynamically in kernel memory with a watchdog that restores them after a firewall reload;
-- initial Core launch is deliberately **proxy-only**. It does not enable transparent router mode or modify firewall, DNS, LAN addressing, UCI, or persistent storage.
+Sulfat Router is an independent, open-source web application for managing proxy connectivity on an OpenWrt router. It brings subscription management, server selection, DNS options and split-routing controls into one lightweight panel.
 
-Not implemented yet:
-- end-to-end validation of transparent router mode on the target OpenWrt 25.12.2 device, including SSH/LuCI reachability, port forwards, IPv4/IPv6, DNS, RU Direct, and stop/crash recovery.
+Sulfat uses the **official [Hiddify Core](https://github.com/hiddify/hiddify-core)** as its proxy engine. The application and its interface are developed independently.
 
-The transparent-mode toggle is deliberately separate from the normal proxy start button. It checks `/dev/net/tun`, `nfnetlink_queue`, `nft_queue`, `nftables`, and firewall4 before starting. It refuses to run if the upstream persistent include file or `inet sing-box` table already exists, or if sing-tun's route table 2022 / rule priorities 9000–9010 / fallback priority 32768 are occupied. Those routing identifiers are reserved while Sulfat runs; the watchdog also removes residual `inet sing-box`, table 2022 routes, and those policy rules if Core exits unexpectedly. The router-mode controller has not yet been validated on the target router; treat it as an experimental prototype, not as a guaranteed working VPN gateway. The temporary firewall4 rules are reinserted by a watchdog after `fw4 reload` and removed when the mode is stopped or Core exits.
+> **Project status:** experimental. The proxy panel and Core integration are under active development. Transparent router mode has not yet completed end-to-end validation on the target OpenWrt device. Do not treat this build as a production-ready, guaranteed LAN-wide VPN gateway.
+
+## What it aims to provide
+
+- A standalone web panel hosted directly on the router.
+- Hiddify Core integration without requiring the Hiddify desktop/mobile application.
+- Subscription import, saved subscription management and server selection.
+- Server and connection status, diagnostics and logs.
+- Separate DNS configuration for direct and proxy traffic.
+- Split routing: Russian domains and IP ranges can be sent directly; other traffic can use the selected proxy.
+- Manual domain/IP rules for direct and proxy routing.
+- A small bootstrap installer that stages the application under `/tmp`.
+
+Features and behavior may change while the project is experimental. See [current implementation and limitations](docs/STATUS.md).
 
 ## Quick start
 
-Run as root on OpenWrt 25.12+ x86_64:
+**Supported target:** OpenWrt 25.12 or newer, x86_64.
+
+Connect to the router over SSH and run as root:
 
 ```sh
 wget -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh && sh /tmp/sulfat-router-install.sh
 ```
 
-The installer prints the panel URL and temporary login/password after startup. It reads the existing LAN IPv4 address; it does not change it. The bootstrap downloads the official Hiddify Core `v6.1.1` musl x86_64 archive and places the runtime under `/tmp/sulfat-router`. For a panel/runtime refresh that must preserve an active Core process and its temporary data, use `update-panel.sh` instead of rerunning the full installer:
+The installer downloads the runtime and panel into `/tmp/sulfat-router`, checks the Hiddify Core archive checksum, and prints the panel address when startup completes.
+
+To update the panel/runtime using the dedicated updater:
 
 ```sh
 wget -O /tmp/sulfat-router-update-panel.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/update-panel.sh && sh /tmp/sulfat-router-update-panel.sh
 ```
 
-## Runtime and persistence
+Read [Installation and safety notes](docs/INSTALLATION.md) before installing. Keep SSH access available while testing. The installer is designed not to change the LAN address or rewrite network/firewall UCI settings, but you should still keep a router backup.
 
-- OpenWrt 25.12 or newer, x86_64 only.
-- Hiddify Core Linux x86_64 musl build.
-- Panel, core, work files, subscription and logs are stored under `/tmp/sulfat-router`.
-- No APK/IPK is installed and no UCI configuration is written.
-- Reboot clears the runtime application and all entered settings.
+## Screenshots
 
-## Safety
+Screenshots of the current panel will be added here after the interface is captured from a clean, reproducible test installation. We prefer real application screenshots over mockups.
 
-The panel writes a temporary Hiddify settings file containing the chosen DNS servers and ordered route rules, then runs `hiddify-core parse` and `hiddify-core build` to validate the subscription and settings before it stops/replaces an existing Core process. The normal `hiddify-core run` process then receives a loopback subscription URL and the settings file. The loopback relay fetches the upstream URL and sets `profile-update-interval: 8`, so URL subscriptions refresh every eight hours without storing data persistently. A separate `grpcweb --connect` control process attaches to the Core gRPC listener on loopback and exposes server groups/selection only through the authenticated panel. The Core gRPC and control HTTP ports are not bound to LAN. RU Direct uses the Hiddify geo rule sets for Russian domains and IP ranges. Manual proxy rules have priority over RU Direct; manual direct rules follow RU Direct. All other traffic uses the selected proxy as the final outbound. The first snapshot starts Core without `--router`. Do not treat this as transparent LAN-wide proxying. Router mode will be introduced only after firewall4/nftables behavior, DNS handling, management access, and rollback are tested on the target OpenWrt release.
+## Hiddify Core attribution
 
-The panel binds to the LAN IPv4 address read from `network.lan.ipaddr` and requires a temporary Basic Authentication login generated on each install. It uses BusyBox `httpd` if available, falling back to the existing `uhttpd` binary; if neither is present, the installer stops with a clear error instead of installing anything. The installer prints the credentials and also stores them in `/tmp/sulfat-router/access.txt` (mode `0600`). The password is lost on reboot. Basic Authentication over HTTP is not encrypted: use this only on a trusted LAN, never expose port 8088 to the internet, and do not use it over an untrusted network.
+Sulfat Router is **powered by Hiddify Core**:
 
-## Project separation
+- Upstream project: [Hiddify Core](https://github.com/hiddify/hiddify-core)
+- Upstream release currently integrated: `v6.1.1`
+- Upstream license: [GNU GPL-3.0](licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt)
+- Third-party attribution and redistribution notes: [THIRD-PARTY-NOTICES](licenses/THIRD-PARTY-NOTICES.md)
 
-This is the dedicated repository for the new standalone application. It is separate from the earlier Sulfat package repository.
+Hiddify Core is the work of its original authors. Sulfat is a separate project and is **not affiliated with, sponsored by, or endorsed by Hiddify**. The Hiddify name is used only to identify the upstream component on which this project depends. See [Hiddify Core details](docs/HIDDIFY-CORE.md).
+
+## Documentation
+
+- [Project status, supported platform and known limitations](docs/STATUS.md)
+- [Installation, updates and safety notes](docs/INSTALLATION.md)
+- [Hiddify Core attribution and licensing](docs/HIDDIFY-CORE.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
+- [Third-party notices](licenses/THIRD-PARTY-NOTICES.md)
+
+## Support and feedback
+
+Bug reports and feature requests are welcome through [GitHub Issues](https://github.com/bigabius-source/openwrt/issues). Please include the OpenWrt version, architecture, Sulfat revision and relevant **redacted** diagnostics. Never post subscription URLs, credentials, access tokens, public IPs you want to keep private, or unredacted logs.
+
+## License
+
+Sulfat's own licensing terms are documented in the repository's [LICENSE](LICENSE) file. Third-party components retain their respective upstream licenses. Hiddify Core is distributed under GPL-3.0; see the [Hiddify Core license](licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt) and [third-party notices](licenses/THIRD-PARTY-NOTICES.md).
+
+---
+
+<p align="center">
+  <sub>Independent project · Built for OpenWrt · Powered by Hiddify Core</sub>
+</p>
