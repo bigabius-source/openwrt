@@ -71,7 +71,19 @@ if [ -d "$APP_DIR" ] && { [ -s "$APP_DIR/subscription-source.txt" ] || [ -s "$AP
   for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt subscription.txt settings.json subscription-parsed.json; do
     [ ! -s "$APP_DIR/$f" ] || cp "$APP_DIR/$f" "$PERSIST_DIR/$f"
   done
-  chmod 0600 "$PERSIST_DIR"/* 2>/dev/null || true
+  for stored in "$PERSIST_DIR"/*; do [ ! -f "$stored" ] || chmod 0600 "$stored"; done
+fi
+# The previous runtime-only migration may just have populated this directory.
+if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -d "$PERSIST_DIR/catalog" ]; then
+  legacy_id="$(cat "$PERSIST_DIR/subscription-source.txt" | cksum | awk '{print $1}')"
+  mkdir -p "$PERSIST_DIR/catalog/$legacy_id"
+  cp "$PERSIST_DIR/subscription-source.txt" "$PERSIST_DIR/catalog/$legacy_id/source.txt"
+  [ ! -s "$PERSIST_DIR/subscription-cache.txt" ] || cp "$PERSIST_DIR/subscription-cache.txt" "$PERSIST_DIR/catalog/$legacy_id/cache.txt"
+  [ ! -s "$PERSIST_DIR/subscription-cache-parsed.json" ] || cp "$PERSIST_DIR/subscription-cache-parsed.json" "$PERSIST_DIR/catalog/$legacy_id/parsed.json"
+  [ ! -s "$PERSIST_DIR/subscription-cache-time.txt" ] || cp "$PERSIST_DIR/subscription-cache-time.txt" "$PERSIST_DIR/catalog/$legacy_id/time.txt"
+  printf '%s\\n' "$legacy_id" > "$PERSIST_DIR/active-id.txt"
+  chmod 0700 "$PERSIST_DIR/catalog" "$PERSIST_DIR/catalog/$legacy_id"
+  chmod 0600 "$PERSIST_DIR/catalog/$legacy_id"/*
 fi
 # Preserve only the user's subscription source and validated profile cache
 # across the clean runtime reset. Everything else in the old app directory is removed.
