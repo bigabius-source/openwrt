@@ -1,6 +1,6 @@
 # Contributing to Sulfat Router
 
-Thanks for taking an interest in Sulfat Router.
+Thanks for taking an interest in Sulfat Router. Contributions to Sulfat-specific files are distributed under the repository's GNU GPL-3.0-only license.
 
 ## Before opening an issue or pull request
 
