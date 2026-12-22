@@ -194,6 +194,20 @@ if [ -z "$TUN" ] || ! kill -0 "$newpid" 2>/dev/null; then
 fi
 
 printf '%s\n' "$TUN" > "$APP/router.tun"
+
+# Reattach grpcweb only after the new Core process owns its gRPC listener.
+bridge_pid="$(cat "$APP/grpcweb.pid" 2>/dev/null || true)"
+case "$bridge_pid" in ''|*[!0-9]*) bridge_pid="";; esac
+if [ -n "$bridge_pid" ] && [ -r "/proc/$bridge_pid/cmdline" ] && tr '\000' ' ' < "/proc/$bridge_pid/cmdline" | grep -Fq "$APP/hiddify-core grpcweb"; then
+  kill "$bridge_pid" 2>/dev/null || true
+  n=0
+  while kill -0 "$bridge_pid" 2>/dev/null && [ "$n" -lt 5 ]; do sleep 1; n=$((n+1)); done
+  if kill -0 "$bridge_pid" 2>/dev/null; then kill -9 "$bridge_pid" 2>/dev/null || true; fi
+fi
+"$APP/hiddify-core" grpcweb --connect --grpc 127.0.0.1:17078 --listen 127.0.0.1:18088 --workdir "$APP/work" </dev/null >> "$APP/grpcweb.log" 2>&1 &
+echo $! > "$APP/grpcweb.pid"
+sleep 1
+
 if ! sh "$RUNTIME" ensure "$TUN"; then
   stop_core
   sh "$RUNTIME" cleanup "$TUN" >/dev/null 2>&1 || true
