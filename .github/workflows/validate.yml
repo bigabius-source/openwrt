@@ -32,6 +32,7 @@ jobs:
           sh -n www/cgi-bin/subscription-preview
           sh -n www/cgi-bin/delete-subscription
           sh -n www/cgi-bin/panel-settings
+          sh -n www/cgi-bin/connection-mode
           sh -n tests/cgi-smoke.sh
           ! grep -q 'sleep 20' www/cgi-bin/start
           ! grep -q 'AUTH_USER=sulfat' install.sh
@@ -44,6 +45,10 @@ jobs:
           ! grep -Fq 'TCP connect' www/cgi-bin/subscription-preview
           grep -Fq 'Core URL Test' www/cgi-bin/subscription-preview
           grep -Fq 'urltest' www/app.js
+          grep -Fq 'connectionMode' www/app.js
+          grep -Fq 'experimental' www/app.js
+          grep -Fq 'connection-policy' www/cgi-bin/connection-mode
+          grep -Fq 'cgi-bin/connection-mode' install.sh
           grep -Fq 'renderSubscriptionItems' www/app.js
           grep -Fq 'persistent_mode' www/cgi-bin/router-mode
           grep -Fq 'selectedSubscriptionUrl' www/app.js
