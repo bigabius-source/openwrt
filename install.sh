@@ -3,6 +3,7 @@
 set -eu
 trap '' HUP
 APP_DIR="/tmp/sulfat-router"
+PERSIST_DIR="/etc/sulfat/subscriptions"
 CORE_VERSION="v6.1.1"
 CORE_URL="https://api.github.com/repos/bigabius-source/openwrt/releases/assets/914538586"
 CORE_SHA256="51ebaf9f7bd3b7dbaf67f23fb4f027228f8ea25d6a8d230efbb09d21ea25f7fb"
@@ -49,6 +50,16 @@ if command -v httpd >/dev/null 2>&1; then HTTPD_KIND=busybox; elif command -v uh
 [ -r /proc/sys/kernel/random/uuid ] || die "Не доступен генератор UUID."
 command -v uci >/dev/null 2>&1 || die "Не найдена uci."
 command -v sha256sum >/dev/null 2>&1 || die "Не найдена sha256sum."
+# Persistent subscription storage lives on the router overlay, not in volatile /tmp.
+mkdir -p "$PERSIST_DIR"
+chmod 0700 /etc/sulfat "$PERSIST_DIR"
+# One-time migration from the previous runtime-only installation.
+if [ -s "$APP_DIR/subscription-source.txt" ] && [ ! -s "$PERSIST_DIR/subscription-source.txt" ]; then
+  for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
+    [ ! -s "$APP_DIR/$f" ] || cp "$APP_DIR/$f" "$PERSIST_DIR/$f"
+  done
+  chmod 0600 "$PERSIST_DIR"/* 2>/dev/null || true
+fi
 # Preserve only the user's subscription source and validated profile cache
 # across the clean runtime reset. Everything else in the old app directory is removed.
 PRESERVE_DIR="/tmp/.sulfat-reinstall-preserve"
@@ -120,6 +131,16 @@ stop_matching "$APP_DIR/hiddify-core"; stop_matching "$APP_DIR/www"
 say "Очищаю старые временные настройки и подписки…"
 rm -f "$APP_DIR/access.txt" "$APP_DIR/httpd.conf" "$APP_DIR"/*.pid "$APP_DIR"/subscription*.txt "$APP_DIR"/settings*.json "$APP_DIR"/config*.json "$APP_DIR"/*.log "$APP_DIR"/router.mode "$APP_DIR"/router.tun "$APP_DIR"/tun.before
 rm -rf "$APP_DIR/work" "$APP_DIR/data"; mkdir -p "$APP_DIR/work" "$APP_DIR/data"
+# Restore the persistent URL and already parsed profile after the clean runtime reset.
+for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
+  [ ! -s "$PERSIST_DIR/$f" ] || cp "$PERSIST_DIR/$f" "$APP_DIR/$f"
+done
+chmod 0600 "$APP_DIR"/subscription-* 2>/dev/null || true
+if [ -s "$APP_DIR/subscription-source.txt" ]; then
+  say "Найдена сохранённая подписка; готовый профиль восстановлен с диска."
+else
+  say "Сохранённая подписка не найдена. Её можно добавить в панели."
+fi
 if [ "$HTTPD_KIND" = busybox ]; then httpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -f </dev/null >/dev/null 2>&1 & else uhttpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -x /cgi-bin -f </dev/null >/dev/null 2>&1 & fi
 echo $! > "$APP_DIR/subscription-httpd.pid"; sleep 1
 kill -0 "$(cat "$APP_DIR/subscription-httpd.pid")" 2>/dev/null || die "Не запустился локальный сервер подписки."
