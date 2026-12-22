@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0b0e14">
   <title>Sulfat Router</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/style.css?v=20261222-panel9">
+  <link rel="stylesheet" href="/style.css?v=20261222-panel10">
 </head>
 <body>
   <div class="app-shell">
@@ -55,7 +55,7 @@
             <article class="panel-card runtime-card">
               <div class="eyebrow">АРХИТЕКТУРА SULFAT</div>
               <h2>Ничего лишнего в системе</h2>
-              <p>Панель, Hiddify Core, подписка, конфигурация и журналы работают из временного каталога.</p>
+              <p>Панель и Hiddify Core работают из /tmp; ссылки и кэш подписок сохраняются на диске роутера.</p>
               <div class="runtime-path"><span class="path-dot"></span><code>/tmp/sulfat-router</code></div>
               <div class="runtime-foot">После перезагрузки временные данные очищаются.</div>
             </article>
@@ -72,7 +72,7 @@
         <section class="view" data-view-panel="connection" hidden>
           <div class="page-heading compact-heading"><div><div class="eyebrow">ПОДКЛЮЧЕНИЕ</div><h1>Подписка и запуск</h1><p>Загрузи профиль, проверь его и запусти Hiddify Core.</p></div></div>
           <article class="panel-card">
-            <div class="card-heading-row"><div><h2>Источник конфигурации</h2><p class="muted">Ссылка подписки или отдельная ссылка VLESS / VMess / Trojan.</p></div><span class="soft-tag">ХРАНЕНИЕ В /TMP</span></div>
+            <div class="card-heading-row"><div><h2>Источник конфигурации</h2><p class="muted">Ссылка подписки или отдельная ссылка VLESS / VMess / Trojan.</p></div><span class="soft-tag">СОХРАНЕНИЕ НА ДИСКЕ</span></div>
             <label for="subscription">Ссылка подписки или конфигурации</label>
             <textarea id="subscription" rows="3" placeholder="https://… или vless://…"></textarea>
             <div class="subscription-list-heading"><h3>Сохранённые подписки</h3><span class="muted">Можно хранить несколько источников</span></div><div id="subscriptionList" class="subscription-list"><p class="muted">Загружаю список подписок…</p></div>
@@ -136,7 +136,7 @@
     </div>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=20261222-panel9"></script>
+  <script src="/app.js?v=20261222-panel10"></script>
   <script src="/diagnostics.js?v=20261222-panel6"></script>
 </body>
 </html>
