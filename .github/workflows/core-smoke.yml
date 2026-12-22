@@ -145,7 +145,8 @@ jobs:
           set -eu
           CORE="$(cat /tmp/hiddify-core-path)"
           cat > /tmp/sample-links.txt <<'EOF'
-          vless://11111111-1111-1111-1111-111111111111@1.2.3.4:443?security=reality&pbk=7j3hmlHrEDk3Kjx-dFG3E3jf0c6PZF45trIPFsuKWmI&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=dl.google.com#smoke-test
+          vless://11111111-1111-1111-1111-111111111111@1.2.3.4:443?security=reality&pbk=7j3hmlHrEDk3Kjx-dFG3E3jf0c6PZF45trIPFsuKWmI&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=dl.google.com#smoke-test-1
+          vless://22222222-2222-2222-2222-222222222222@5.6.7.8:443?security=reality&pbk=7j3hmlHrEDk3Kjx-dFG3E3jf0c6PZF45trIPFsuKWmI&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=dl.google.com#smoke-test-2
           EOF
           "$CORE" -D /tmp/hiddify-run run -c /tmp/sample-links.txt >/tmp/core-run.log 2>&1 &
           CORE_PID=$!
@@ -165,4 +166,6 @@ jobs:
             [ "$i" -lt 30 ] || { cat /tmp/core-run.log /tmp/grpcweb.log; exit 1; }
             sleep 1
           done
-          echo "Core-first startup, then grpcweb attach, and live API state verified."
+          curl -fsS -X POST -H 'Content-Type: application/json' --data '{"groupTag":"select","outboundTag":"lowest"}' http://127.0.0.1:18088/api/select >/tmp/select-auto.json
+          curl -fsS -X POST -H 'Content-Type: application/json' --data '{"groupTag":"select","outboundTag":"balance"}' http://127.0.0.1:18088/api/select >/tmp/select-round-robin.json
+          echo "Core startup, API readiness, auto lowest-delay selection, and Round Robin group selection verified."
