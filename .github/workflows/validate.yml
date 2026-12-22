@@ -26,6 +26,7 @@ jobs:
           sh -n www/cgi-bin/router-check
           sh -n www/cgi-bin/router-mode
           sh -n www/cgi-bin/subscription-info
+          sh -n www/cgi-bin/subscription-list
           sh -n www/cgi-bin/subscription-preview
           sh -n www/cgi-bin/delete-subscription
           sh -n www/cgi-bin/panel-settings
@@ -37,7 +38,11 @@ jobs:
           test -s /tmp/sulfat-init
           sh -n /tmp/sulfat-init
           grep -Fq 'grpcweb --connect --grpc 127.0.0.1:17078' www/cgi-bin/router-mode
-          grep -Fq 'ping -c 1 -W 1' www/cgi-bin/subscription-preview
+          grep -Fq 'nc -z -w 2' www/cgi-bin/subscription-preview
+          grep -Fq 'catalog/$SUB_ID' www/cgi-bin/save-subscription
+          grep -Fq 'data-delete-sub' www/app.js
+          grep -Fq 'quickConnect' www/index.html
+          grep -Fq 'Твой роутер — твои правила.' www/index.html
           if grep -R -n 'nohup' install.sh router-runtime.sh www/cgi-bin; then echo 'Unexpected nohup dependency'; exit 1; fi
       - name: Verify status CGI always returns valid JSON
         run: |
