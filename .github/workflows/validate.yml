@@ -16,6 +16,7 @@ jobs:
           sh -n install.sh
           sh -n update-panel.sh
           sh -n router-runtime.sh
+          sh -n log-cap.sh
           sh -n www/cgi-bin/status
           sh -n www/cgi-bin/api
           sh -n www/cgi-bin/start
