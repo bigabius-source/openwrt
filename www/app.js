@@ -62,11 +62,12 @@ async function refreshRouterMode(){
  try{
   const r=await fetch('/cgi-bin/router-mode?action=status',{credentials:'same-origin',cache:'no-store'});
   const d=await r.json();
-  const enabled=!!d.router_mode;
+  const enabled=!!d.router_mode,persistent=!!d.persistent_mode;
   $('routerModeToggle').dataset.enabled=enabled?'true':'false';
+  $('routerModeToggle').dataset.persistent=persistent?'true':'false';
   $('routerModeToggle').textContent=enabled?'Отключить прозрачный режим':'Включить прозрачный режим';
-  $('modeLabel').textContent=enabled?'Прозрачный':'Локальный прокси';
-  $('routerModeState').textContent=enabled?'Прозрачный режим включён ('+(d.tun||'TUN')+'). Автозапуск включён после перезагрузки.':'Прозрачный режим выключен.';
+  $('modeLabel').textContent=persistent?'Прозрачный режим': 'Локальный прокси';
+  $('routerModeState').textContent=enabled?'Прозрачный режим включён ('+(d.tun||'TUN')+'). Автовосстановление включено.':persistent?'Прозрачный режим временно выключен. Нажми кнопку подключения, чтобы включить его снова.':'Работает режим локального прокси.';
  }catch(e){$('routerModeState').textContent='Не удалось получить состояние прозрачного режима.'}
 }
 async function refresh(){
@@ -142,11 +143,13 @@ function makeSettings(){
 }
 $('remoteDns').onchange=()=>{$('remoteDnsCustom').hidden=$('remoteDns').value!=='custom'};
 $('directDns').onchange=()=>{$('directDnsCustom').hidden=$('directDns').value!=='custom'};
+let selectedSubscriptionUrl='';
 async function saveSubscriptionValue(value,quiet=false){
  value=String(value||'').trim();if(!value)throw new Error('Вставь ссылку подписки');
  const r=await fetch('/cgi-bin/save-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&subscription='+encodeURIComponent(value),credentials:'same-origin'});
  const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось сохранить ссылку');
- if(out.active)$('subscription').value=value;
+ $('subscription').value='';
+ if(out.active)selectedSubscriptionUrl=value;
  if(!quiet)toast(out.message||'Подписка сохранена в списке');
  await refreshSubscriptionList();
  await refreshSubscriptionPreview();
@@ -158,6 +161,8 @@ async function refreshSubscriptionList(){
   const response=await fetch('/cgi-bin/subscription-list',{credentials:'same-origin',cache:'no-store'});
   if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json(),items=Array.isArray(data.items)?data.items:[];
+  selectedSubscriptionUrl=items.find(item=>item.active)?.url||'';
+  $('subscription').value='';
   if(!items.length){root.innerHTML='<p class="muted">Пока нет сохранённых подписок. Добавь первую ссылку выше.</p>';return}
   root.innerHTML=items.map(item=>'<div class="subscription-entry '+(item.active?'active':'')+'"><div class="subscription-entry-info"><b>'+esc(item.name)+'</b><small>'+(item.active?'● Активная подписка':'Сохранена')+' · '+esc(item.id)+'</small></div><div class="subscription-entry-actions"><button class="button button-quiet" data-use-sub="'+esc(item.id)+'" data-url="'+esc(item.url)+'">'+(item.active?'Выбрана':'Использовать')+'</button><button class="button button-danger-quiet" data-delete-sub="'+esc(item.id)+'">Удалить</button></div></div>').join('');
  }catch(error){root.innerHTML='<p class="muted">Не удалось загрузить список: '+esc(error.message)+'</p>'}
@@ -168,39 +173,34 @@ $('subscriptionList').addEventListener('click',async event=>{
  if(use){try{
   const response=await fetch('/cgi-bin/subscription-select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&id='+encodeURIComponent(use.dataset.useSub),credentials:'same-origin'});
   const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||'Не удалось выбрать подписку');
-  $('subscription').value=use.dataset.url;
+  selectedSubscriptionUrl=use.dataset.url||'';
+  $('subscription').value='';
   toast('Сохранённая подписка выбрана без повторной загрузки. Нажми «Подключить».');
   await refreshSubscriptionList();await refreshSubscriptionPreview();
  }catch(e){toast(e.message)}}
  if(del){const id=del.dataset.deleteSub;if(!confirm('Удалить эту подписку? Остальные подписки останутся.'))return;
-  try{const r=await fetch('/cgi-bin/delete-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&id='+encodeURIComponent(id),credentials:'same-origin'});const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Не удалось удалить подписку');toast(d.message||'Подписка удалена');await refreshSubscriptionList();await refreshSubscriptionPreview();const list=await (await fetch('/cgi-bin/subscription-list',{cache:'no-store'})).json();const active=list.items?.find(x=>x.active);$('subscription').value=active?.url||'';refresh();}catch(e){toast(e.message)}
+  try{const r=await fetch('/cgi-bin/delete-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&id='+encodeURIComponent(id),credentials:'same-origin'});const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Не удалось удалить подписку');toast(d.message||'Подписка удалена');await refreshSubscriptionList();await refreshSubscriptionPreview();const list=await (await fetch('/cgi-bin/subscription-list',{cache:'no-store'})).json();selectedSubscriptionUrl=list.items?.find(x=>x.active)?.url||'';$('subscription').value='';refresh();}catch(e){toast(e.message)}
  }
 });
 async function connectNow(){
  try{
+  const persistent=$('routerModeToggle').dataset.persistent==='true';
   const routerEnabled=$('routerModeToggle').dataset.enabled==='true';
   const isRunning=$('quickConnect').dataset.running==='true';
-  if(routerEnabled){
-   const action=isRunning?'disable':'enable';
+  if(persistent){
+   const action=routerEnabled?'disable':'enable';
    const response=await fetch('/cgi-bin/router-mode?action='+action,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
-   const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||(action==='enable'?'Не удалось запустить прозрачное подключение':'Не удалось отключить прозрачный режим'));
-   if(action==='disable'){
-    const stopped=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
-    const stopResult=await stopped.json();if(!stopped.ok||stopResult.error)throw new Error(stopResult.error||'Маршрутизация отключена, но Core не удалось остановить');
-   }
-   toast(action==='enable'?'Прозрачное подключение Sulfat активно':'Sulfat полностью отключён');await refresh();return;
+   const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||(action==='enable'?'Не удалось включить прозрачную маршрутизацию':'Не удалось отключить прозрачную маршрутизацию'));
+   toast(action==='enable'?'Прозрачное подключение Sulfat активно':'Sulfat полностью отключён');
+   await refresh();return;
   }
   if(isRunning){
    const response=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
    const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||'Не удалось отключить Sulfat');
    toast('Sulfat отключён');await refresh();return;
   }
-  const value=$('subscription').value.trim();if(!value){toast('Сначала выбери или добавь подписку');activateView('connection');return}
-  if($('routerModeToggle').dataset.enabled==='true'){
-   const response=await fetch('/cgi-bin/router-mode?action=enable',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
-   const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||'Не удалось запустить прозрачное подключение');
-   toast('Прозрачное подключение Sulfat активно');await refresh();return;
-  }
+  const value=selectedSubscriptionUrl||$('subscription').value.trim();
+  if(!value){toast('Сначала выбери сохранённую подписку ниже или добавь новую');activateView('connection');return}
   const settings=JSON.stringify(makeSettings());
   toast('Проверяю DNS и правила, затем запускаю Core…');
   const body='action=1&subscription='+encodeURIComponent(value)+'&settings='+encodeURIComponent(settings);
@@ -243,8 +243,8 @@ $('routerModeToggle').onclick=async()=>{
  finally{button.disabled=false}
 };
 async function restoreSubscription(){
- try{const r=await fetch('/cgi-bin/subscription-info',{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(d.subscription)$('subscription').value=d.subscription;}catch{}
- // Restore the saved server list and persistent ping results before Core starts.
+ $('subscription').value='';
+ await refreshSubscriptionList();
  await refreshSubscriptionPreview();
 }
 restoreSubscription();
