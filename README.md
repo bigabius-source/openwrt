@@ -29,7 +29,7 @@ Sulfat uses the **official [Hiddify Core](https://github.com/hiddify/hiddify-cor
 
 Sulfat uses Hiddify Core to parse subscription data and build the proxy configuration. The application's input handler explicitly accepts these direct URI schemes:
 
-- **VLESS** — `vless://`
+- **VLESS** — `vless://`, including standard VLESS configurations, **REALITY** security, and **XTLS Vision** flow (`xtls-rprx-vision`); VLESS + REALITY + Vision configurations are supported.
 - **VMess** — `vmess://`
 - **Trojan** — `trojan://`
 - **Shadowsocks** — `ss://`
