@@ -182,3 +182,23 @@ pre{max-height:460px;overflow:auto;margin:17px 0 0;padding:15px;border:1px solid
 .hero-connect .quick-connect-logo{width:58px;height:58px;font-size:38px}
 .hero-connect>b{font-size:11px}
 @media(max-width:760px){.hero-connect .quick-connect-ring{width:66px;height:66px}.hero-connect .quick-connect-logo{width:48px;height:48px;font-size:31px}}
+
+/* Dashboard refinement: compact routing controls and tactile brand mark */
+.brand{appearance:none;width:max-content;max-width:100%;border:0;background:transparent;text-align:left;cursor:pointer;border-radius:15px;transition:transform .16s,filter .16s;padding:2px 10px 26px}
+.brand:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.brand:active{transform:scale(.97)}
+.brand:focus-visible{outline:2px solid #bcaaff;outline-offset:4px}
+.brand-mark{width:46px;height:46px;border-radius:13px;background:linear-gradient(145deg,#d4c8ff 0%,#a58cf4 48%,#765bd1 100%);box-shadow:0 7px 22px #9b80ff38,inset 0 1px 0 #ffffff8c;color:#211936;font-size:28px;font-weight:900;letter-spacing:-2px;text-shadow:0 1px 0 #fff8;transition:box-shadow .18s,transform .18s}
+.brand:hover .brand-mark{box-shadow:0 9px 28px #9b80ff66,inset 0 1px 0 #ffffffa8;transform:rotate(-3deg)}
+.overview-heading{margin-bottom:18px}
+.overview-heading h1{font-size:clamp(25px,2.7vw,34px)}
+.overview-grid-compact{grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);gap:13px}
+.overview-grid-compact .panel-card{padding:20px 22px}
+.overview-grid-compact .status-card h2{margin-top:10px;font-size:23px}
+.dashboard-mode-card h2{margin:12px 0 7px;font-size:20px}
+.dashboard-mode-card .router-check-note{margin-top:12px}
+.dashboard-mode-card .button{margin-top:12px}
+.update-progress-paused .update-progress-track span{animation:none;transform:translateX(0);width:100%;opacity:.45}
+.update-progress-error .update-progress-track span{animation:none;transform:translateX(0);width:100%;background:var(--red)}
+.update-reload{margin-top:3px;padding:9px 10px;text-align:center}
+@media(max-width:760px){.overview-grid-compact{grid-template-columns:1fr}.overview-grid-compact .panel-card{padding:18px}.brand{display:none}}
