@@ -1,0 +1,73 @@
+name: Sulfat i18n test
+on:
+  push:
+    branches: [i18n-test]
+  pull_request:
+    branches: [i18n-test]
+  workflow_dispatch:
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check JavaScript syntax
+        run: |
+          node --check www/i18n.js
+          node --check www/app.js
+          node --check www/diagnostics.js
+      - name: Check shell syntax
+        run: sh -n install.sh update-panel.sh update-i18n-test.sh www/cgi-bin/language
+      - name: Verify translation assets are wired
+        run: |
+          grep -q '/i18n.js' www/index.html
+          grep -q '/i18n.css' www/index.html
+          grep -q 'cgi-bin/language' install.sh
+          grep -q 'i18n.js' update-panel.sh
+          grep -q 'i18n.css' update-panel.sh
+          grep -q 'chmod 0755.*cgi-bin' install.sh
+          grep -q 'chmod 0755.*language' update-panel.sh
+      - name: Verify persistent language storage and supported locales
+        run: |
+          grep -q 'FILE=/etc/sulfat/language' www/cgi-bin/language
+          grep -q 'en|ru|fa|zh' www/cgi-bin/language
+          grep -q 'value="en"' www/index.html
+          grep -q 'value="ru"' www/index.html
+          grep -q 'value="fa"' www/index.html
+          grep -q 'value="zh"' www/index.html
+          grep -q 'Object.assign(dict.en' www/i18n.js
+          grep -q 'Object.assign(dict.fa' www/i18n.js
+          grep -q 'Object.assign(dict.zh' www/i18n.js
+      - name: Check default language, dynamic translations, and RTL layout
+        run: |
+          grep -q '<html lang="en">' www/index.html
+          ! grep -Fq '\n' www/index.html
+          grep -Fq 'match(/^(\d+) серверов$/' www/i18n.js
+          grep -q 'document.documentElement.dir=lang===.fa.?.rtl.' www/i18n.js
+          grep -q 'html\[dir="rtl"\] .sidebar' www/i18n.css
+          grep -q 'html\[dir="rtl"\] .workspace' www/i18n.css
+          grep -q 'command -v apk' install.sh
+          grep -q 'apk add jq' install.sh
+      - name: Verify every static Russian label has a translation key
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('www/index.html', 'utf8');
+          const source = fs.readFileSync('www/i18n.js', 'utf8');
+          const values = [];
+          for (const match of html.matchAll(/>([^<>]+)</g)) values.push(match[1].trim());
+          for (const match of html.matchAll(/(?:placeholder|aria-label|title)="([^"]+)"/g)) values.push(match[1]);
+          const hasKey = value => source.includes(JSON.stringify(value) + ':') ||
+            source.includes("'" + value.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "':");
+          const missing = [...new Set(values)].filter(value =>
+            /[А-Яа-яЁё]/.test(value) && !hasKey(value));
+          if (missing.length) {
+            console.error('Missing translation keys:', missing);
+            process.exit(1);
+          }
+          console.log('All static Russian labels and supported attributes have translation keys.');
+          NODE
+      - name: Ensure test installers use only the test branch
+        run: |
+          grep -q 'REPO_BRANCH="i18n-test"' install.sh
+          grep -q 'openwrt/i18n-test' update-panel.sh
+          grep -q 'openwrt/i18n-test/install.sh' install.sh
