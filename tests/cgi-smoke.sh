@@ -88,7 +88,7 @@ case "$parent" in *www/cgi-bin/start*) [ "${1:-}" = 20 ] && exit 0;; esac
 exec /bin/sleep "$@"
 EOF
 chmod 0755 "$APP/fakebin/sleep"
-grep -q 'sleep 20' "$ROOT/www/cgi-bin/start"
+! grep -q 'sleep 20' "$ROOT/www/cgi-bin/start"
 EXPECTED='https://example.com/sub?token=abc+/='
 SETTINGS='{"remote-dns-address":"https://1.1.1.1/dns-query","direct-dns-address":"1.1.1.1","route-rule":{"rules":[{"list_order":10,"enabled":true,"name":"RU Direct","outbound":"direct","rule_set":["https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geosite-ru.srs","https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geoip-ru.srs"]}]}}'
 PAYLOAD="$(EXPECTED="$EXPECTED" SETTINGS="$SETTINGS" python3 -c 'import base64,os,urllib.parse; print(urllib.parse.urlencode({"subscription":os.environ["EXPECTED"],"settings":os.environ["SETTINGS"]}))')"
