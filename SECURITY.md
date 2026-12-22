@@ -11,6 +11,6 @@ Open a private GitHub security advisory for this repository if private vulnerabi
 
 ## Deployment precautions
 
-Sulfat is experimental. The current panel uses HTTP on the LAN, which does not encrypt credentials or traffic. Never expose the panel port to the public internet. Keep Core control endpoints on loopback, protect router SSH access, and redact subscription URLs and authentication data from diagnostic output.
+Sulfat is experimental. The current panel uses HTTP on the LAN and currently has no login/password. Anyone who can reach the panel port can access it, and HTTP does not encrypt traffic. Never expose the panel port to the public internet. Use only on a trusted, isolated LAN until authentication and HTTPS are implemented. Keep Core control endpoints on loopback, protect router SSH access, and redact subscription URLs and authentication data from diagnostic output.
 
 Please allow maintainers reasonable time to investigate and prepare a fix before public disclosure.
