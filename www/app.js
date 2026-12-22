@@ -116,6 +116,36 @@ async function refresh(){
 }
 function lines(id){return $(id).value.split(/[\r\n,]+/).map(x=>x.trim()).filter(Boolean)}
 function selectedDns(selectId,customId){return $(selectId).value==='custom'?$(customId).value.trim():$(selectId).value}
+let connectionPolicy={mode:'auto',outbound:'',interval:'5m'};
+async function saveConnectionPolicy(patch){
+ const next={...connectionPolicy,...patch};
+ const response=await fetch('/cgi-bin/connection-mode',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(next),credentials:'same-origin'});
+ const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||'Не удалось сохранить режим');
+ connectionPolicy=next;
+ const mode=$('connectionMode');if(mode)mode.value=next.mode;
+ const interval=$('pingInterval');if(interval)interval.value=next.interval;
+ if(next.mode==='auto'&&!result.applied&&$('quickConnect').dataset.running==='true')toast('Режим сохранён; Core применит его после готовности API.');
+ return result;
+}
+async function restoreConnectionPolicy(){
+ try{
+  const response=await fetch('/cgi-bin/connection-mode',{credentials:'same-origin',cache:'no-store'});
+  if(!response.ok)return;
+  const saved=await response.json();
+  connectionPolicy={mode:['auto','manual','round_robin'].includes(saved.mode)?saved.mode:'auto',outbound:saved.outbound||'',interval:['1m','3m','5m','10m','15m'].includes(saved.interval)?saved.interval:'5m'};
+  $('connectionMode').value=connectionPolicy.mode;
+  $('pingInterval').value=connectionPolicy.interval;
+ }catch(error){/* Defaults remain available if persistent settings cannot be read. */}
+}
+$('connectionMode').onchange=async()=>{
+ const mode=$('connectionMode').value;
+ try{await saveConnectionPolicy({mode});toast(mode==='auto'?'Автовыбор самого быстрого сервера включён':mode==='round_robin'?'Round Robin включён':'Ручной режим включён');}
+ catch(error){$('connectionMode').value=connectionPolicy.mode;toast(error.message);}
+};
+$('pingInterval').onchange=async()=>{
+ try{await saveConnectionPolicy({interval:$('pingInterval').value});toast('Интервал проверки сохранён на роутере. Переподключи Sulfat, чтобы Core применил его.');}
+ catch(error){$('pingInterval').value=connectionPolicy.interval;toast(error.message);}
+};
 function makeSettings(){
  const remote=selectedDns('remoteDns','remoteDnsCustom');
  let direct=selectedDns('directDns','directDnsCustom');
@@ -131,7 +161,7 @@ function makeSettings(){
   {list_order:10,enabled:true,name:'RU Direct',outbound:'direct',rule_set:['https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geosite-ru.srs','https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geoip-ru.srs']},
   {list_order:20,enabled:true,name:'Sulfat — вручную напрямую',outbound:'direct',domain_suffixes:directDomains,ip_cidrs:directIps}
  ].filter(rule=>rule.rule_set?.length||rule.domain_suffixes?.length||rule.ip_cidrs?.length);
- return {'remote-dns-address':remote,'direct-dns-address':direct,'remote-dns-domain-strategy':'prefer_ipv4','direct-dns-domain-strategy':'prefer_ipv4','route-rule':{rules}};
+ return {'remote-dns-address':remote,'direct-dns-address':direct,'remote-dns-domain-strategy':'prefer_ipv4','direct-dns-domain-strategy':'prefer_ipv4','experimental':{monitoring:{interval:$('pingInterval')?.value||connectionPolicy.interval||'5m'}},'route-rule':{rules}};
 }
 $('remoteDns').onchange=()=>{$('remoteDnsCustom').hidden=$('remoteDns').value!=='custom'};
 $('directDns').onchange=()=>{$('directDnsCustom').hidden=$('directDns').value!=='custom'};
@@ -227,7 +257,7 @@ $('testAll').onclick=async()=>{try{const state=await api('status');if(state?.pro
 $('servers').addEventListener('click',async e=>{
  const server=e.target.closest('[data-outbound]'),test=e.target.closest('[data-test-group]');
  try{
-  if(server){const state=await api('status');if(!state?.proxies){toast('Для выбора сервера сначала подключи Core');return}await api('select',{groupTag:server.dataset.group,outboundTag:server.dataset.outbound});toast('Сервер выбран');refresh()}
+  if(server){const state=await api('status');if(!state?.proxies){toast('Для выбора сервера сначала подключи Core');return}await saveConnectionPolicy({mode:'manual',outbound:server.dataset.outbound});toast('Сервер закреплён вручную');refresh()}
   else if(test){const state=await api('status');if(state?.proxies){await api('urltest',{tag:test.dataset.testGroup});toast('Проверка задержки запущена');setTimeout(refresh,1200)}else{await refreshSubscriptionPreview();toast('Проверка доступности завершена')}}
  }catch(err){toast(err.message)}
 });
@@ -299,7 +329,7 @@ async function restorePanelSettings(){
   };
   setDns('remoteDns','remoteDnsCustom',settings['remote-dns-address']);
   setDns('directDns','directDnsCustom',settings['direct-dns-address']==='1.1.1.1'?'local':settings['direct-dns-address']);
-  const rules=settings['route-rule']?.rules||[];
+  const savedInterval=settings.experimental?.monitoring?.interval;if(savedInterval&&['1m','3m','5m','10m','15m'].includes(savedInterval))$('pingInterval').value=savedInterval;\n  const rules=settings['route-rule']?.rules||[];
   const proxy=rules.find(rule=>rule.name==='Sulfat — вручную через прокси');
   const direct=rules.find(rule=>rule.name==='Sulfat — вручную напрямую');
   $('proxyDomains').value=(proxy?.domain_suffixes||[]).join('\n');
@@ -310,4 +340,4 @@ async function restorePanelSettings(){
 }
 const refreshLogsButton=$('refreshLogs');if(refreshLogsButton)refreshLogsButton.onclick=refresh;
 activateView('overview');
-restorePanelSettings();
+restorePanelSettings();\nrestoreConnectionPolicy();
