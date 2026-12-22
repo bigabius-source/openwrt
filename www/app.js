@@ -199,7 +199,7 @@ async function connectNow(){
    const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||'Не удалось отключить Sulfat');
    toast('Sulfat отключён');await refresh();return;
   }
-  const value=selectedSubscriptionUrl||$('subscription').value.trim();
+  const value=$('subscription').value.trim()||selectedSubscriptionUrl;
   if(!value){toast('Сначала выбери сохранённую подписку ниже или добавь новую');activateView('connection');return}
   const settings=JSON.stringify(makeSettings());
   toast('Проверяю DNS и правила, затем запускаю Core…');
