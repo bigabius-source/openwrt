@@ -25,7 +25,7 @@ for dir in "$PERSIST_DIR"/catalog/*; do
  [ -n "$name" ] || name="Подписка $id"
  name="$(escape_name "$name")"
  if ! jq -e 'type=="object" and ((.outbounds|type)=="array" or (.endpoints|type)=="array")' "$dir/parsed.json" >/dev/null 2>&1; then
-  echo "Invalid parsed profile: $id" >&2
+  echo "Invalid parsed profile: $id; file=$dir/parsed.json; bytes=$(wc -c < "$dir/parsed.json" 2>/dev/null || echo 0); content=$(cat "$dir/parsed.json" 2>/dev/null || true)" >&2
   exit 1
  fi
  jq -c --arg id "$id" --arg name "$name" '
