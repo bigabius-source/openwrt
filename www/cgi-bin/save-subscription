@@ -58,6 +58,7 @@ PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
 mkdir -p "$PERSIST_DIR" || { echo '{"error":"Не удалось создать постоянное хранилище подписки."}'; exit 0; }
 chmod 0700 "${PERSIST_DIR%/*}" "$PERSIST_DIR" 2>/dev/null || true
 printf '%s\n' "$subscription" > "$APP/subscription-source.txt"
+printf '%s\n' "$subscription" > "$APP/subscription.txt"
 cp "$APP/subscription-prefetch.txt" "$APP/subscription-cache.txt"
 cp "$APP/subscription-prefetch-parsed.json" "$APP/subscription-cache-parsed.json"
 cp "$APP/subscription-prefetch-time.txt" "$APP/subscription-cache-time.txt"
