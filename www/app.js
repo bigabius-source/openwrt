@@ -339,6 +339,26 @@ async function restorePanelSettings(){
   $('directIps').value=(direct?.ip_cidrs||[]).join('\n');
  }catch(error){/* Settings are optional until the first successful profile start. */}
 }
+
+async function runSulfatManagement(action){
+ const update=action==='update';
+ const button=$(update?'updateSulfat':'removeSulfat'),status=$('sulfatManagementStatus');
+ if(!update&&!confirm('Полностью удалить Sulfat? Будут удалены подписки, кэш и настройки Sulfat. Настройки сети OpenWrt, LAN и WireGuard останутся нетронутыми.'))return;
+ button.disabled=true;
+ if(status)status.textContent=update?'Загружаю обновление Sulfat…':'Готовлю удаление Sulfat…';
+ try{
+  const endpoint=update?'/cgi-bin/system-update':'/cgi-bin/remove-sulfat';
+  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1',credentials:'same-origin'});
+  const result=await response.json();
+  if(!response.ok||result.error)throw new Error(result.error||'Не удалось выполнить действие');
+  if(status)status.textContent=result.message|| (update?'Обновление запущено.':'Удаление запущено.');
+  toast(result.message||(update?'Обновление Sulfat запущено':'Удаление Sulfat запущено'));
+  if(!update){$('removeSulfat').disabled=true;$('updateSulfat').disabled=true;}
+ }catch(error){if(status)status.textContent=error.message;toast(error.message);button.disabled=false;}
+}
+$('updateSulfat').onclick=()=>runSulfatManagement('update');
+$('removeSulfat').onclick=()=>runSulfatManagement('remove');
+
 const refreshLogsButton=$('refreshLogs');if(refreshLogsButton)refreshLogsButton.onclick=refresh;
 activateView('overview');
 restorePanelSettings();
