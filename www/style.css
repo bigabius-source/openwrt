@@ -26,6 +26,12 @@ button:disabled{opacity:.55;cursor:wait}
 .sidebar-action-danger:hover{background:#301c24;border-color:#8a4553}
 .sidebar-action:disabled{opacity:.55;cursor:wait}
 .sidebar-action-status{color:var(--muted);font-size:10px;line-height:1.45}
+.update-progress{display:grid;gap:7px;margin-top:9px}
+.update-progress[hidden]{display:none}
+.update-progress-track{height:5px;overflow:hidden;border-radius:99px;background:rgba(255,255,255,.1)}
+.update-progress-track span{display:block;width:38%;height:100%;border-radius:99px;background:var(--accent,#ad91ff);animation:update-sweep 1.25s ease-in-out infinite alternate}
+.update-progress small{color:var(--muted);font-size:10px;line-height:1.45}
+@keyframes update-sweep{from{transform:translateX(-5%)}to{transform:translateX(175%)}}
 .sidebar-bottom{margin-top:auto;padding:14px 12px;border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;gap:10px;background:#111722}
 .runtime-indicator,.path-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 12px #55d6a055;flex:none}
 .sidebar-bottom b,.sidebar-bottom small{display:block}
