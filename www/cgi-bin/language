@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+FILE=/etc/sulfat/language
+mkdir -p /etc/sulfat
+chmod 0700 /etc/sulfat
+printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+method="${REQUEST_METHOD:-GET}"
+if [ "$method" = GET ]; then
+  lang="$(cat "$FILE" 2>/dev/null || true)"
+  case "$lang" in en|ru|fa|zh) ;; *) lang=en;; esac
+  printf '{"language":"%s"}\n' "$lang"
+  exit 0
+fi
+[ "$method" = POST ] || { printf '{"error":"Method not allowed"}\n'; exit 0; }
+body="$(dd bs=1 count="${CONTENT_LENGTH:-0}" 2>/dev/null || true)"
+lang="$(printf '%s' "$body" | jq -r '.language // empty' 2>/dev/null || true)"
+case "$lang" in en|ru|fa|zh) ;; *) printf '{"error":"Unsupported language"}\n'; exit 0;; esac
+tmp="$FILE.$$"
+printf '%s\n' "$lang" > "$tmp"
+chmod 0600 "$tmp"
+mv "$tmp" "$FILE"
+printf '{"language":"%s","saved":true}\n' "$lang"
