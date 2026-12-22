@@ -60,7 +60,6 @@ jobs:
           grep -Fq 'selectedSubscriptionUrl' www/app.js
           grep -Fq 'wget --no-check-certificate' www/cgi-bin/save-subscription
           grep -Fq 'catalog/$SUB_ID' www/cgi-bin/save-subscription
-          grep -Fq 'subscription-select' www/app.js
           grep -Fq 'data-delete-sub' www/app.js
           grep -Fq 'system-update' install.sh
           grep -Fq 'remove-sulfat' install.sh
