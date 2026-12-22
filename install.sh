@@ -221,7 +221,7 @@ cat > /etc/init.d/sulfat-router <<'SULFAT_INIT'
 START=99
 STOP=10
 start() {
-  [ -s /etc/sulfat/router-mode.enabled ] || return 0
+  [ -s /etc/sulfat/router-mode.enabled ] && [ ! -s /etc/sulfat/router-mode.disabled ] || return 0
   (
     echo "[$(date)] Sulfat transparent mode boot restore started"
     sleep 25
