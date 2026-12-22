@@ -37,6 +37,16 @@ jobs:
           grep -q 'Object.assign(dict.en' www/i18n.js
           grep -q 'Object.assign(dict.fa' www/i18n.js
           grep -q 'Object.assign(dict.zh' www/i18n.js
+      - name: Check default language, dynamic translations, and RTL layout
+        run: |
+          grep -q '<html lang="en">' www/index.html
+          ! grep -Fq '\\n' www/index.html
+          grep -Fq 'match(/^(\\d+) серверов$/' www/i18n.js
+          grep -q 'document.documentElement.dir=lang===.fa.?.rtl.' www/i18n.js
+          grep -q 'html\[dir="rtl"\] .sidebar' www/i18n.css
+          grep -q 'html\[dir="rtl"\] .workspace' www/i18n.css
+          grep -q 'command -v apk' install.sh
+          grep -q 'apk add jq' install.sh
       - name: Ensure test installers use only the test branch
         run: |
           grep -q 'REPO_BRANCH="i18n-test"' install.sh
