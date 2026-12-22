@@ -108,7 +108,7 @@ grep -q 'parse' "$APP/parse-args.txt"
 grep -q 'subscription-content.candidate.txt' "$APP/parse-args.txt"
 grep -q 'vless://relay-test' "$APP/parse-input-snapshot.txt"
 [ ! -e "$APP/subscription-content.candidate.txt" ]
-grep -q 'subscription-parsed.json' "$APP/build-args.txt"
+grep -q 'server-pool.json' "$APP/build-args.txt"
 grep -q '"ok":true' /tmp/sulfat-start-response.txt
 [ "$(cat "$APP/subscription.txt")" = "$EXPECTED" ]
 [ "$(cat "$APP/settings.json")" = "$SETTINGS" ]
