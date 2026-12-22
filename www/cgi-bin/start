@@ -57,14 +57,24 @@ esac
 umask 077
 printf '%s\n' "$subscription" > "$APP/subscription.candidate.txt"
 printf '%s' "$settings" > "$APP/settings.candidate.json"
-# A subscription URL is a source, not a config file: download its actual profile before parsing.
+# Reuse the parsed catalog entry first: starting Core must not download the same subscription again.
 PARSE_INPUT="$APP/subscription.candidate.txt"
 PARSED_FROM_PREFETCH=0
+CATALOG_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}/catalog"
+SAVED_ENTRY=""
+for catalog_entry in "$CATALOG_DIR"/*; do
+  [ -s "$catalog_entry/source.txt" ] && [ "$(cat "$catalog_entry/source.txt")" = "$subscription" ] && [ -s "$catalog_entry/parsed.json" ] || continue
+  SAVED_ENTRY="$catalog_entry"
+  break
+done
 case "$subscription" in
   http://*|https://*)
     PARSE_INPUT="$APP/subscription-content.candidate.txt"
-    # A profile downloaded and parsed when the URL was saved is reused immediately.
-    if [ -s "$APP/subscription-prefetch.txt" ] &&
+    if [ -n "$SAVED_ENTRY" ]; then
+      [ ! -s "$SAVED_ENTRY/cache.txt" ] || cp "$SAVED_ENTRY/cache.txt" "$PARSE_INPUT"
+      cp "$SAVED_ENTRY/parsed.json" "$APP/subscription-parsed.json"
+      PARSED_FROM_PREFETCH=1
+    elif [ -s "$APP/subscription-prefetch.txt" ] &&
        [ -s "$APP/subscription-prefetch-source.txt" ] &&
        [ "$(cat "$APP/subscription-prefetch-source.txt")" = "$subscription" ] &&
        [ -s "$APP/subscription-prefetch-parsed.json" ]; then
@@ -82,6 +92,12 @@ case "$subscription" in
         echo '{"error":"Сервер подписки вернул пустой ответ. Старое подключение не тронуто."}'
         exit 0
       fi
+    fi
+    ;;
+  *)
+    if [ -n "$SAVED_ENTRY" ]; then
+      cp "$SAVED_ENTRY/parsed.json" "$APP/subscription-parsed.json"
+      PARSED_FROM_PREFETCH=1
     fi
     ;;
 esac
