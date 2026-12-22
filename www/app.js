@@ -170,7 +170,7 @@ let pendingSavedSubscription=null;
 async function saveSubscriptionValue(value,quiet=false){
  value=String(value||'').trim();if(!value)throw new Error('Вставь ссылку подписки');
  const r=await fetch('/cgi-bin/save-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&subscription='+encodeURIComponent(value),credentials:'same-origin'});
- const out=await r.json();if(!r.ok||out.error)throw new Error((out.error||'Не удалось сохранить ссылку')+(out.details?'\\nПодробности: '+out.details:''));
+ const out=await r.json();if(!r.ok||out.error)throw new Error((out.error||'Не удалось сохранить ссылку')+(out.details?'\nПодробности: '+out.details:''));
  $('subscription').value='';
  if(out.active)selectedSubscriptionUrl=value;
  if(out.id){
