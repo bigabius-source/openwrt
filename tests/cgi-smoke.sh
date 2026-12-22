@@ -175,6 +175,14 @@ grep -q '"ok":true' /tmp/sulfat-stop-response.txt
 BRIDGE_PID="$(cat "$APP/grpcweb.pid" 2>/dev/null || true)"
 case "$BRIDGE_PID" in ''|*[!0-9]*) ;; *) kill "$BRIDGE_PID" 2>/dev/null || true;; esac
 grep -q "SIGINT requested" "$APP/stop-api.log"
+# Subscription selection accepts generated 16-character hexadecimal catalog IDs and the body action marker.
+mkdir -p "$SULFAT_PERSIST_DIR/catalog/abcdef0123456789"
+printf '%s\\n' 'https://example.com/selected' > "$SULFAT_PERSIST_DIR/catalog/abcdef0123456789/source.txt"
+printf '%s\\n' 'vless://cached-node' > "$SULFAT_PERSIST_DIR/catalog/abcdef0123456789/cache.txt"
+printf '%s\\n' '{"outbounds":[{"tag":"cached-node"}]}' > "$SULFAT_PERSIST_DIR/catalog/abcdef0123456789/parsed.json"
+printf 'action=1&id=abcdef0123456789' | REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 CONTENT_LENGTH=28 sh "$ROOT/www/cgi-bin/subscription-select" > /tmp/sulfat-select-response.txt
+grep -q '"selected":true' /tmp/sulfat-select-response.txt
+[ "$(cat "$SULFAT_PERSIST_DIR/active-id.txt")" = "abcdef0123456789" ]
 sh "$ROOT/www/cgi-bin/router-check" | sed '1,3d' > /tmp/sulfat-router-check.json
 python3 - <<'PY'
 import json
