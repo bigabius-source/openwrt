@@ -46,7 +46,7 @@ Connect to the router over SSH and run as root:
 wget -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh && sh /tmp/sulfat-router-install.sh
 ```
 
-The installer downloads the runtime and panel into `/tmp/sulfat-router`, checks the Hiddify Core archive checksum, and prints the panel address when startup completes. Because `/tmp` is cleared on reboot, an enabled boot service automatically downloads and starts the panel and Core again. Internet access to GitHub is required during boot. Saved subscriptions and the transparent-mode preference are kept under `/etc/sulfat`; the panel itself is not stored permanently.
+The installer first stages the Core and all panel files in a temporary directory, verifies the Core SHA-256 and archive, and only then replaces the active runtime. It tries the official Hiddify release and a pinned Sulfat mirror for Core, and uses raw GitHub with jsDelivr as a fallback for repository files. If staging fails, the existing panel is left in place. Because `/tmp` is cleared on reboot, an enabled boot service tries both raw GitHub and jsDelivr to restore the panel and Core. At least one reachable download route is still required during installation and boot. Saved subscriptions and the transparent-mode preference are kept under `/etc/sulfat`; the panel itself is not stored permanently.
 
 To update the panel/runtime using the dedicated updater:
 
