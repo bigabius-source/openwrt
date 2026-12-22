@@ -1,0 +1,19 @@
+#!/bin/sh
+APP=/tmp/sulfat-router
+PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
+printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+escape_json(){ printf '%s' "$1" | tr -d '\000-\011\013-\037\177' | sed 's/\\/\\\\/g; s/"/\\"/g; s/\r//g; s/\n/ /g'; }
+active="$(cat "$PERSIST_DIR/active-id.txt" 2>/dev/null || true)"
+printf '{"active":"%s","items":[' "$(escape_json "$active")"
+first=1
+for dir in "$PERSIST_DIR"/catalog/*; do
+ [ -d "$dir" ] && [ -s "$dir/source.txt" ] || continue
+ id="${dir##*/}"
+ url="$(cat "$dir/source.txt")"
+ host="$(printf '%s' "$url" | sed -n 's#^[a-zA-Z]*://\([^/]*\).*#\1#p')"
+ [ -n "$host" ] || host="Подписка $id"
+ [ "$first" -eq 1 ] || printf ','
+ first=0
+ printf '{"id":"%s","name":"%s","url":"%s","active":%s}' "$id" "$(escape_json "$host")" "$(escape_json "$url")" "$([ "$id" = "$active" ] && echo true || echo false)"
+done
+printf ']}\n'
