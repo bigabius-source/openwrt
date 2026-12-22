@@ -85,6 +85,8 @@ async function refresh(){
  }
  if(local){
   $('state').textContent=running?(apiStarted?'Core работает':'Core запущен · API проверяется'):'Core остановлен';
+  $('quickConnect').classList.toggle('connected',running&&apiStarted);
+  $('quickConnectLabel').textContent=running&&apiStarted?'Подключено':'Подключить';
   $('connectionPill').classList.toggle('online',running&&apiStarted);
   $('connectionPill').classList.toggle('degraded',degraded);
   $('connectionPill').classList.toggle('offline',!processAlive);
@@ -93,6 +95,7 @@ async function refresh(){
   $('coreMessage').textContent=running?'Core API подтвердил состояние STARTED':degraded?'Процесс Core жив. API сообщает '+(apiState||'неизвестное состояние')+(apiError?' · '+apiError:'')+'. Процесс не остановлен.':'Основной процесс Hiddify Core не запущен';
   $('process').textContent=processAlive?'Активен':'Нет';
  }else{
+  $('quickConnect').classList.remove('connected');$('quickConnectLabel').textContent='Подключить';
   $('state').textContent='Ошибка проверки состояния';
   $('connectionPill').classList.remove('online','degraded');$('connectionPill').classList.add('offline');
   $('coreState').textContent='Состояние неизвестно';
@@ -124,29 +127,50 @@ function makeSettings(){
 }
 $('remoteDns').onchange=()=>{$('remoteDnsCustom').hidden=$('remoteDns').value!=='custom'};
 $('directDns').onchange=()=>{$('directDnsCustom').hidden=$('directDns').value!=='custom'};
-$('saveSubscription').onclick=async()=>{
- const value=$('subscription').value.trim();if(!value){toast('Сначала вставь ссылку подписки');return}
+async function saveSubscriptionValue(value,quiet=false){
+ value=String(value||'').trim();if(!value)throw new Error('Вставь ссылку подписки');
+ const r=await fetch('/cgi-bin/save-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&subscription='+encodeURIComponent(value),credentials:'same-origin'});
+ const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось сохранить ссылку');
+ $('subscription').value=value;
+ if(!quiet)toast('Подписка загружена, сохранена и выбрана');
+ await refreshSubscriptionList();
+ await refreshSubscriptionPreview();
+ return out;
+}
+async function refreshSubscriptionList(){
+ const root=$('subscriptionList');if(!root)return;
  try{
-  const r=await fetch('/cgi-bin/save-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&subscription='+encodeURIComponent(value),credentials:'same-origin'});
-  const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось сохранить ссылку');
-  toast(out.prefetched?'Подписка загружена, сохранена и проверяется':'Ссылка сохранена');await refreshSubscriptionPreview();
- }catch(e){toast(e.message)}
-};
-$('start').onclick=async()=>{
- const value=$('subscription').value.trim();if(!value){toast('Сначала добавь ссылку подписки');return}
+  const response=await fetch('/cgi-bin/subscription-list',{credentials:'same-origin',cache:'no-store'});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const data=await response.json(),items=Array.isArray(data.items)?data.items:[];
+  if(!items.length){root.innerHTML='<p class="muted">Пока нет сохранённых подписок. Добавь первую ссылку выше.</p>';return}
+  root.innerHTML=items.map(item=>'<div class="subscription-entry '+(item.active?'active':'')+'"><div class="subscription-entry-info"><b>'+esc(item.name)+'</b><small>'+(item.active?'● Активная подписка':'Сохранена')+' · '+esc(item.id)+'</small></div><div class="subscription-entry-actions"><button class="button button-quiet" data-use-sub="'+esc(item.id)+'" data-url="'+esc(item.url)+'">'+(item.active?'Выбрана':'Использовать')+'</button><button class="button button-danger-quiet" data-delete-sub="'+esc(item.id)+'">Удалить</button></div></div>').join('');
+ }catch(error){root.innerHTML='<p class="muted">Не удалось загрузить список: '+esc(error.message)+'</p>'}
+}
+$('saveSubscription').onclick=async()=>{try{await saveSubscriptionValue($('subscription').value)}catch(e){toast(e.message)}};
+$('subscriptionList').addEventListener('click',async event=>{
+ const use=event.target.closest('[data-use-sub]'),del=event.target.closest('[data-delete-sub]');
+ if(use){try{await saveSubscriptionValue(use.dataset.url,true);toast('Подписка выбрана. Нажми «Подключить», чтобы переключить Core.')}catch(e){toast(e.message)}}
+ if(del){const id=del.dataset.deleteSub;if(!confirm('Удалить эту подписку? Остальные подписки останутся.'))return;
+  try{const r=await fetch('/cgi-bin/delete-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&id='+encodeURIComponent(id),credentials:'same-origin'});const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Не удалось удалить подписку');toast(d.message||'Подписка удалена');await refreshSubscriptionList();await refreshSubscriptionPreview();const list=await (await fetch('/cgi-bin/subscription-list',{cache:'no-store'})).json();const active=list.items?.find(x=>x.active);$('subscription').value=active?.url||'';refresh();}catch(e){toast(e.message)}
+ }
+});
+async function connectNow(){
+ const value=$('subscription').value.trim();if(!value){toast('Сначала выбери или добавь подписку');activateView('connection');return}
  try{
   const settings=JSON.stringify(makeSettings());
   toast('Проверяю DNS и правила, затем запускаю Core…');
-  const enc=v=>encodeURIComponent(v);
-  const body='action=1&subscription='+enc(value)+'&settings='+enc(settings);
+  const body='action=1&subscription='+encodeURIComponent(value)+'&settings='+encodeURIComponent(settings);
   const r=await fetch('/cgi-bin/start',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body,credentials:'same-origin'});
   const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось запустить Core');
-  toast(out.api_ready===false?'Процесс Core запущен, API ещё проверяет готовность. Он не остановлен.':'Настройки проверены, Core запускается');setTimeout(refresh,1800)
+  toast(out.api_ready===false?'Core запущен, API ещё проверяет готовность.':'Sulfat подключается');setTimeout(refresh,1800)
  }catch(e){toast(e.message);refresh()}
-};
+}
+$('start').onclick=connectNow;
+$('quickConnect').onclick=connectNow;
 $('stop').onclick=async()=>{try{const r=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось остановить Core');toast('Core остановлен');refresh()}catch(e){toast(e.message)}};
 $('refresh').onclick=refresh;
-$('deleteSubscription').onclick=async()=>{if(!confirm('Удалить подписку и кэш? Текущий Core будет остановлен.'))return;try{const r=await fetch('/cgi-bin/delete-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1',credentials:'same-origin'});const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Ошибка удаления');$('subscription').value='';$('servers').innerHTML='<p class="muted">Подписка удалена. Добавь новую ссылку.</p>';toast('Подписка и кэш удалены');refresh()}catch(e){toast(e.message)}};
+$('deleteSubscription').onclick=async()=>{const active=await (await fetch('/cgi-bin/subscription-list',{cache:'no-store'})).json().catch(()=>({items:[]}));const current=active.items?.find(x=>x.active);if(!current){toast('Нет активной подписки');return}if(!confirm('Удалить активную подписку? Остальные останутся.'))return;try{const r=await fetch('/cgi-bin/delete-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&id='+encodeURIComponent(current.id),credentials:'same-origin'});const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Ошибка удаления');toast(d.message||'Подписка удалена');$('subscription').value='';await refreshSubscriptionList();const list=await (await fetch('/cgi-bin/subscription-list',{cache:'no-store'})).json();const next=list.items?.find(x=>x.active);$('subscription').value=next?.url||'';await refreshSubscriptionPreview();refresh()}catch(e){toast(e.message)}};
 $('testAll').onclick=async()=>{try{const state=await api('status');if(state?.proxies){toast('Проверяю задержку через Core…');await api('urltest',{tag:'select'});setTimeout(refresh,1000)}else{toast('Проверяю доступность серверов…');await refreshSubscriptionPreview()}}catch(e){toast(e.message);await refreshSubscriptionPreview()}};
 $('servers').addEventListener('click',async e=>{
  const server=e.target.closest('[data-outbound]'),test=e.target.closest('[data-test-group]');
@@ -181,6 +205,7 @@ async function restoreSubscription(){
  await refreshSubscriptionPreview();
 }
 restoreSubscription();
+refreshSubscriptionList();
 refresh();
 setInterval(refresh,5000);
 
