@@ -19,6 +19,13 @@ button:disabled{opacity:.55;cursor:wait}
 .nav-item:hover{background:#171e2b;color:var(--text)}
 .nav-item.active{background:#211e35;border-color:#393153;color:#e8e1ff}
 .nav-icon{width:19px;text-align:center;color:#a99aeb;font-size:17px}
+.sidebar-tools{margin-top:20px;display:grid;gap:8px}
+.sidebar-action{width:100%;padding:10px 11px;border:1px solid #343d50;border-radius:9px;background:#171e2b;color:#dce3ef;text-align:left;font-size:12px;font-weight:650;cursor:pointer}
+.sidebar-action:hover{background:#202a3a;border-color:#596783}
+.sidebar-action-danger{color:#f0a4ad;border-color:#59333d;background:#21171d}
+.sidebar-action-danger:hover{background:#301c24;border-color:#8a4553}
+.sidebar-action:disabled{opacity:.55;cursor:wait}
+.sidebar-action-status{color:var(--muted);font-size:10px;line-height:1.45}
 .sidebar-bottom{margin-top:auto;padding:14px 12px;border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;gap:10px;background:#111722}
 .runtime-indicator,.path-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 12px #55d6a055;flex:none}
 .sidebar-bottom b,.sidebar-bottom small{display:block}
