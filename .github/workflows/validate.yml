@@ -34,6 +34,19 @@ jobs:
           ! grep -q 'AUTH_USER=sulfat' install.sh
           grep -q 'router-mode.enabled' install.sh
           if grep -R -n 'nohup' install.sh router-runtime.sh www/cgi-bin; then echo 'Unexpected nohup dependency'; exit 1; fi
+      - name: Verify status CGI always returns valid JSON
+        run: |
+          set -eu
+          mkdir -p /tmp/sulfat-router
+          printf 'tab\tcontrol\001quote " slash \\\r\nsecond line\n' > /tmp/sulfat-router/core.log
+          sh www/cgi-bin/status | sed '1,3d' > /tmp/sulfat-status.json
+          python3 - <<'PY'
+          import json
+          status=json.load(open("/tmp/sulfat-status.json"))
+          assert isinstance(status.get("running"), bool)
+          assert "second line" in status.get("logs", "")
+          print("Status CGI JSON escaping verified.")
+          PY
       - name: Test runtime-only router firewall helpers
         run: sh tests/router-runtime-smoke.sh
       - name: Check panel JavaScript and structure
