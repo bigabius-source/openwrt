@@ -129,7 +129,7 @@ if [ "$OLD_RUNNING" -eq 1 ]; then
 fi
 
 cd "$APP"
-"$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
+"${APP}/hiddify-core" -D "${APP}/work" run -c "${CONFIG_ARG}" -d "${APP}/settings.json" --listen 127.0.0.1:17078 </dev/null >> "${APP}/core.log" 2>&1 &
 newpid=$!
 echo "$newpid" > "$APP/core.pid"
 # A live PID is not enough: wait for the loopback Core API to answer.
