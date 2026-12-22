@@ -17,6 +17,6 @@ if printf '%s' "$stop_out" | grep -q '"error"'; then
 fi
 for base in "$APP" "$PERSIST_DIR"; do
  [ -d "$base" ] || continue
- rm -f "$base"/subscription*.txt "$base"/subscription*.json "$base"/subscription*.json.tmp "$base"/subscription-cache* "$base"/subscription-prefetch* "$base"/subscription-parsed.json
+ rm -f "$base"/subscription*.txt "$base"/subscription*.json "$base"/subscription*.json.tmp "$base"/subscription-cache* "$base"/subscription-prefetch* "$base"/subscription-parsed.json "$base"/subscription-ping-cache.txt
 done
 echo '{"ok":true,"deleted":true,"message":"Подписка, разобранный профиль и кэш удалены."}'
