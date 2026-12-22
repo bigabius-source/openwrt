@@ -46,49 +46,44 @@ if ! "$APP/hiddify-core" parse "$TMP" -o "$PARSED" > "$APP/prefetch.log" 2>&1 ||
   echo '{"error":"Не удалось разобрать подписку. Предыдущий кэш не изменён; смотри prefetch.log."}'
   exit 0
 fi
-mv "$TMP" "$APP/subscription-prefetch.txt"
-mv "$PARSED" "$APP/subscription-prefetch-parsed.json"
-# Avoid replacing the active profile underneath a running Core process.
-current_source="$(cat "$APP/subscription-source.txt" 2>/dev/null || true)"
-current_pid="$(cat "$APP/core.pid" 2>/dev/null || true)"
-case "$current_pid" in ''|*[!0-9]*) current_pid="";; esac
-if [ -n "$current_pid" ] && kill -0 "$current_pid" 2>/dev/null && [ "$current_source" != "$subscription" ]; then
-  stop_out="$(SULFAT_INTERNAL_ACTION=1 REQUEST_METHOD=POST CONTENT_LENGTH=8 HTTP_X_SULFAT_ACTION=1 sh "$APP/www/cgi-bin/stop" <<'STOP_ACTION'
-action=1
-STOP_ACTION
-)"
-  if printf '%s' "$stop_out" | grep -q '"error"'; then
-    rm -f "$APP/subscription-prefetch.txt" "$APP/subscription-prefetch-parsed.json"
-    echo '{"error":"Не удалось безопасно остановить прежнее подключение; активная подписка не изменена."}'
-    exit 0
-  fi
-fi
-printf '%s\n' "$subscription" > "$APP/subscription-prefetch-source.txt"
-printf '%s\n' "$subscription" > "$APP/subscription-pending.txt"
-printf '%s\n' "$subscription" > "$APP/subscription-pending-source.txt"
-date +%s > "$APP/subscription-prefetch-time.txt"
-# Persist the source URL and validated raw/parsed profile across reboot and clean reinstall.
+# Store this profile as an independent catalog entry first. A failed or additional
+# subscription must never overwrite the currently active profile.
 PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
-mkdir -p "$PERSIST_DIR" || { echo '{"error":"Не удалось создать постоянное хранилище подписки."}'; exit 0; }
-chmod 0700 "${PERSIST_DIR%/*}" "$PERSIST_DIR" 2>/dev/null || true
-printf '%s\n' "$subscription" > "$APP/subscription-source.txt"
-printf '%s\n' "$subscription" > "$APP/subscription.txt"
-cp "$APP/subscription-prefetch.txt" "$APP/subscription-cache.txt"
-cp "$APP/subscription-prefetch-parsed.json" "$APP/subscription-cache-parsed.json"
-cp "$APP/subscription-prefetch-time.txt" "$APP/subscription-cache-time.txt"
-for f in subscription.txt subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
-  [ ! -s "$APP/$f" ] || { cp "$APP/$f" "$PERSIST_DIR/$f.tmp" && mv "$PERSIST_DIR/$f.tmp" "$PERSIST_DIR/$f" || { echo '{"error":"Не удалось сохранить подписку на постоянный диск."}'; exit 0; }; }
-done
-for stored in "$PERSIST_DIR"/*; do [ ! -f "$stored" ] || chmod 0600 "$stored"; done
-# Keep each saved URL and its validated profile in an independent catalog entry.
+mkdir -p "$PERSIST_DIR/catalog" || { rm -f "$TMP" "$PARSED"; echo '{"error":"Не удалось создать каталог подписок."}'; exit 0; }
 SUB_ID="$(printf '%s' "$subscription" | cksum | awk '{print $1}')"
 CATALOG="$PERSIST_DIR/catalog/$SUB_ID"
-mkdir -p "$CATALOG" || { echo '{"error":"Не удалось создать каталог подписок."}'; exit 0; }
-printf '%s\n' "$subscription" > "$CATALOG/source.txt"
-cp "$APP/subscription-prefetch.txt" "$CATALOG/cache.txt"
-cp "$APP/subscription-prefetch-parsed.json" "$CATALOG/parsed.json"
-cp "$APP/subscription-prefetch-time.txt" "$CATALOG/time.txt"
-printf '%s\n' "$SUB_ID" > "$PERSIST_DIR/active-id.txt"
+mkdir -p "$CATALOG" || { rm -f "$TMP" "$PARSED"; echo '{"error":"Не удалось создать запись подписки."}'; exit 0; }
+printf '%s\\n' "$subscription" > "$CATALOG/source.txt"
+cp "$TMP" "$CATALOG/cache.txt" && cp "$PARSED" "$CATALOG/parsed.json" || {
+  rm -f "$TMP" "$PARSED"; rm -rf "$CATALOG"
+  echo '{"error":"Не удалось сохранить кэш подписки."}'; exit 0;
+}
+date +%s > "$CATALOG/time.txt"
 chmod 0700 "$PERSIST_DIR/catalog" "$CATALOG"
 chmod 0600 "$CATALOG"/*
-echo '{"ok":true,"prefetched":true,"message":"Подписка загружена, разобрана и сохранена в списке."}'
+rm -f "$TMP" "$PARSED"
+# Keep the current active profile untouched. The first saved subscription
+# becomes active automatically; later entries require an explicit Use action.
+ACTIVE="$(cat "$PERSIST_DIR/active-id.txt" 2>/dev/null || true)"
+if [ -z "$ACTIVE" ] || [ ! -s "$PERSIST_DIR/catalog/$ACTIVE/source.txt" ]; then
+  ACTIVE="$SUB_ID"
+  printf '%s\\n' "$ACTIVE" > "$PERSIST_DIR/active-id.txt"
+  cp "$CATALOG/source.txt" "$APP/subscription-source.txt"
+  cp "$CATALOG/source.txt" "$APP/subscription.txt"
+  cp "$CATALOG/source.txt" "$APP/subscription-prefetch-source.txt"
+  cp "$CATALOG/source.txt" "$APP/subscription-pending.txt"
+  cp "$CATALOG/source.txt" "$APP/subscription-pending-source.txt"
+  cp "$CATALOG/cache.txt" "$APP/subscription-cache.txt"
+  cp "$CATALOG/cache.txt" "$APP/subscription-prefetch.txt"
+  cp "$CATALOG/parsed.json" "$APP/subscription-cache-parsed.json"
+  cp "$CATALOG/parsed.json" "$APP/subscription-prefetch-parsed.json"
+  cp "$CATALOG/time.txt" "$APP/subscription-cache-time.txt"
+  cp "$CATALOG/time.txt" "$APP/subscription-prefetch-time.txt"
+  for pair in "source.txt:subscription-source.txt" "cache.txt:subscription-cache.txt" "parsed.json:subscription-cache-parsed.json" "time.txt:subscription-cache-time.txt"; do
+    src="${pair%%:*}"; dst="${pair#*:}"
+    cp "$CATALOG/$src" "$PERSIST_DIR/$dst"
+  done
+  cp "$CATALOG/source.txt" "$PERSIST_DIR/subscription.txt"
+fi
+for stored in "$PERSIST_DIR"/*; do [ ! -f "$stored" ] || chmod 0600 "$stored"; done
+echo '{"ok":true,"prefetched":true,"message":"Подписка сохранена отдельно. Текущая активная подписка не изменена; новую можно выбрать в списке."}'
