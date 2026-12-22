@@ -42,8 +42,10 @@ if [ ! -s "$TMP" ]; then
   exit 0
 fi
 if ! "$APP/hiddify-core" parse "$TMP" -o "$PARSED" > "$APP/prefetch.log" 2>&1 || [ ! -s "$PARSED" ]; then
+  detail="$(head -n 8 "$APP/prefetch.log" 2>/dev/null | tr '\\r\\n' '  ' | cut -c1-420)"
+  escaped="$(printf '%s' "$detail" | sed 's/\\/\\\\/g; s/"/\\\"/g')"
   rm -f "$TMP" "$PARSED"
-  echo '{"error":"Не удалось разобрать подписку. Предыдущий кэш не изменён; смотри prefetch.log."}'
+  printf '{"error":"Ссылка скачалась, но Hiddify Core не смог разобрать ответ. Предыдущий кэш сохранён.","stage":"parse","details":"%s"}\\n' "$escaped"
   exit 0
 fi
 # Store this profile as an independent catalog entry first. A failed or additional
