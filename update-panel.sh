@@ -15,7 +15,10 @@ for file in index.html style.css app.js diagnostics.js i18n.js i18n.css; do
   wget -q -O "$STAGE/$file" "$RAW/www/$file" || { echo "Download failed: $file"; exit 1; }
   [ -s "$STAGE/$file" ] || { echo "Empty file: $file"; exit 1; }
 done
-wget -q -O "$STAGE/cgi-bin/language" "$RAW/www/cgi-bin/language" || { echo "Download failed: language"; exit 1; }\n[ -s "$STAGE/cgi-bin/language" ] || { echo "Empty file: language"; exit 1; }\nchmod 0755 "$STAGE/cgi-bin/language"\nwget -q -O "$STAGE/cgi-bin/panel-settings" "$RAW/www/cgi-bin/panel-settings" || { echo "Download failed: panel-settings"; exit 1; }
+wget -q -O "$STAGE/cgi-bin/language" "$RAW/www/cgi-bin/language" || { echo "Download failed: language"; exit 1; }
+[ -s "$STAGE/cgi-bin/language" ] || { echo "Empty file: language"; exit 1; }
+chmod 0755 "$STAGE/cgi-bin/language"
+wget -q -O "$STAGE/cgi-bin/panel-settings" "$RAW/www/cgi-bin/panel-settings" || { echo "Download failed: panel-settings"; exit 1; }
 [ -s "$STAGE/cgi-bin/panel-settings" ] || { echo "Empty file: panel-settings"; exit 1; }
 wget -q -O "$STAGE/cgi-bin/start" "$RAW/www/cgi-bin/start" || { echo "Download failed: start"; exit 1; }
 [ -s "$STAGE/cgi-bin/start" ] || { echo "Empty file: start"; exit 1; }
@@ -31,8 +34,9 @@ chmod 0644 "$STAGE/index.html" "$STAGE/style.css" "$STAGE/app.js" "$STAGE/diagno
 chmod 0755 "$STAGE/server-pool.sh"
 chmod 0755 "$STAGE/cgi-bin/panel-settings" "$STAGE/cgi-bin/start" "$STAGE/cgi-bin/"*
 mv "$STAGE/server-pool.sh" "$APP/server-pool.sh"
-for file in index.html style.css app.js diagnostics.js; do mv "$STAGE/$file" "$APP/www/$file"; done
-mv "$STAGE/cgi-bin/language" "$APP/www/cgi-bin/language"\nmv "$STAGE/cgi-bin/panel-settings" "$APP/www/cgi-bin/panel-settings"
+for file in index.html style.css app.js diagnostics.js i18n.js i18n.css; do mv "$STAGE/$file" "$APP/www/$file"; done
+mv "$STAGE/cgi-bin/language" "$APP/www/cgi-bin/language"
+mv "$STAGE/cgi-bin/panel-settings" "$APP/www/cgi-bin/panel-settings"
 mv "$STAGE/cgi-bin/start" "$APP/www/cgi-bin/start"
 for file in subscription subscription-list subscription-select subscription-preview delete-subscription save-subscription save-settings router-mode connection-mode system-update remove-sulfat; do mv "$STAGE/cgi-bin/$file" "$APP/www/cgi-bin/$file"; done
 echo "Sulfat panel and start handler updated. The running Core, subscription, settings, credentials, logs and router networking were not changed."
