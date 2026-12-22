@@ -26,7 +26,7 @@ The installer reads the current LAN IPv4 address from UCI to print the panel add
 
 ## Network exposure
 
-The panel currently listens on the router's LAN address over HTTP. HTTP does not encrypt credentials or panel traffic. Do not forward its port from the internet, expose it through a public reverse proxy, or use it on an untrusted Wi-Fi/network.
+The current panel listens on the router's LAN address over HTTP and **does not require a login or password**. Anyone who can reach that LAN address and port can access the panel. HTTP also does not encrypt panel traffic. Do not forward its port from the internet, expose it through a public reverse proxy, or use it on an untrusted Wi-Fi/network. Restrict access at the network boundary until panel authentication and HTTPS are implemented.
 
 The local Core control endpoints are intended to remain bound to loopback. Do not change them to listen on all interfaces.
 
