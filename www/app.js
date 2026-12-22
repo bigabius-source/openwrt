@@ -92,7 +92,7 @@ async function refresh(){
   $('coreMessage').textContent='Не удалось проверить CGI status: '+localError+(apiError?' · API: '+apiError:'');
   $('process').textContent='Неизвестно';
  }
- if(s.proxies)renderServers(s.proxies);else await refreshSubscriptionPreview();
+ if(s.proxies)renderServers(s.proxies);
  await Promise.allSettled([logTask,routerTask]);
 }
 function lines(id){return $(id).value.split(/[\r\n,]+/).map(x=>x.trim()).filter(Boolean)}
