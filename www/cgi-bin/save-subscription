@@ -50,4 +50,15 @@ for f in subscription-source.txt subscription-cache.txt subscription-cache-parse
   [ ! -s "$APP/$f" ] || { cp "$APP/$f" "$PERSIST_DIR/$f.tmp" && mv "$PERSIST_DIR/$f.tmp" "$PERSIST_DIR/$f" || { echo '{"error":"Не удалось сохранить подписку на постоянный диск."}'; exit 0; }; }
 done
 chmod 0600 "$PERSIST_DIR"/* 2>/dev/null || true
-echo '{"ok":true,"prefetched":true,"message":"Подписка загружена и разобрана заранее."}'
+# Keep each saved URL and its validated profile in an independent catalog entry.
+SUB_ID="$(printf '%s' "$subscription" | cksum | awk '{print $1}')"
+CATALOG="$PERSIST_DIR/catalog/$SUB_ID"
+mkdir -p "$CATALOG" || { echo '{"error":"Не удалось создать каталог подписок."}'; exit 0; }
+printf '%s\n' "$subscription" > "$CATALOG/source.txt"
+cp "$APP/subscription-prefetch.txt" "$CATALOG/cache.txt"
+cp "$APP/subscription-prefetch-parsed.json" "$CATALOG/parsed.json"
+cp "$APP/subscription-prefetch-time.txt" "$CATALOG/time.txt"
+printf '%s\n' "$SUB_ID" > "$PERSIST_DIR/active-id.txt"
+chmod 0700 "$PERSIST_DIR/catalog" "$CATALOG"
+chmod 0600 "$CATALOG"/*
+echo '{"ok":true,"prefetched":true,"message":"Подписка загружена, разобрана и сохранена в списке."}'
