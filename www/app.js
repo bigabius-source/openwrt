@@ -16,6 +16,16 @@ function renderServers(data){
  }).join('');
 }
 let subscriptionPreviewGeneration=0;
+let subscriptionPreviewData=null;
+function withCachedPing(data){
+ const cached=subscriptionPreviewData?.items||subscriptionPreviewData?.Items||[];
+ const live=data?.items||data?.Items||[];
+ if(!cached.length||!live.length)return data;
+ const delays=new Map();
+ cached.forEach(group=>(group.items||group.Items||[]).forEach(item=>{const tag=item.tag||item.Tag,delay=item.urlTestDelay??item.url_test_delay;if(tag&&Number(delay)>0)delays.set(tag,Number(delay));}));
+ const key=Array.isArray(data.items)?'items':'Items';
+ return {...data,[key]:live.map(group=>{const listKey=Array.isArray(group.items)?'items':'Items';return {...group,[listKey]:(group.items||group.Items||[]).map(item=>{const tag=item.tag||item.Tag;return delays.has(tag)?{...item,urlTestDelay:delays.get(tag)}:item;})};})};
+}
 async function refreshSubscriptionPreview(){
  const root=$('servers'),generation=++subscriptionPreviewGeneration;
  try{
@@ -23,10 +33,11 @@ async function refreshSubscriptionPreview(){
   if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json();
   if(!Array.isArray(data?.items)&&!Array.isArray(data?.Items)){root.innerHTML='<p class="muted">'+esc(data?.message||'Сохранённый список серверов пока недоступен.')+'</p>';return;}
+  subscriptionPreviewData=data;
   renderServers(data);
   const items=data.items||data.Items||[];
   if(!items.some(group=>(group.items||group.Items||[]).length))return;
-  fetch('/cgi-bin/subscription-preview?ping=1',{credentials:'same-origin',cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(result=>{if(generation===subscriptionPreviewGeneration)renderServers(result)}).catch(()=>{});
+  fetch('/cgi-bin/subscription-preview?ping=1',{credentials:'same-origin',cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(result=>{if(generation===subscriptionPreviewGeneration){subscriptionPreviewData=result;renderServers(result)}}).catch(()=>{});
  }catch(error){root.innerHTML='<p class="muted">Не удалось загрузить сохранённые серверы: '+esc(error.message)+'</p>';}
 }
 async function refreshRouterMode(){
@@ -84,7 +95,7 @@ async function refresh(){
   $('process').textContent='Неизвестно';
  }
  const liveGroups=s?.proxies?.items||s?.proxies?.Items||[];
- if(Array.isArray(liveGroups)&&liveGroups.some(g=>(g.items||g.Items||[]).length))renderServers(s.proxies);
+ if(Array.isArray(liveGroups)&&liveGroups.some(g=>(g.items||g.Items||[]).length))renderServers(withCachedPing(s.proxies));
  await Promise.allSettled([logTask,routerTask]);
 }
 function lines(id){return $(id).value.split(/[\r\n,]+/).map(x=>x.trim()).filter(Boolean)}
