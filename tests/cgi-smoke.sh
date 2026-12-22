@@ -182,5 +182,11 @@ d=json.load(open("/tmp/sulfat-router-check.json"))
 assert set(("nftables","iproute2","iptables","ip6tables","root","tun_device","nfnetlink_queue_loaded","hiddify_core","router_mode_enabled","rollback_ready")) <= set(d)
 assert d["router_mode_enabled"] is False and d["rollback_ready"] is False
 PY
+# Deleting a saved subscription must work even when uhttpd does not pass custom X-* headers to CGI.
+mkdir -p "$SULFAT_PERSIST_DIR/catalog/1234567890abcdef"
+printf '%s\\n' 'https://example.com/other' > "$SULFAT_PERSIST_DIR/catalog/1234567890abcdef/source.txt"
+printf 'action=1&id=1234567890abcdef' | REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 CONTENT_LENGTH=29 sh "$ROOT/www/cgi-bin/delete-subscription" > /tmp/sulfat-delete-response.txt
+grep -q '"deleted":true' /tmp/sulfat-delete-response.txt
+[ ! -e "$SULFAT_PERSIST_DIR/catalog/1234567890abcdef" ]
 rm -rf "$APP"
 echo "CGI subscription parsing, settings validation, rollback protection, Core launch, and local API bridge verified."
