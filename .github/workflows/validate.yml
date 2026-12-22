@@ -57,6 +57,22 @@ jobs:
           grep -Fq 'catalog/$SUB_ID' www/cgi-bin/save-subscription
           grep -Fq 'subscription-select' www/app.js
           grep -Fq 'data-delete-sub' www/app.js
+          ! grep -q 'cksum' install.sh www/cgi-bin/save-subscription www/cgi-bin/subscription-list
+      - name: Verify persistent subscription catalog migration
+        run: |
+          set -eu
+          PERSIST_DIR="$(mktemp -d)"
+          trap 'rm -rf "$PERSIST_DIR"' EXIT
+          printf '%s\\n' 'https://example.com/sub?token=test' > "$PERSIST_DIR/subscription-source.txt"
+          SULFAT_PERSIST_DIR="$PERSIST_DIR" sh www/cgi-bin/subscription-list | sed '1,3d' > /tmp/sulfat-subscription-list.json
+          python3 - <<'PY'
+          import json
+          data=json.load(open("/tmp/sulfat-subscription-list.json"))
+          assert len(data["items"]) == 1, data
+          assert data["items"][0]["url"] == "https://example.com/sub?token=test", data
+          assert data["items"][0]["active"] is True, data
+          print("Legacy subscription is migrated and visible in the saved-subscriptions list.")
+          PY
           grep -Fq 'quickConnect' www/index.html
           grep -Fq 'Твой роутер — твои правила.' www/index.html
           if grep -R -n 'nohup' install.sh router-runtime.sh www/cgi-bin; then echo 'Unexpected nohup dependency'; exit 1; fi
