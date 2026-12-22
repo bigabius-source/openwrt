@@ -124,7 +124,7 @@ async function saveConnectionPolicy(patch){
  connectionPolicy=next;
  const mode=$('connectionMode');if(mode)mode.value=next.mode;
  const interval=$('pingInterval');if(interval)interval.value=next.interval;
- if(next.mode==='auto'&&!result.applied&&$('quickConnect').dataset.running==='true')toast('Режим сохранён; Core применит его после готовности API.');
+ if(!result.applied&&$('quickConnect').dataset.running==='true')toast('Настройка сохранена; Core ещё не подтвердил её применение. Проверь состояние API.');
  return result;
 }
 async function restoreConnectionPolicy(){
@@ -329,7 +329,7 @@ async function restorePanelSettings(){
   };
   setDns('remoteDns','remoteDnsCustom',settings['remote-dns-address']);
   setDns('directDns','directDnsCustom',settings['direct-dns-address']==='1.1.1.1'?'local':settings['direct-dns-address']);
-  const savedInterval=settings.experimental?.monitoring?.interval;if(savedInterval&&['1m','3m','5m','10m','15m'].includes(savedInterval))$('pingInterval').value=savedInterval;
+  const savedSeconds=Number(settings['url-test-interval']);const savedMinutes=Math.round(savedSeconds/60);if([1,3,5,10,15].includes(savedMinutes))$('pingInterval').value=savedMinutes+'m';
   const rules=settings['route-rule']?.rules||[];
   const proxy=rules.find(rule=>rule.name==='Sulfat — вручную через прокси');
   const direct=rules.find(rule=>rule.name==='Sulfat — вручную напрямую');
