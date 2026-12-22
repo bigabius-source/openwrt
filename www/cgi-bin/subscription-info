@@ -2,7 +2,10 @@
 APP=/tmp/sulfat-router
 PERSIST_DIR="/etc/sulfat/subscriptions"
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
-if [ ! -s "$APP/subscription-pending.txt" ] && [ ! -s "$APP/subscription.txt" ] && [ -s "$PERSIST_DIR/subscription-source.txt" ]; then cp "$PERSIST_DIR/subscription-source.txt" "$APP/subscription-pending.txt"; fi
+if [ ! -s "$APP/subscription-pending.txt" ] && [ ! -s "$APP/subscription.txt" ]; then
+  if [ -s "$PERSIST_DIR/subscription-source.txt" ]; then cp "$PERSIST_DIR/subscription-source.txt" "$APP/subscription-pending.txt"
+  elif [ -s "$PERSIST_DIR/subscription.txt" ]; then cp "$PERSIST_DIR/subscription.txt" "$APP/subscription-pending.txt"; fi
+fi
 if [ -s "$APP/subscription-pending.txt" ]; then
   value="$(cat "$APP/subscription-pending.txt" | sed 's/\\/\\\\/g; s/"/\\"/g; :a;N;$!ba;s/\n/\\n/g')"
   printf '{"subscription":"%s"}\n' "$value"
