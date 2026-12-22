@@ -167,6 +167,18 @@ function makeSettings(){
 }
 $('remoteDns').onchange=()=>{$('remoteDnsCustom').hidden=$('remoteDns').value!=='custom'};
 $('directDns').onchange=()=>{$('directDnsCustom').hidden=$('directDns').value!=='custom'};
+$('saveRouteSettings').onclick=async()=>{
+ const button=$('saveRouteSettings');
+ button.disabled=true;
+ try{
+  const settings=JSON.stringify(makeSettings());
+  const response=await fetch('/cgi-bin/save-settings',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&settings='+encodeURIComponent(settings),credentials:'same-origin'});
+  const result=await response.json();
+  if(!response.ok||result.error||!result.saved)throw new Error(result.error||'Не удалось сохранить правила');
+  toast(result.runtime_updated===false?'Настройки сохранены на диск; runtime обновится при следующем запуске панели.':'DNS и правила сохранены на постоянный диск. Для применения перезапусти Core.');
+ }catch(error){toast(error.message)}
+ finally{button.disabled=false}
+};
 let selectedSubscriptionUrl='';
 let pendingSavedSubscription=null;
 async function saveSubscriptionValue(value,quiet=false){
