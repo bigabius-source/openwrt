@@ -61,19 +61,20 @@ async function refresh(){
  const overviewStatus=$('overviewStatus');
  if(overviewStatus){
   overviewStatus.textContent=running?(apiStarted?'РАБОТАЕТ':'CORE ЗАПУЩЕН'):local?'ОСТАНОВЛЕН':'НЕТ СВЯЗИ';
-  overviewStatus.classList.toggle('status-live',running);
+  overviewStatus.classList.toggle('status-live',running&&apiStarted);
  }
  if(local){
   $('state').textContent=running?(apiStarted?'Core работает':'Core запущен · API проверяется'):'Core остановлен';
-  $('dot').parentElement.classList.toggle('online',running);
+  $('dot').parentElement.classList.toggle('online',running&&apiStarted);
   $('dot').parentElement.classList.toggle('degraded',degraded);
+  $('dot').parentElement.classList.toggle('offline',!processAlive);
   $('start').textContent=running?'Обновить подписку / перезапустить':'Подключить';
   $('coreState').textContent=apiState||(processAlive?'Состояние API неизвестно':'Не запущен');
   $('coreMessage').textContent=running?'Core API подтвердил состояние STARTED':degraded?'Процесс Core жив. API сообщает '+(apiState||'неизвестное состояние')+(apiError?' · '+apiError:'')+'. Процесс не остановлен.':'Основной процесс Hiddify Core не запущен';
   $('process').textContent=processAlive?'Активен':'Нет';
  }else{
   $('state').textContent='Ошибка проверки состояния';
-  $('dot').parentElement.classList.remove('online','degraded');
+  $('dot').parentElement.classList.remove('online','degraded');$('dot').parentElement.classList.add('offline');
   $('coreState').textContent='Состояние неизвестно';
   $('coreMessage').textContent='Не удалось проверить CGI status: '+localError+(apiError?' · API: '+apiError:'');
   $('process').textContent='Неизвестно';
