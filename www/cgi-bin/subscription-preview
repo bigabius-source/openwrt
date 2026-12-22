@@ -1,8 +1,32 @@
 #!/bin/sh
 APP=/tmp/sulfat-router
 PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
+PROFILE=""
+for f in "$APP/subscription-prefetch-parsed.json" "$APP/subscription-cache-parsed.json" "$PERSIST_DIR/subscription-prefetch-parsed.json" "$PERSIST_DIR/subscription-cache-parsed.json" "$PERSIST_DIR/subscription-parsed.json"; do [ -s "$f" ] && { PROFILE="$f"; break; }; done
 printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
-for f in "$APP/subscription-prefetch-parsed.json" "$APP/subscription-cache-parsed.json" "$PERSIST_DIR/subscription-prefetch-parsed.json" "$PERSIST_DIR/subscription-cache-parsed.json" "$PERSIST_DIR/subscription-parsed.json"; do
-  if [ -s "$f" ]; then cat "$f"; exit 0; fi
+[ -n "$PROFILE" ] || { printf '{"items":[],"message":"Сохранённый разбор подписки не найден."}\n'; exit 0; }
+command -v jsonfilter >/dev/null 2>&1 || { printf '{"items":[],"message":"Не найден jsonfilter."}\n'; exit 0; }
+count="$(jsonfilter -i "$PROFILE" -e '@.outbounds[*].tag' 2>/dev/null | wc -l | tr -d ' ')"
+case "$count" in ''|*[!0-9]*) count=0;; esac
+[ "$count" -le 60 ] || count=60
+escape_json(){ printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\r//g; s/\n/ /g'; }
+printf '{"items":[{"tag":"Сохранённая подписка","selected":"","items":['
+first=1; i=0
+while [ "$i" -lt "$count" ]; do
+ tag="$(jsonfilter -i "$PROFILE" -e "@.outbounds[$i].tag" 2>/dev/null | head -n 1)"
+ host="$(jsonfilter -i "$PROFILE" -e "@.outbounds[$i].server" 2>/dev/null | head -n 1)"
+ port="$(jsonfilter -i "$PROFILE" -e "@.outbounds[$i].server_port" 2>/dev/null | head -n 1)"
+ type="$(jsonfilter -i "$PROFILE" -e "@.outbounds[$i].type" 2>/dev/null | head -n 1)"
+ case "$type" in direct|block|dns|selector|urltest|url-test|'') i=$((i+1)); continue;; esac
+ case "$host" in ''|null) i=$((i+1)); continue;; esac
+ case "$port" in ''|*[!0-9]*) i=$((i+1)); continue;; esac
+ delay=65000
+ if command -v nc >/dev/null 2>&1; then
+  before="$(awk '{print $1}' /proc/uptime 2>/dev/null)"
+  if nc -z -w 3 "$host" "$port" </dev/null >/dev/null 2>&1; then after="$(awk '{print $1}' /proc/uptime 2>/dev/null)"; delay="$(awk -v a="$before" -v b="$after" 'BEGIN{d=(b-a)*1000;if(d<1)d=1;printf "%d",d}')"; fi
+ elif command -v ping >/dev/null 2>&1; then ping -c 1 -W 2 "$host" >/dev/null 2>&1 && delay=1; fi
+ [ "$first" -eq 1 ] || printf ','; first=0
+ printf '{"tag":"%s","tagDisplay":"%s","server":"%s","server_port":%s,"type":"%s","urlTestDelay":%s}' "$(escape_json "$tag")" "$(escape_json "$tag")" "$(escape_json "$host")" "$port" "$(escape_json "$type")" "$delay"
+ i=$((i+1))
 done
-printf '{"outbounds":[],"message":"Сохранённый разбор подписки не найден."}\n'
+printf ']}]}\n'
