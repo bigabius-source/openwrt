@@ -15,6 +15,30 @@ function renderServers(data){
   }).join('')+'</div></section>';
  }).join('');
 }
+async function refreshSubscriptionPreview(){
+ const root=$('servers');
+ try{
+  const response=await fetch('/cgi-bin/subscription-preview',{credentials:'same-origin',cache:'no-store'});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const data=await response.json();
+  const outbounds=data?.outbounds||data?.Outbounds||[];
+  const servers=outbounds.filter(item=>{
+   const type=String(item.type||item.Type||'').toLowerCase();
+   return !!(item.server||item.Server||item.server_port||item.serverPort) && !['direct','block','dns','selector','urltest','url-test'].includes(type);
+  });
+  if(!servers.length){
+   root.innerHTML='<p class="muted">Сохранённая подписка найдена, но список серверов пока не удалось извлечь. Нажми «Подключить» для загрузки профиля в Core.</p>';
+   return;
+  }
+  root.innerHTML='<section class="server-group"><div class="server-group-head"><strong>Серверы из сохранённой подписки</strong><small>'+servers.length+' доступно · ещё не проверены пингом</small></div><div class="server-list">'+servers.map(item=>{
+   const tag=item.tag||item.Tag||item.server||item.Server||'Сервер';
+   const type=item.type||item.Type||'';
+   return '<div class="server-option"><span class="server-name">'+esc(tag)+'</span><span class="server-meta">'+esc(type)+'</span></div>';
+  }).join('')+'</div></section>';
+ }catch(error){
+  root.innerHTML='<p class="muted">Сохранённый список серверов пока недоступен.</p>';
+ }
+}
 async function refreshRouterMode(){
  try{
   const r=await fetch('/cgi-bin/router-mode?action=status',{credentials:'same-origin',cache:'no-store'});
@@ -68,7 +92,7 @@ async function refresh(){
   $('coreMessage').textContent='Не удалось проверить CGI status: '+localError+(apiError?' · API: '+apiError:'');
   $('process').textContent='Неизвестно';
  }
- if(s.proxies)renderServers(s.proxies);
+ if(s.proxies)renderServers(s.proxies);else refreshSubscriptionPreview();
  await Promise.allSettled([logTask,routerTask]);
 }
 function lines(id){return $(id).value.split(/[\r\n,]+/).map(x=>x.trim()).filter(Boolean)}
