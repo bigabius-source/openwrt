@@ -101,29 +101,6 @@ if ! "$APP/hiddify-core" build -c "$APP/subscription-parsed.json" -d "$APP/setti
 fi
 [ -s "$APP/config-check.json" ] || { echo '{"error":"Core не создал проверочную конфигурацию. Старое подключение не тронуто."}'; exit 0; }
 
-# Migrate a legacy single-profile installation only when the source catalog is empty.
-POOL_PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
-[ -d "$POOL_PERSIST_DIR/catalog" ] || mkdir -p "$POOL_PERSIST_DIR/catalog"
-CATALOG_HAS_PROFILE=0
-for catalog_entry in "$POOL_PERSIST_DIR"/catalog/*; do
-  [ -s "$catalog_entry/source.txt" ] && [ -s "$catalog_entry/parsed.json" ] && { CATALOG_HAS_PROFILE=1; break; }
-done
-if [ "$CATALOG_HAS_PROFILE" -eq 0 ]; then
-  POOL_ID="$(printf '%s' "$subscription" | sha256sum | awk '{print substr($1,1,16)}')"
-  POOL_ENTRY="$POOL_PERSIST_DIR/catalog/$POOL_ID"
-  mkdir -p "$POOL_ENTRY" || { echo '{"error":"Не удалось создать запись источника в общем пуле."}'; exit 0; }
-  printf '%s\n' "$subscription" > "$POOL_ENTRY/source.txt"
-  if [ -s "$APP/subscription-content.candidate.txt" ]; then
-    cp "$APP/subscription-content.candidate.txt" "$POOL_ENTRY/cache.txt"
-  elif [ -s "$APP/subscription.candidate.txt" ]; then
-    cp "$APP/subscription.candidate.txt" "$POOL_ENTRY/cache.txt"
-  fi
-  cp "$APP/subscription-parsed.json" "$POOL_ENTRY/parsed.json"
-  date +%s > "$POOL_ENTRY/time.txt"
-  chmod 0700 "$POOL_PERSIST_DIR/catalog" "$POOL_ENTRY"
-  chmod 0600 "$POOL_ENTRY"/*
-fi
-
 # Build and validate one profile from every saved subscription before touching the running Core.
 if ! sh "$APP/server-pool.sh" >> "$APP/validate.log" 2>&1; then
   echo '{"error":"Не удалось собрать общий пул серверов. Старое подключение не тронуто."}'
