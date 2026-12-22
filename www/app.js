@@ -329,7 +329,8 @@ async function restorePanelSettings(){
   };
   setDns('remoteDns','remoteDnsCustom',settings['remote-dns-address']);
   setDns('directDns','directDnsCustom',settings['direct-dns-address']==='1.1.1.1'?'local':settings['direct-dns-address']);
-  const savedInterval=settings.experimental?.monitoring?.interval;if(savedInterval&&['1m','3m','5m','10m','15m'].includes(savedInterval))$('pingInterval').value=savedInterval;\n  const rules=settings['route-rule']?.rules||[];
+  const savedInterval=settings.experimental?.monitoring?.interval;if(savedInterval&&['1m','3m','5m','10m','15m'].includes(savedInterval))$('pingInterval').value=savedInterval;
+  const rules=settings['route-rule']?.rules||[];
   const proxy=rules.find(rule=>rule.name==='Sulfat — вручную через прокси');
   const direct=rules.find(rule=>rule.name==='Sulfat — вручную напрямую');
   $('proxyDomains').value=(proxy?.domain_suffixes||[]).join('\n');
