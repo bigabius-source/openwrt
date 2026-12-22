@@ -7,7 +7,7 @@ mkdir -p "$PERSIST_DIR/catalog" 2>/dev/null || true
 has_entries=0
 for existing in "$PERSIST_DIR"/catalog/*; do [ -s "$existing/source.txt" ] && { has_entries=1; break; }; done
 if [ "$has_entries" -eq 0 ] && [ -s "$PERSIST_DIR/subscription-source.txt" ]; then
- legacy_id="$(cat "$PERSIST_DIR/subscription-source.txt" | cksum | awk '{print $1}')"
+ legacy_id="$(sha256sum "$PERSIST_DIR/subscription-source.txt" | awk '{print substr($1,1,16)}')"
  mkdir -p "$PERSIST_DIR/catalog/$legacy_id"
  cp "$PERSIST_DIR/subscription-source.txt" "$PERSIST_DIR/catalog/$legacy_id/source.txt"
  [ ! -s "$PERSIST_DIR/subscription-cache.txt" ] || cp "$PERSIST_DIR/subscription-cache.txt" "$PERSIST_DIR/catalog/$legacy_id/cache.txt"
