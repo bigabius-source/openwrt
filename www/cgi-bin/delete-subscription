@@ -72,7 +72,7 @@ if [ -n "$next" ]; then
     exit 0
   fi
   for stored in "$PERSIST_DIR"/subscription-* "$PERSIST_DIR/subscription.txt" "$PERSIST_DIR/active-id.txt"; do [ ! -f "$stored" ] || chmod 0600 "$stored"; done
-  echo '{"ok":true,"deleted":true,"next_active":true,"message":"Подписка удалена. Выбрана следующая; нажми «Подключить» для запуска."}'
+  echo '{"ok":true,"deleted":true,"next_active":true,"message":"Источник удалён. Остальные подписки и серверы сохранены в общем пуле; нажми «Подключить» для перезапуска."}'
 else
   rm -f "$PERSIST_DIR/active-id.txt" "$PERSIST_DIR"/subscription-source.txt "$PERSIST_DIR"/subscription-cache.txt "$PERSIST_DIR"/subscription-cache-parsed.json "$PERSIST_DIR"/subscription-cache-time.txt "$PERSIST_DIR"/subscription-prefetch* "$PERSIST_DIR"/subscription.txt "$PERSIST_DIR"/subscription-parsed.json
   rm -f "$APP"/subscription*.txt "$APP"/subscription*.json "$APP"/subscription-ping-cache.txt "$APP/server-pool.json" "$APP/server-pool-index.json"
