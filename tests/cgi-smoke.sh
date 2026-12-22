@@ -2,6 +2,7 @@
 set -eux
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 APP=/tmp/sulfat-router
+export SULFAT_PERSIST_DIR="$APP/persist"
 rm -rf "$APP"
 mkdir -p "$APP/work"
 cat > "$APP/hiddify-core" <<'EOF'
@@ -99,6 +100,8 @@ cat /tmp/sulfat-start-response.txt
 [ -s "$APP/subscription-source.txt" ]
 [ "$(cat "$APP/subscription-source.txt")" = "$EXPECTED" ]
 [ -s "$APP/subscription-parsed.json" ]
+[ -s "$SULFAT_PERSIST_DIR/subscription-source.txt" ]
+[ -s "$SULFAT_PERSIST_DIR/subscription-cache-parsed.json" ]
 grep -q 'parse' "$APP/parse-args.txt"
 grep -q 'subscription-content.candidate.txt' "$APP/parse-args.txt"
 grep -q 'vless://relay-test' "$APP/parse-input-snapshot.txt"
