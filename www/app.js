@@ -15,15 +15,19 @@ function renderServers(data){
   }).join('')+'</div></section>';
  }).join('');
 }
+let subscriptionPreviewGeneration=0;
 async function refreshSubscriptionPreview(){
- const root=$('servers');
+ const root=$('servers'),generation=++subscriptionPreviewGeneration;
  try{
   const response=await fetch('/cgi-bin/subscription-preview',{credentials:'same-origin',cache:'no-store'});
   if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json();
-  if(Array.isArray(data?.items)||Array.isArray(data?.Items)){renderServers(data);return;}
-  root.innerHTML='<p class="muted">'+esc(data?.message||'Сохранённый список серверов пока недоступен.')+'</p>';
- }catch(error){root.innerHTML='<p class="muted">Не удалось проверить сохранённые серверы: '+esc(error.message)+'</p>';}
+  if(!Array.isArray(data?.items)&&!Array.isArray(data?.Items)){root.innerHTML='<p class="muted">'+esc(data?.message||'Сохранённый список серверов пока недоступен.')+'</p>';return;}
+  renderServers(data);
+  const items=data.items||data.Items||[];
+  if(!items.some(group=>(group.items||group.Items||[]).length))return;
+  fetch('/cgi-bin/subscription-preview?ping=1',{credentials:'same-origin',cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(result=>{if(generation===subscriptionPreviewGeneration)renderServers(result)}).catch(()=>{});
+ }catch(error){root.innerHTML='<p class="muted">Не удалось загрузить сохранённые серверы: '+esc(error.message)+'</p>';}
 }
 async function refreshRouterMode(){
  try{
