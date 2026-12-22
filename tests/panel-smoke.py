@@ -55,3 +55,4 @@ assert "AbortController" in js and "controller.abort()" in js, "Update polling m
 assert "Обновить страницу" in js, "Update recovery must clearly request a manual page reload"
 assert "Выбрать основной" not in js, "Primary subscription selection must not appear in the UI"
 assert "Источник общего пула" in js, "Subscriptions must be presented as shared-pool sources"
+assert "Серверы, которые есть в других подписках, останутся в общем пуле" in js, "Deletion confirmation must explain shared-node preservation"
