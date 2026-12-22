@@ -118,6 +118,42 @@ async function refresh(){
 }
 function lines(id){return $(id).value.split(/[\r\n,]+/).map(x=>x.trim()).filter(Boolean)}
 function selectedDns(selectId,customId){return $(selectId).value==='custom'?$(customId).value.trim():$(selectId).value}
+const RULE_LISTS={
+ proxyDomains:{placeholder:'youtube.com',label:'Домен для прокси'},
+ proxyIps:{placeholder:'203.0.113.10 или 198.51.100.0/24',label:'IP или CIDR для прокси'},
+ directDomains:{placeholder:'example.ru',label:'Домен для прямого подключения'},
+ directIps:{placeholder:'192.0.2.10 или 192.0.2.0/24',label:'IP или CIDR для прямого подключения'}
+};
+function ruleRowMarkup(id,value=''){
+ const config=RULE_LISTS[id];
+ return '<div class="rule-entry" data-rule-entry><input type="text" data-rule-value autocomplete="off" spellcheck="false" aria-label="'+esc(config.label)+'" placeholder="'+esc(config.placeholder)+'" value="'+esc(value)+'"><button class="button button-danger-quiet rule-remove" type="button" data-rule-remove="'+esc(id)+'" aria-label="Удалить строку">Удалить</button></div>';
+}
+function renderRuleList(id,values=[]){
+ const root=$(id),items=Array.isArray(values)?values.filter(value=>typeof value==='string'&&value.trim()):[];
+ if(!root||!RULE_LISTS[id])return;
+ root.innerHTML=items.length?items.map(value=>ruleRowMarkup(id,value.trim())).join(''):'<p class="rule-empty">Список пока пуст. Нажми «Добавить строку».</p>';
+}
+function addRuleRow(id,value=''){
+ const root=$(id);
+ if(!root||!RULE_LISTS[id])return;
+ root.querySelector('.rule-empty')?.remove();
+ root.insertAdjacentHTML('beforeend',ruleRowMarkup(id,value));
+ root.querySelector('[data-rule-entry]:last-child [data-rule-value]')?.focus();
+}
+function readRuleList(id){
+ const root=$(id);
+ return root?Array.from(root.querySelectorAll('[data-rule-value]')).map(input=>input.value.trim()).filter(Boolean):[];
+}
+document.addEventListener('click',event=>{
+ const add=event.target.closest('[data-rule-add]');
+ if(add){addRuleRow(add.dataset.ruleAdd);return;}
+ const remove=event.target.closest('[data-rule-remove]');
+ if(!remove)return;
+ const id=remove.dataset.ruleRemove,row=remove.closest('[data-rule-entry]');
+ row?.remove();
+ if($(id)&&!$(id).querySelector('[data-rule-entry]'))renderRuleList(id,[]);
+});
+Object.keys(RULE_LISTS).forEach(id=>renderRuleList(id,[]));
 let connectionPolicy={mode:'auto',outbound:'',interval:'5m'};
 async function saveConnectionPolicy(patch){
  const next={...connectionPolicy,...patch};
@@ -154,7 +190,7 @@ function makeSettings(){
  // 1.1.1.1 was the old panel default; migrate that default to the router's system resolver.
  if(direct==='1.1.1.1')direct='local';
  if(!remote||!direct)throw new Error('Укажи оба DNS-сервера');
- const proxyDomains=lines('proxyDomains'),proxyIps=lines('proxyIps'),directDomains=lines('directDomains'),directIps=lines('directIps');
+ const proxyDomains=readRuleList('proxyDomains'),proxyIps=readRuleList('proxyIps'),directDomains=readRuleList('directDomains'),directIps=readRuleList('directIps');
  for(const [label,items] of [['Домены прокси',proxyDomains],['IP прокси',proxyIps],['Домены direct',directDomains],['IP direct',directIps]])if(items.some(x=>/\s/.test(x)))throw new Error(label+': одна запись на строку, без пробелов');
  const rules=[
   {list_order:1,enabled:true,name:'Локальные имена напрямую',outbound:'direct',domain_suffixes:['lan','local','home.arpa']},
@@ -350,10 +386,10 @@ async function restorePanelSettings(){
   const rules=settings['route-rule']?.rules||[];
   const proxy=rules.find(rule=>rule.name==='Sulfat — вручную через прокси');
   const direct=rules.find(rule=>rule.name==='Sulfat — вручную напрямую');
-  $('proxyDomains').value=(proxy?.domain_suffixes||[]).join('\n');
-  $('proxyIps').value=(proxy?.ip_cidrs||[]).join('\n');
-  $('directDomains').value=(direct?.domain_suffixes||[]).join('\n');
-  $('directIps').value=(direct?.ip_cidrs||[]).join('\n');
+  renderRuleList('proxyDomains',proxy?.domain_suffixes||[]);
+  renderRuleList('proxyIps',proxy?.ip_cidrs||[]);
+  renderRuleList('directDomains',direct?.domain_suffixes||[]);
+  renderRuleList('directIps',direct?.ip_cidrs||[]);
  }catch(error){/* Settings are optional until the first successful profile start. */}
 }
 
