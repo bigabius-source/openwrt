@@ -37,7 +37,7 @@ async function refreshRouterMode(){
   $('routerModeToggle').dataset.enabled=enabled?'true':'false';
   $('routerModeToggle').textContent=enabled?'Отключить прозрачный режим':'Включить прозрачный режим';
   $('modeLabel').textContent=enabled?'Прозрачный':'Локальный прокси';
-  $('routerModeState').textContent=enabled?'Прозрачный режим включён ('+(d.tun||'TUN')+'). Правила firewall временные.':'Прозрачный режим выключен.';
+  $('routerModeState').textContent=enabled?'Прозрачный режим включён ('+(d.tun||'TUN')+'). Автозапуск включён после перезагрузки.':'Прозрачный режим выключен.';
  }catch(e){$('routerModeState').textContent='Не удалось получить состояние прозрачного режима.'}
 }
 async function refresh(){
@@ -69,21 +69,22 @@ async function refresh(){
  }
  if(local){
   $('state').textContent=running?(apiStarted?'Core работает':'Core запущен · API проверяется'):'Core остановлен';
-  $('dot').parentElement.classList.toggle('online',running&&apiStarted);
-  $('dot').parentElement.classList.toggle('degraded',degraded);
-  $('dot').parentElement.classList.toggle('offline',!processAlive);
+  $('connectionPill').classList.toggle('online',running&&apiStarted);
+  $('connectionPill').classList.toggle('degraded',degraded);
+  $('connectionPill').classList.toggle('offline',!processAlive);
   $('start').textContent=running?'Обновить подписку / перезапустить':'Подключить';
   $('coreState').textContent=apiState||(processAlive?'Состояние API неизвестно':'Не запущен');
   $('coreMessage').textContent=running?'Core API подтвердил состояние STARTED':degraded?'Процесс Core жив. API сообщает '+(apiState||'неизвестное состояние')+(apiError?' · '+apiError:'')+'. Процесс не остановлен.':'Основной процесс Hiddify Core не запущен';
   $('process').textContent=processAlive?'Активен':'Нет';
  }else{
   $('state').textContent='Ошибка проверки состояния';
-  $('dot').parentElement.classList.remove('online','degraded');$('dot').parentElement.classList.add('offline');
+  $('connectionPill').classList.remove('online','degraded');$('connectionPill').classList.add('offline');
   $('coreState').textContent='Состояние неизвестно';
   $('coreMessage').textContent='Не удалось проверить CGI status: '+localError+(apiError?' · API: '+apiError:'');
   $('process').textContent='Неизвестно';
  }
- if(s.proxies)renderServers(s.proxies);
+ const liveGroups=s?.proxies?.items||s?.proxies?.Items||[];
+ if(Array.isArray(liveGroups)&&liveGroups.some(g=>(g.items||g.Items||[]).length))renderServers(s.proxies);
  await Promise.allSettled([logTask,routerTask]);
 }
 function lines(id){return $(id).value.split(/[\r\n,]+/).map(x=>x.trim()).filter(Boolean)}
@@ -159,7 +160,9 @@ $('routerModeToggle').onclick=async()=>{
  finally{button.disabled=false}
 };
 async function restoreSubscription(){
- try{const r=await fetch('/cgi-bin/subscription-info',{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(d.subscription){$('subscription').value=d.subscription;await refreshSubscriptionPreview()}}catch{}
+ try{const r=await fetch('/cgi-bin/subscription-info',{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(d.subscription)$('subscription').value=d.subscription;}catch{}
+ // Restore the saved server list and persistent ping results before Core starts.
+ await refreshSubscriptionPreview();
 }
 restoreSubscription();
 refresh();
