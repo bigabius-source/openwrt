@@ -343,13 +343,16 @@ async function restorePanelSettings(){
 }
 
 async function watchSulfatUpdate(){
- const progress=$('updateProgress'),label=$('updateProgressText'),button=$('updateSulfat'),status=$('sulfatManagementStatus');
+ const progress=$('updateProgress'),label=$('updateProgressText'),button=$('updateSulfat'),status=$('sulfatManagementStatus'),reload=$('updateReload');
  if(progress)progress.hidden=false;
+ if(reload)reload.hidden=true;
  const started=Date.now();
+ let failures=0,manualPromptShown=false;
  while(true){
   try{
    const response=await fetch('/cgi-bin/update-status',{credentials:'same-origin',cache:'no-store'});
    if(response.ok){
+    failures=0;
     const state=await response.json();
     if(state.state==='success'){
      if(label)label.textContent='Обновление завершено. Перезагружаю панель…';
@@ -358,17 +361,27 @@ async function watchSulfatUpdate(){
      return;
     }
     if(state.state==='error'){
-     if(label)label.textContent='Ошибка обновления. Подробности — в системном журнале.';
+     if(label)label.textContent='Обновление завершилось с ошибкой. Страница не будет перезагружена автоматически.';
      if(status)status.textContent=(state.log||'Установщик завершился с ошибкой.').slice(-240);
-     if(progress)progress.hidden=true;
+     if(progress)progress.classList.add('update-progress-error');
+     if(progress)progress.querySelector('.update-progress-track')?.setAttribute('hidden','');
+     if(reload){reload.hidden=false;reload.textContent='Обновить страницу';}
      button.disabled=false;
-     toast('Обновление не завершилось. Проверь журнал.');
+     toast('Обновление завершилось с ошибкой. Проверь журнал.');
      return;
     }
-    if(label)label.textContent=state.log?state.log.slice(-150):'Загружаю файлы и перезапускаю компоненты…';
-   }
-  }catch(error){if(label)label.textContent='Перезапуск панели… ожидаю восстановления связи';}
-  if(Date.now()-started>600000&&label)label.textContent='Обновление ещё выполняется. Жду завершения…';
+    if(label)label.textContent=state.log?state.log.slice(-150):'Обновление выполняется…';
+   }else failures++;
+  }catch(error){failures++;}
+  if(failures>=8&&!manualPromptShown){
+   manualPromptShown=true;
+   if(label)label.textContent='Связь с панелью прервана после обновления. Если установка уже завершилась, обнови страницу вручную.';
+   if(reload){reload.hidden=false;reload.textContent='Обновить страницу';}
+   if(progress)progress.classList.add('update-progress-paused');
+   if(status)status.textContent='Панель временно недоступна. Нажми «Обновить страницу», когда роутер снова отвечает.';
+  }else if(Date.now()-started>600000&&label&&!manualPromptShown){
+   label.textContent='Обновление ещё выполняется. Ожидаю завершения…';
+  }
   await new Promise(resolve=>setTimeout(resolve,2500));
  }
 }
@@ -378,7 +391,7 @@ async function runSulfatManagement(action){
  if(!update&&!confirm('Полностью удалить Sulfat? Будут удалены подписки, кэш и настройки Sulfat. Настройки сети OpenWrt, LAN и WireGuard останутся нетронутыми.'))return;
  button.disabled=true;
  if(status)status.textContent=update?'Подготовка обновления…':'Готовлю удаление Sulfat…';
- if(update){const progress=$('updateProgress');if(progress)progress.hidden=false;$('updateProgressText').textContent='Запрашиваю обновление с GitHub…';}
+ if(update){const progress=$('updateProgress');if(progress){progress.hidden=false;progress.classList.remove('update-progress-paused','update-progress-error');progress.querySelector('.update-progress-track')?.removeAttribute('hidden');}if($('updateReload'))$('updateReload').hidden=true;$('updateProgressText').textContent='Запрашиваю обновление с GitHub…';}
  try{
   const endpoint=update?'/cgi-bin/system-update':'/cgi-bin/remove-sulfat';
   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1',credentials:'same-origin'});
@@ -390,6 +403,7 @@ async function runSulfatManagement(action){
   await watchSulfatUpdate();
  }catch(error){if(status)status.textContent=error.message;const progress=$('updateProgress');if(progress)progress.hidden=true;toast(error.message);button.disabled=false;}
 }
+$('updateReload').onclick=()=>window.location.reload();
 $('updateSulfat').onclick=()=>runSulfatManagement('update');
 $('removeSulfat').onclick=()=>runSulfatManagement('remove');
 
