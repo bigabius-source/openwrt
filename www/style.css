@@ -202,3 +202,15 @@ pre{max-height:460px;overflow:auto;margin:17px 0 0;padding:15px;border:1px solid
 .update-progress-error .update-progress-track span{animation:none;transform:translateX(0);width:100%;background:var(--red)}
 .update-reload{margin-top:3px;padding:9px 10px;text-align:center}
 @media(max-width:760px){.overview-grid-compact{grid-template-columns:1fr}.overview-grid-compact .panel-card{padding:18px}.brand{display:none}}
+
+
+/* Editable one-item-per-row routing lists */
+.rule-editor{min-width:0;padding:13px;border:1px solid #2c3648;border-radius:11px;background:#101722}
+.rule-editor>label{margin:0 0 11px;line-height:1.45}
+.rule-list{display:grid;gap:7px;min-width:0}
+.rule-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px;min-width:0}
+.rule-entry input{min-width:0;padding:9px 10px;font-size:11px}
+.rule-remove{min-height:36px;padding:7px 10px;font-size:10px}
+.rule-add{min-height:34px;margin-top:9px;padding:7px 11px;font-size:10px}
+.rule-empty{margin:0;padding:9px 2px;color:var(--muted);font-size:11px;line-height:1.5}
+@media(max-width:420px){.rule-entry{grid-template-columns:minmax(0,1fr) auto;gap:6px}.rule-remove{padding:7px 8px}}
