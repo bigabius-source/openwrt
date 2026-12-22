@@ -4,7 +4,7 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 async function api(action,body){const options={method:body===undefined?'GET':'POST',credentials:'same-origin'};if(body!==undefined){options.headers={'Content-Type':'application/json'};options.body=JSON.stringify(body)}const r=await fetch('/cgi-bin/api?action='+encodeURIComponent(action),options);const t=await r.text();let j;try{j=JSON.parse(t)}catch{throw new Error(t||'Некорректный ответ сервера')}if(!r.ok||j.error)throw new Error(j.error||'Ошибка запроса');return j}
 function renderServers(data){
  const root=$('servers'),groups=data?.items||data?.Items||[];
- const isGroupType=it=>['selector','urltest','url-test','direct','block','dns'].includes(String(it.type||it.Type||'').toLowerCase());
+ const isGroupType=it=>{const type=String(it.type||it.Type||'').toLowerCase(),tag=String(it.tag||it.Tag||'').toLowerCase();return ['selector','urltest','url-test','direct','block','dns'].includes(type)||['lowest','balance'].includes(tag)||(it.items||it.Items||[]).length>0};
  const visibleGroups=groups.map(g=>({...g,items:(g.items||g.Items||[]).filter(it=>it.isVisible!==false&&it.is_visible!==false&&!isGroupType(it))})).filter(g=>(g.items||[]).length);
  if(!visibleGroups.length){root.innerHTML='<p class="muted">Реальные серверы в сохранённой подписке пока не найдены.</p>';return}
  root.innerHTML=visibleGroups.map(g=>{
