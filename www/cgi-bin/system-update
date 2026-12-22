@@ -10,5 +10,8 @@ case "${HTTP_ORIGIN:-}" in "http://${HTTP_HOST:-}"|"https://${HTTP_HOST:-}") ;; 
 wget -q -T 45 -O /tmp/sulfat-router-update.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh || { echo '{"error":"Не удалось загрузить установщик с GitHub."}'; exit 0; }
 [ -s /tmp/sulfat-router-update.sh ] && grep -q 'Sulfat Router bootstrap' /tmp/sulfat-router-update.sh || { rm -f /tmp/sulfat-router-update.sh; echo '{"error":"Получен некорректный установщик."}'; exit 0; }
 chmod 0700 /tmp/sulfat-router-update.sh
-( sleep 2; sh /tmp/sulfat-router-update.sh > /etc/sulfat/update.log 2>&1; echo "$?" > /etc/sulfat/update.exit ) </dev/null >/dev/null 2>&1 &
-echo '{"ok":true,"started":true,"message":"Обновление запущено. Панель и Core могут перезапуститься; подписки и настройки Sulfat сохраняются."}'
+mkdir -p /etc/sulfat
+rm -f /etc/sulfat/update.exit
+printf 'running\n' > /etc/sulfat/update.state
+( sleep 2; sh /tmp/sulfat-router-update.sh > /etc/sulfat/update.log 2>&1; result=$?; printf '%s\n' "$result" > /etc/sulfat/update.exit; if [ "$result" -eq 0 ]; then printf 'success\n' > /etc/sulfat/update.state; else printf 'error\n' > /etc/sulfat/update.state; fi ) </dev/null >/dev/null 2>&1 &
+echo '{"ok":true,"started":true,"message":"Обновление запущено."}'
