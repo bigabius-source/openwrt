@@ -19,7 +19,7 @@ Sulfat Router is an active experimental project. The goal is to provide a small,
 
 - The current installer targets OpenWrt 25.12+ on x86_64. Do not assume it works on older releases, other architectures or vendor firmware.
 - Transparent routing must be treated as experimental until firewall4/nftables behavior, DNS, IPv4/IPv6, management access and recovery after stop/crash/reboot have all been verified on supported devices.
-- The panel currently uses HTTP Basic Authentication over HTTP on the LAN. This does not encrypt traffic. Do not expose its port to the public internet or use it on an untrusted network.
+- The panel currently has no login/password and uses unencrypted HTTP on the LAN. Anyone with LAN access may reach it. Do not expose its port to the public internet or use it on an untrusted network.
 - The installer and runtime are under active development. Back up the router and keep SSH access available during testing.
 - A successful CI run validates automated checks, not every real-world router/network combination.
 
