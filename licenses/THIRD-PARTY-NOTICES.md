@@ -14,4 +14,4 @@ Sulfat Router is a separate project and is not the Hiddify project. Hiddify Core
 
 ## Sulfat Router
 
-The license for Sulfat-specific files has not yet been declared. The Hiddify Core GPL-3.0 license applies to Hiddify Core and does not automatically establish the license of this independent application.
+Sulfat-specific files in this repository are licensed under GNU GPL-3.0-only; see the repository-root `LICENSE` file. This license applies to Sulfat's own files and does not replace or modify the separate upstream license for Hiddify Core.
