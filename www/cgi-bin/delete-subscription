@@ -7,13 +7,13 @@ len="${CONTENT_LENGTH:-0}"; case "$len" in ''|*[!0-9]*) echo '{"error":"Неко
 body="$(dd bs=1 count="$len" 2>/dev/null)"
 case "$body" in action=1) ;; *) [ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Нет маркера защищённого действия"}'; exit 0; };; esac
 [ -n "${HTTP_ORIGIN:-}" ] && [ "$HTTP_ORIGIN" = "http://${HTTP_HOST:-}" ] || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }
-SULFAT_INTERNAL_ACTION=1 REQUEST_METHOD=POST CONTENT_LENGTH=7 sh "$APP/www/cgi-bin/stop" <<'EOF'
+SULFAT_INTERNAL_ACTION=1 REQUEST_METHOD=POST CONTENT_LENGTH=8 HTTP_X_SULFAT_ACTION=1 sh "$APP/www/cgi-bin/stop" <<'EOF'
 action=1
 EOF
 stop_result=$?
 for base in "$APP" "$PERSIST_DIR"; do
  [ -d "$base" ] || continue
- rm -f "$base"/subscription*.txt "$base"/subscription*.json "$base"/subscription*.json.tmp "$base"/subscription-cache* "$base"/subscription-prefetch* "$base"/subscription-parsed.json "$base"/settings.json
+ rm -f "$base"/subscription*.txt "$base"/subscription*.json "$base"/subscription*.json.tmp "$base"/subscription-cache* "$base"/subscription-prefetch* "$base"/subscription-parsed.json
 done
 [ "$stop_result" -eq 0 ] || { echo '{"error":"Не удалось штатно остановить Core; кэш подписки очищен."}'; exit 0; }
 echo '{"ok":true,"deleted":true,"message":"Подписка, разобранный профиль и кэш удалены."}'
