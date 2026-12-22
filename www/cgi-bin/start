@@ -200,6 +200,21 @@ while [ "$n" -lt 12 ]; do
 done
 rm -f "$APP/core-api-check.tmp"
 if [ "$READY" -eq 1 ]; then
+  # Restore the user's server-selection policy after every Core start.
+  POLICY="/etc/sulfat/connection-policy"
+  policy_mode="$(sed -n 's/^mode=//p' "$POLICY" 2>/dev/null | head -n 1)"
+  policy_outbound="$(sed -n 's/^outbound=//p' "$POLICY" 2>/dev/null | head -n 1)"
+  case "$policy_mode" in
+    auto) policy_target=lowest;;
+    round_robin) policy_target=balance;;
+    manual) policy_target="$policy_outbound";;
+    *) policy_target=lowest;;
+  esac
+  if [ -n "$policy_target" ]; then
+    policy_json="$(printf '{"groupTag":"select","outboundTag":"%s"}' "$policy_target")"
+    wget -qO "$APP/connection-policy-apply.tmp" -T 8 --header='Content-Type: application/json' --post-data="$policy_json" http://127.0.0.1:18088/api/select >/dev/null 2>&1 || true
+    rm -f "$APP/connection-policy-apply.tmp"
+  fi
   rm -f "$APP/subscription.previous.txt" "$APP/settings.previous.json" "$APP/subscription-source.previous.txt" "$APP/subscription-pending.txt" "$APP/subscription-pending-source.txt"
   echo '{"ok":true,"validated":true,"api_ready":true}'
   exit 0
