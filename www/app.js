@@ -209,19 +209,21 @@ async function refreshSubscriptionList(){
 }
 $('saveSubscription').onclick=async()=>{try{await saveSubscriptionValue($('subscription').value)}catch(e){toast(e.message)}};
 $('subscriptionList').addEventListener('click',async event=>{
- const use=event.target.closest('[data-use-sub]'),del=event.target.closest('[data-delete-sub]');
- if(use){try{
-  const response=await fetch('/cgi-bin/subscription-select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&id='+encodeURIComponent(use.dataset.useSub),credentials:'same-origin'});
-  const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||'Не удалось выбрать подписку');
-  selectedSubscriptionUrl=use.dataset.url||'';
+ const del=event.target.closest('[data-delete-sub]');
+ if(!del)return;
+ const id=del.dataset.deleteSub;
+ if(!confirm('Удалить этот источник? Серверы, которые есть в других подписках, останутся в общем пуле.'))return;
+ if(pendingSavedSubscription?.id===id)pendingSavedSubscription=null;
+ try{
+  const r=await fetch('/cgi-bin/delete-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&id='+encodeURIComponent(id),credentials:'same-origin'});
+  const d=await r.json();
+  if(!r.ok||d.error)throw new Error(d.error||'Не удалось удалить источник');
+  toast(d.message||'Источник удалён');
+  await refreshSubscriptionList();
+  await refreshSubscriptionPreview();
   $('subscription').value='';
-  toast('Сохранённая подписка выбрана без повторной загрузки. Нажми «Подключить».');
-  await refreshSubscriptionList();await refreshSubscriptionPreview();
- }catch(e){toast(e.message)}}
- if(del){const id=del.dataset.deleteSub;if(!confirm('Удалить эту подписку? Остальные подписки останутся.'))return;
-  if(pendingSavedSubscription?.id===id)pendingSavedSubscription=null;
-  try{const r=await fetch('/cgi-bin/delete-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&id='+encodeURIComponent(id),credentials:'same-origin'});const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Не удалось удалить подписку');toast(d.message||'Подписка удалена');await refreshSubscriptionList();await refreshSubscriptionPreview();const list=await (await fetch('/cgi-bin/subscription-list',{cache:'no-store'})).json();selectedSubscriptionUrl=list.items?.[0]?.url||'';$('subscription').value='';refresh();}catch(e){toast(e.message)}
- }
+  await refresh();
+ }catch(error){toast(error.message)}
 });
 async function connectNow(){
  try{
@@ -243,7 +245,7 @@ async function connectNow(){
    await refresh();return;
   }
   const value=$('subscription').value.trim()||selectedSubscriptionUrl;
-  if(!value){toast('Сначала выбери сохранённую подписку ниже или добавь новую');activateView('connection');return}
+  if(!value){toast('Сначала добавь и сохрани хотя бы одну подписку — она войдёт в общий пул');activateView('connection');return}
   const settings=JSON.stringify(makeSettings());
   toast('Проверяю DNS и правила, затем запускаю Core…');
   const body='action=1&subscription='+encodeURIComponent(value)+'&settings='+encodeURIComponent(settings);
