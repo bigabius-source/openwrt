@@ -2,7 +2,7 @@
 APP=/tmp/sulfat-router
 URL_FILE="$APP/subscription-source.txt"
 CACHE="$APP/subscription-cache.txt"
-PERSIST_DIR="/etc/sulfat/subscriptions"
+PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
 # Recover the validated cache if the volatile runtime directory was recreated.
 if [ ! -s "$APP/subscription-source.txt" ] && [ -s "$PERSIST_DIR/subscription-source.txt" ]; then cp "$PERSIST_DIR/subscription-source.txt" "$APP/subscription-source.txt"; fi
 for f in subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt; do [ -s "$APP/$f" ] || { [ ! -s "$PERSIST_DIR/$f" ] || cp "$PERSIST_DIR/$f" "$APP/$f"; }; done
