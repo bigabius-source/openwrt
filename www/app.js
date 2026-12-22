@@ -10,7 +10,7 @@ function renderServers(data){
   const visible=items.filter(it=>it.isVisible!==false&&it.is_visible!==false);
   return '<section class="server-group"><div class="server-group-head"><strong>'+esc(group)+'</strong><div><small>'+visible.length+' серверов</small> <button class="ghost" data-test-group="'+esc(group)+'">Пинг</button></div></div><div class="server-list">'+visible.map(it=>{
    const tag=it.tag||it.Tag||'',name=it.tagDisplay||it.tag_display||tag,delay=it.urlTestDelay??it.url_test_delay??0,active=tag===selected||it.isSelected||it.is_selected;
-   const latency=delay>=65000?'таймаут':(delay>0?Math.round(delay)+' мс':'—');
+   const kind=it.latencyType||'TCP',latency=delay>=65000?(kind==='нет nc'?'нет nc':'нет TCP'):(delay>0?kind+' '+Math.round(delay)+' мс':'—');
    return '<button class="server-option '+(active?'active':'')+'" data-group="'+esc(group)+'" data-outbound="'+esc(tag)+'"><span class="server-name">'+esc(name)+'</span><span class="server-meta">'+(active?'● ':'')+esc(latency)+'</span></button>';
   }).join('')+'</div></section>';
  }).join('');
@@ -24,7 +24,7 @@ function withCachedPing(data){
  const delays=new Map();
  cached.forEach(group=>(group.items||group.Items||[]).forEach(item=>{const tag=item.tag||item.Tag,delay=item.urlTestDelay??item.url_test_delay;if(tag&&Number(delay)>0)delays.set(tag,Number(delay));}));
  const key=Array.isArray(data.items)?'items':'Items';
- return {...data,[key]:live.map(group=>{const listKey=Array.isArray(group.items)?'items':'Items';return {...group,[listKey]:(group.items||group.Items||[]).map(item=>{const tag=item.tag||item.Tag;return delays.has(tag)?{...item,urlTestDelay:delays.get(tag)}:item;})};})};
+ return {...data,[key]:live.map(group=>{const listKey=Array.isArray(group.items)?'items':'Items';return {...group,[listKey]:(group.items||group.Items||[]).map(item=>{const tag=item.tag||item.Tag;return delays.has(tag)?{...item,urlTestDelay:delays.get(tag),latencyType:(cached.find(g=>(g.items||g.Items||[]).some(x=>(x.tag||x.Tag)===tag))?.items||[]).find(x=>(x.tag||x.Tag)===tag)?.latencyType||'TCP'}:item;})};})};
 }
 async function refreshSubscriptionPreview(){
  const root=$('servers'),generation=++subscriptionPreviewGeneration;
