@@ -54,6 +54,11 @@ The selected policy is stored persistently and reapplied when the Core connectio
 - A shared server pool assembled from saved subscription profiles, with duplicate server entries deduplicated.
 - Server and connection status, diagnostics and logs.
 
+### Resource requirements
+
+- **RAM:** approximately **170 MB** for normal operation. Actual usage can vary with the number of servers, active connections and routing configuration.
+- **Persistent disk space:** approximately **3–5 MB** for Sulfat's panel files and saved application data. The Hiddify Core and temporary runtime files are staged separately under `/tmp`, so they require additional temporary storage and are not included in this persistent-storage estimate.
+
 ### Persistence and reboot recovery
 
 Sulfat keeps its user configuration and subscription data in persistent storage under `/etc/sulfat`, rather than relying on the temporary runtime directory. After a router reboot, the boot service recreates the panel and Core runtime, reloads the saved subscription profiles and settings, and reapplies the stored server-selection policy and transparent-mode preference. This restores the saved Sulfat configuration instead of requiring the user to configure it again. Since the runtime is staged under `/tmp`, a reachable GitHub download route (raw GitHub or jsDelivr) is required during boot recovery.
