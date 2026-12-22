@@ -34,6 +34,21 @@ if ! "$APP/hiddify-core" parse "$TMP" -o "$PARSED" > "$APP/prefetch.log" 2>&1 ||
 fi
 mv "$TMP" "$APP/subscription-prefetch.txt"
 mv "$PARSED" "$APP/subscription-prefetch-parsed.json"
+# Avoid replacing the active profile underneath a running Core process.
+current_source="$(cat "$APP/subscription-source.txt" 2>/dev/null || true)"
+current_pid="$(cat "$APP/core.pid" 2>/dev/null || true)"
+case "$current_pid" in ''|*[!0-9]*) current_pid="";; esac
+if [ -n "$current_pid" ] && kill -0 "$current_pid" 2>/dev/null && [ "$current_source" != "$subscription" ]; then
+  stop_out="$(SULFAT_INTERNAL_ACTION=1 REQUEST_METHOD=POST CONTENT_LENGTH=8 HTTP_X_SULFAT_ACTION=1 sh "$APP/www/cgi-bin/stop" <<'STOP_ACTION'
+action=1
+STOP_ACTION
+)"
+  if printf '%s' "$stop_out" | grep -q '"error"'; then
+    rm -f "$APP/subscription-prefetch.txt" "$APP/subscription-prefetch-parsed.json"
+    echo '{"error":"Не удалось безопасно остановить прежнее подключение; активная подписка не изменена."}'
+    exit 0
+  fi
+fi
 printf '%s\n' "$subscription" > "$APP/subscription-prefetch-source.txt"
 printf '%s\n' "$subscription" > "$APP/subscription-pending.txt"
 printf '%s\n' "$subscription" > "$APP/subscription-pending-source.txt"
