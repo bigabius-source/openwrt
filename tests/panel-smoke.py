@@ -43,3 +43,6 @@ assert "if(direct==='1.1.1.1')direct='local'" in js, "Migrate the former public 
 
 assert "Math.round(delay/2)" in js, "Displayed server latency must be estimated one-way RTT/2"
 assert "Math.round(delay)+'" not in js, "Do not display raw round-trip latency as one-way"
+
+assert 'id="updateSulfat"' in html and 'id="removeSulfat"' in html, "System management actions must be present"
+assert "system-update" in js and "remove-sulfat" in js, "System management actions must be wired"
