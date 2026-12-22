@@ -26,11 +26,12 @@ APP="$APP" SULFAT_PERSIST_DIR="$PERSIST" sh "$ROOT/server-pool.sh"
 jq -e '.outbounds|length==3' "$APP/server-pool.json" >/dev/null
 jq -e '[.items[0].items[]|select(.server=="shared.example")]|length==1' "$APP/server-pool-index.json" >/dev/null
 jq -e '[.items[0].items[]|select(.server=="shared.example")][0].sources|length==2' "$APP/server-pool-index.json" >/dev/null
+SHARED_TAG="$(jq -r '.items[0].items[]|select(.server=="shared.example")|.tag' "$APP/server-pool-index.json")"
 jq -e '[.items[0].items[].server]|index("only-a.example")!=null and index("only-b.example")!=null' "$APP/server-pool-index.json" >/dev/null
 rm -rf "$PERSIST/catalog/aaaaaaaaaaaaaaaa"
 APP="$APP" SULFAT_PERSIST_DIR="$PERSIST" sh "$ROOT/server-pool.sh"
 jq -e '.outbounds|length==2' "$APP/server-pool.json" >/dev/null
-jq -e '[.items[0].items[]|select(.server=="shared.example")][0].sources==["two.example"]' "$APP/server-pool-index.json" >/dev/null
+jq -e --arg tag "$SHARED_TAG" '[.items[0].items[]|select(.server=="shared.example")][0] | .sources==["two.example"] and .tag==$tag' "$APP/server-pool-index.json" >/dev/null
 jq -e '[.items[0].items[].server]|index("only-a.example")==null and index("only-b.example")!=null' "$APP/server-pool-index.json" >/dev/null
 
 # The Core-facing local endpoint must advertise automatic subscription refresh.
