@@ -17,19 +17,23 @@ umask 077
 [ -x "$APP/hiddify-core" ] || { echo '{"error":"Hiddify Core не найден. Сначала установи Sulfat."}'; exit 0; }
 TMP="$APP/subscription-prefetch.candidate.$$"
 PARSED="$APP/subscription-prefetch-parsed.candidate.$$"
+# URL fragments are client-side labels and must never be sent to the HTTP server.
+# Keep the original URL (including its fragment) in the catalog, but fetch only
+# the scheme/authority/path/query portion.
+download_url="${subscription%%#*}"
 # Download and parse immediately when the user saves the URL, not when Start is pressed.
 fetch_subscription() {
-  wget -O "$TMP" -T 60 --header='User-Agent: HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box' "$subscription" > "$APP/prefetch-download.log" 2>&1 && return 0
+  wget -O "$TMP" -T 60 --header='User-Agent: HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box' "$download_url" > "$APP/prefetch-download.log" 2>&1 && return 0
   # Some Hiddify-compatible subscriptions are served from an IPv4 URL whose
   # TLS certificate is issued for a hostname. Retry without certificate-name
   # validation only for literal IPv4 hosts; keep normal TLS verification elsewhere.
-  rest="${subscription#*://}"
+  rest="${download_url#*://}"
   authority="${rest%%/*}"
   host="${authority%%:*}"
   case "$host" in ''|*[!0-9.]*) return 1;; esac
   dots="$(printf '%s' "$host" | tr -cd '.' | wc -c | tr -d ' ')"
   [ "$dots" = 3 ] || return 1
-  wget --no-check-certificate -O "$TMP" -T 60 --header='User-Agent: HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box' "$subscription" >> "$APP/prefetch-download.log" 2>&1
+  wget --no-check-certificate -O "$TMP" -T 60 --header='User-Agent: HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box' "$download_url" >> "$APP/prefetch-download.log" 2>&1
 }
 if ! fetch_subscription; then
   rm -f "$TMP" "$PARSED"
