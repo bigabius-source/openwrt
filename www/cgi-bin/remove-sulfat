@@ -6,7 +6,7 @@ len="${CONTENT_LENGTH:-0}"; case "$len" in ''|*[!0-9]*) echo '{"error":"Неко
 [ "$len" -le 128 ] || { echo '{"error":"Слишком большой запрос."}'; exit 0; }
 body="$(dd bs=1 count="$len" 2>/dev/null)"
 case "$body" in action=1) ;; *) [ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Нет маркера действия."}'; exit 0; };; esac
-[ -n "${HTTP_ORIGIN:-}" ] && [ "$HTTP_ORIGIN" = "http://${HTTP_HOST:-}" ] || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }
+case "${HTTP_ORIGIN:-}" in "http://${HTTP_HOST:-}"|"https://${HTTP_HOST:-}") ;; *) echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0;; esac
 (
  sleep 2
  if [ -x "$APP/www/cgi-bin/router-mode" ]; then QUERY_STRING=action=disable REQUEST_METHOD=POST SULFAT_INTERNAL_ACTION=1 sh "$APP/www/cgi-bin/router-mode" >/dev/null 2>&1 || true; fi
