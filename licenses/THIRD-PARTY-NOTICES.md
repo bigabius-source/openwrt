@@ -10,3 +10,8 @@
 - Binary redistributed without modification. Its SHA-256 is published in the Sulfat Router GitHub Release asset checksum file.
 
 Sulfat Router is a separate project and is not the Hiddify project. Hiddify Core remains the work of its original authors and is redistributed under its upstream license. The upstream source archive for the exact release is included alongside the mirrored binary release assets.
+
+
+## Sulfat Router
+
+The license for Sulfat-specific files has not yet been declared. The Hiddify Core GPL-3.0 license applies to Hiddify Core and does not automatically establish the license of this independent application.
