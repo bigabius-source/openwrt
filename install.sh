@@ -145,7 +145,8 @@ for f in index.html style.css app.js diagnostics.js cgi-bin/api cgi-bin/status c
   wget -q -O "$APP_DIR/www/$f" "$REPO_RAW/www/$f" || die "Не удалось загрузить $f."
 done
 wget -q -O "$APP_DIR/router-runtime.sh" "$REPO_RAW/router-runtime.sh" || die "Не удалось загрузить router-runtime.sh."
-chmod 0755 "$APP_DIR/router-runtime.sh" "$APP_DIR/www/cgi-bin/"*
+wget -q -O "$APP_DIR/log-cap.sh" "$REPO_RAW/log-cap.sh" || die "Не удалось загрузить log-cap.sh."
+chmod 0755 "$APP_DIR/router-runtime.sh" "$APP_DIR/log-cap.sh" "$APP_DIR/www/cgi-bin/"*
 chmod 0755 "$APP_DIR" "$APP_DIR/www" "$APP_DIR/www/cgi-bin"
 chmod 0644 "$APP_DIR/www/index.html" "$APP_DIR/www/style.css" "$APP_DIR/www/app.js" "$APP_DIR/www/diagnostics.js"
 router_state=0
@@ -201,6 +202,8 @@ if [ "$HTTPD_KIND" = busybox ]; then httpd -p "$LAN_IP:8088" -r "Sulfat Router" 
 echo $! > "$APP_DIR/httpd.pid"; sleep 1
 kill -0 "$(cat "$APP_DIR/httpd.pid")" 2>/dev/null || die "Веб-сервер не запустился."
 say "Веб-сервер: $HTTPD_KIND"
+"$APP_DIR/log-cap.sh" >/dev/null 2>&1 &
+echo $! > "$APP_DIR/log-cap.pid"
 say "Панель без логина и пароля доступна только на LAN-IP: http://$LAN_IP:8088"
 say "Сетевые настройки, firewall, LAN IP и WireGuard не изменялись."
 # Install a boot hook. It runs only after the user explicitly enables persistent router mode.
