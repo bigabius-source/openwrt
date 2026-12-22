@@ -31,14 +31,18 @@ while [ "$i" -lt "$count" ]; do
  if [ "${QUERY_STRING:-}" = "ping=1" ]; then
   delay=65000
   ping_type="TCP"
-  if command -v nc >/dev/null 2>&1; then
+  nc_cmd=""
+  if command -v nc >/dev/null 2>&1; then nc_cmd="nc"
+  elif command -v busybox >/dev/null 2>&1 && busybox nc --help >/dev/null 2>&1; then nc_cmd="busybox nc"
+  fi
+  if [ -n "$nc_cmd" ]; then
     before="$(awk '{print $1}' /proc/uptime 2>/dev/null)"
-    if nc -z -w 2 "$host" "$port" </dev/null >/dev/null 2>&1; then
+    if $nc_cmd -z -w 3 "$host" "$port" </dev/null >/dev/null 2>&1; then
       after="$(awk '{print $1}' /proc/uptime 2>/dev/null)"
       delay="$(awk -v a="$before" -v b="$after" 'BEGIN{d=(b-a)*1000;if(d<1)d=1;printf "%d",d}')"
     fi
   else
-    ping_type="нет nc"
+    ping_type="нет TCP-инструмента"
   fi
   awk -v k="$key" '$1!=k' "$PING_TMP" > "$PING_TMP.next" 2>/dev/null && mv "$PING_TMP.next" "$PING_TMP"
   printf '%s %s %s\n' "$key" "$delay" "$ping_type" >> "$PING_TMP"
