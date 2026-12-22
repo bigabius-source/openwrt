@@ -1,0 +1,46 @@
+#!/bin/sh
+APP=/tmp/sulfat-router
+PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
+printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+[ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется POST-запрос."}'; exit 0; }
+len="${CONTENT_LENGTH:-0}"; case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный запрос"}'; exit 0;; esac
+body="$(dd bs=1 count="$len" 2>/dev/null)"
+case "$body" in action=1\&id=*) id="${body#action=1\&id=}";; *) echo '{"error":"Не указан идентификатор подписки."}'; exit 0;; esac
+case "$id" in ''|*[!0-9]*) echo '{"error":"Некорректный идентификатор подписки."}'; exit 0;; esac
+[ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Нет маркера защищённого действия"}'; exit 0; }
+[ -n "${HTTP_ORIGIN:-}" ] && [ "$HTTP_ORIGIN" = "http://${HTTP_HOST:-}" ] || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }
+[ ! -s "$APP/router.mode" ] || { echo '{"error":"Сначала выключи прозрачную маршрутизацию, затем переключай подписку."}'; exit 0; }
+entry="$PERSIST_DIR/catalog/$id"
+[ -s "$entry/source.txt" ] && [ -s "$entry/cache.txt" ] && [ -s "$entry/parsed.json" ] || { echo '{"error":"Сохранённый профиль неполный. Удали его и добавь ссылку заново."}'; exit 0; }
+current="$(cat "$APP/subscription-source.txt" 2>/dev/null || true)"
+pid="$(cat "$APP/core.pid" 2>/dev/null || true)"
+case "$pid" in ''|*[!0-9]*) pid="";; esac
+if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && [ "$current" != "$(cat "$entry/source.txt")" ]; then
+  stop_out="$(SULFAT_INTERNAL_ACTION=1 REQUEST_METHOD=POST CONTENT_LENGTH=8 HTTP_X_SULFAT_ACTION=1 sh "$APP/www/cgi-bin/stop" <<'STOP_ACTION'
+action=1
+STOP_ACTION
+)"
+  if printf '%s' "$stop_out" | grep -q '"error"'; then
+    echo '{"error":"Не удалось безопасно остановить прежнее подключение; активная подписка не изменена."}'
+    exit 0
+  fi
+fi
+source="$(cat "$entry/source.txt")"
+cp "$entry/source.txt" "$APP/subscription-source.txt"
+cp "$entry/source.txt" "$APP/subscription.txt"
+cp "$entry/source.txt" "$APP/subscription-pending.txt"
+cp "$entry/source.txt" "$APP/subscription-pending-source.txt"
+cp "$entry/source.txt" "$APP/subscription-prefetch-source.txt"
+cp "$entry/cache.txt" "$APP/subscription-cache.txt"
+cp "$entry/cache.txt" "$APP/subscription-prefetch.txt"
+cp "$entry/parsed.json" "$APP/subscription-cache-parsed.json"
+cp "$entry/parsed.json" "$APP/subscription-prefetch-parsed.json"
+[ ! -s "$entry/time.txt" ] || { cp "$entry/time.txt" "$APP/subscription-cache-time.txt"; cp "$entry/time.txt" "$APP/subscription-prefetch-time.txt"; }
+printf '%s\n' "$id" > "$PERSIST_DIR/active-id.txt"
+for pair in "source.txt:subscription-source.txt" "cache.txt:subscription-cache.txt" "parsed.json:subscription-cache-parsed.json" "time.txt:subscription-cache-time.txt"; do
+  src="${pair%%:*}"; dst="${pair#*:}"
+  [ ! -s "$entry/$src" ] || cp "$entry/$src" "$PERSIST_DIR/$dst"
+done
+cp "$entry/source.txt" "$PERSIST_DIR/subscription.txt"
+chmod 0600 "$APP"/subscription* 2>/dev/null || true
+echo '{"ok":true,"selected":true,"message":"Сохранённая подписка выбрана без повторной загрузки. Нажми «Подключить»."}'
