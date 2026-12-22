@@ -4,10 +4,12 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 async function api(action,body){const options={method:body===undefined?'GET':'POST',credentials:'same-origin'};if(body!==undefined){options.headers={'Content-Type':'application/json'};options.body=JSON.stringify(body)}const r=await fetch('/cgi-bin/api?action='+encodeURIComponent(action),options);const t=await r.text();let j;try{j=JSON.parse(t)}catch{throw new Error(t||'Некорректный ответ сервера')}if(!r.ok||j.error)throw new Error(j.error||'Ошибка запроса');return j}
 function renderServers(data){
  const root=$('servers'),groups=data?.items||data?.Items||[];
- if(!groups.length){root.innerHTML='<p class="muted">Список серверов пока пуст. Проверь ссылку подписки или журнал Core.</p>';return}
- root.innerHTML=groups.map(g=>{
+ const isGroupType=it=>['selector','urltest','url-test','direct','block','dns'].includes(String(it.type||it.Type||'').toLowerCase());
+ const visibleGroups=groups.map(g=>({...g,items:(g.items||g.Items||[]).filter(it=>it.isVisible!==false&&it.is_visible!==false&&!isGroupType(it))})).filter(g=>(g.items||[]).length);
+ if(!visibleGroups.length){root.innerHTML='<p class="muted">Реальные серверы в сохранённой подписке пока не найдены.</p>';return}
+ root.innerHTML=visibleGroups.map(g=>{
   const group=g.tag||g.Tag||'Группа',selected=g.selected||g.Selected||'',items=g.items||g.Items||[];
-  const visible=items.filter(it=>it.isVisible!==false&&it.is_visible!==false);
+  const visible=items;
   return '<section class="server-group"><div class="server-group-head"><strong>'+esc(group)+'</strong><div><small>'+visible.length+' серверов</small> <button class="ghost" data-test-group="'+esc(group)+'">Пинг</button></div></div><div class="server-list">'+visible.map(it=>{
    const tag=it.tag||it.Tag||'',name=it.tagDisplay||it.tag_display||tag,delay=it.urlTestDelay??it.url_test_delay??0,active=tag===selected||it.isSelected||it.is_selected;
    const kind=it.latencyType||'TCP',latency=delay>=65000?(kind==='нет nc'?'нет nc':'нет TCP'):(delay>0?kind+' '+Math.round(delay)+' мс':'—');
