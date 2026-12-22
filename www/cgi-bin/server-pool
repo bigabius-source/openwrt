@@ -19,12 +19,13 @@ refresh_one(){
  download_url="${url%%#*}"
  if ! wget -q -T 60 -O "$tmp" --header="User-Agent: $USER_AGENT" "$download_url"; then
   rest="${download_url#*://}"; authority="${rest%%/*}"; host="${authority%%:*}"
+  case "$host" in ''|*[!0-9.]*) rm -f "$tmp"; echo "[$(date)] refresh failed for $id; keeping cached profile" >> "$LOG"; return 0;; esac
   dots="$(printf '%s' "$host" | tr -cd '.' | wc -c | tr -d ' ')"
-  case "$host:$dots" in *[!0-9.:]*|:*) ;; *)
-   if [ "$dots" = 3 ]; then wget --no-check-certificate -q -T 60 -O "$tmp" --header="User-Agent: $USER_AGENT" "$download_url" || { rm -f "$tmp"; echo "[$(date)] refresh failed for $id; keeping cached profile" >> "$LOG"; return 0; }
-   else rm -f "$tmp"; echo "[$(date)] refresh failed for $id; keeping cached profile" >> "$LOG"; return 0; fi;;
-   *) rm -f "$tmp"; echo "[$(date)] refresh failed for $id; keeping cached profile" >> "$LOG"; return 0;;
-  esac
+  if [ "$dots" = 3 ]; then
+    wget --no-check-certificate -q -T 60 -O "$tmp" --header="User-Agent: $USER_AGENT" "$download_url" || { rm -f "$tmp"; echo "[$(date)] refresh failed for $id; keeping cached profile" >> "$LOG"; return 0; }
+  else
+    rm -f "$tmp"; echo "[$(date)] refresh failed for $id; keeping cached profile" >> "$LOG"; return 0
+  fi
  fi
  if [ ! -s "$tmp" ] || ! "$APP/hiddify-core" parse "$tmp" -o "$parsed" >> "$LOG" 2>&1 || [ ! -s "$parsed" ] ||
     ! jq -e 'type=="object" and ((.outbounds|type)=="array" or (.endpoints|type)=="array")' "$parsed" >/dev/null 2>&1; then
