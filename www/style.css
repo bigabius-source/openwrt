@@ -219,3 +219,11 @@ pre{max-height:460px;overflow:auto;margin:17px 0 0;padding:15px;border:1px solid
 .rule-bulk{display:block;width:100%;min-width:0;box-sizing:border-box;resize:vertical;padding:10px;border:1px solid #2c3648;border-radius:8px;background:#0c131d;color:var(--text);font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;margin:0 0 7px}
 .rule-bulk:focus{outline:1px solid var(--accent);border-color:var(--accent)}
 .rule-import{width:100%;margin:0 0 10px}
+
+
+/* Server cards: keep long outbound names, test labels and source URLs inside each card. */
+.server-list{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));min-width:0}
+.server-option{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;align-items:start;gap:6px;min-width:0;width:100%;max-width:100%;white-space:normal}
+.server-name,.server-meta{display:block;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.45}
+.server-name{overflow:visible;text-overflow:clip;font-size:11px;font-weight:650}
+.server-meta{flex:none;font-size:10px;color:var(--muted)}
