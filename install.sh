@@ -9,14 +9,14 @@ CORE_VERSION="v6.1.1"
 CORE_URL_PRIMARY="https://api.github.com/repos/bigabius-source/openwrt/releases/assets/919665924"
 CORE_URL_FALLBACK=""
 CORE_SHA256="51ebaf9f7bd3b7dbaf67f23fb4f027228f8ea25d6a8d230efbb09d21ea25f7fb"
-REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/main"
+REPO_BRANCH="i18n-test"\nREPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/$REPO_BRANCH"
 REPO_CDN="https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@main"
 STAGE_DIR="/tmp/.sulfat-router-stage.$$"
 download_repo_file() {
   rel="$1"; dest="$2"
   # OpenWrt uclient-fetch can reach api.github.com even when raw.githubusercontent.com
   # and jsDelivr time out. Request the raw file representation from the Contents API.
-  if wget -q --header="Accept: application/vnd.github.raw" -O "$dest" "https://api.github.com/repos/bigabius-source/openwrt/contents/$rel?ref=main" && [ -s "$dest" ]; then return 0; fi
+  if wget -q --header="Accept: application/vnd.github.raw" -O "$dest" "https://api.github.com/repos/bigabius-source/openwrt/contents/$rel?ref=$REPO_BRANCH" && [ -s "$dest" ]; then return 0; fi
   rm -f "$dest"
   if wget -q -O "$dest" "$REPO_RAW/$rel" && [ -s "$dest" ]; then return 0; fi
   rm -f "$dest"
@@ -142,10 +142,10 @@ cp "$CORE_BIN" "$STAGE_DIR/hiddify-core"; chmod 0755 "$STAGE_DIR/hiddify-core"
 rm -rf "$STAGE_DIR/core" "$STAGE_DIR/core.tar.gz"
 say "Загружаю и проверяю файлы панели до остановки текущей установки…"
 download_repo_file "licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$STAGE_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" || die "Не удалось загрузить лицензию Core с обоих адресов. Текущая установка не изменена."
-for f in index.html style.css app.js diagnostics.js; do
+for f in index.html style.css app.js diagnostics.js i18n.js i18n.css; do
   download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Текущая установка не изменена."
 done
-for f in cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool; do
+for f in cgi-bin/language cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool; do
   download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Текущая установка не изменена."
 done
 for f in server-pool.sh router-runtime.sh log-cap.sh; do
@@ -195,7 +195,7 @@ if [ -s "$APP_DIR/subscription-source.txt" ]; then
   say "Ссылка подписки и проверенный кэш восстановлены после чистой установки."
 fi
 say "Устанавливаю предварительно загруженные и проверенные файлы панели…"
-for f in index.html style.css app.js diagnostics.js cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool; do
+for f in index.html style.css app.js diagnostics.js i18n.js i18n.css cgi-bin/language cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool; do
   cp "$STAGE_DIR/www/$f" "$APP_DIR/www/$f"
 done
 cp "$STAGE_DIR/server-pool.sh" "$APP_DIR/server-pool.sh"
@@ -205,7 +205,7 @@ chmod 0755 "$APP_DIR/router-runtime.sh" "$APP_DIR/log-cap.sh" "$APP_DIR/server-p
 say "Собираю общий пул серверов из сохранённых подписок…"
 SULFAT_PERSIST_DIR="$PERSIST_DIR" sh "$APP_DIR/server-pool.sh" >/dev/null 2>&1 || say "Общий пул будет собран при открытии вкладки серверов."
 chmod 0755 "$APP_DIR" "$APP_DIR/www" "$APP_DIR/www/cgi-bin"
-chmod 0644 "$APP_DIR/www/index.html" "$APP_DIR/www/style.css" "$APP_DIR/www/app.js" "$APP_DIR/www/diagnostics.js"
+chmod 0644 "$APP_DIR/www/index.html" "$APP_DIR/www/style.css" "$APP_DIR/www/app.js" "$APP_DIR/www/diagnostics.js" "$APP_DIR/www/i18n.js" "$APP_DIR/www/i18n.css"
 router_state=0
 if [ -s "$APP_DIR/router.mode" ] || [ -s "$APP_DIR/router.tun" ] || [ -s "$APP_DIR/router-watchdog.pid" ]; then router_state=1; fi
 # If the old transparent mode is genuinely running, carry that choice into the persistent boot flag.
@@ -277,7 +277,7 @@ start() {
     if [ ! -x /tmp/sulfat-router/hiddify-core ] || [ ! -x /tmp/sulfat-router/www/cgi-bin/status ]; then
       n=0
       while [ "$n" -lt 5 ] && { [ ! -x /tmp/sulfat-router/hiddify-core ] || [ ! -x /tmp/sulfat-router/www/cgi-bin/status ]; }; do
-        wget -q -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh || wget -q -O /tmp/sulfat-router-install.sh https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@main/install.sh || true
+        wget -q -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/i18n-test/install.sh || wget -q -O /tmp/sulfat-router-install.sh https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@i18n-test/install.sh || true
         if [ -s /tmp/sulfat-router-install.sh ]; then sh /tmp/sulfat-router-install.sh || true; fi
         n=$((n+1)); sleep 15
       done
