@@ -22,11 +22,13 @@ jobs:
           sh -n www/cgi-bin/stop
           sh -n www/cgi-bin/log
           sh -n www/cgi-bin/subscription
+          sh -n www/cgi-bin/save-subscription
           sh -n www/cgi-bin/router-check
           sh -n www/cgi-bin/router-mode
           sh -n www/cgi-bin/subscription-info
           sh -n www/cgi-bin/panel-settings
           sh -n tests/cgi-smoke.sh
+          ! grep -q 'sleep 20' www/cgi-bin/start
           if grep -R -n 'nohup' install.sh router-runtime.sh www/cgi-bin; then echo 'Unexpected nohup dependency'; exit 1; fi
       - name: Test runtime-only router firewall helpers
         run: sh tests/router-runtime-smoke.sh
