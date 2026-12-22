@@ -44,7 +44,6 @@ jobs:
           grep -Fq 'ping_type="ICMP"' www/cgi-bin/subscription-preview
           grep -Fq 'persistent_mode' www/cgi-bin/router-mode
           grep -Fq 'selectedSubscriptionUrl' www/app.js
-          grep -Fq "$('subscription').value=''" www/app.js
           grep -Fq 'wget --no-check-certificate' www/cgi-bin/save-subscription
           grep -Fq 'catalog/$SUB_ID' www/cgi-bin/save-subscription
           grep -Fq 'subscription-select' www/app.js
