@@ -163,7 +163,7 @@ if ! "$APP/hiddify-core" build -c "$APP/server-pool.json" -d "$APP/settings.json
   json_error "Hiddify Core не принял общий пул серверов. Прозрачный режим не запущен."
   exit 0
 fi
-CONFIG_ARG="$APP/server-pool.json"
+CONFIG_ARG="http://127.0.0.1:18089/cgi-bin/server-pool"
 # Record existing TUN interfaces so the firewall rules attach only to the new Core interface.
 : > "$APP/tun.before"
 for entry in /sys/class/net/*/tun_flags; do
