@@ -54,6 +54,18 @@ command -v sha256sum >/dev/null 2>&1 || die "Не найдена sha256sum."
 # Persistent subscription storage lives on the router overlay, not in volatile /tmp.
 mkdir -p "$PERSIST_DIR"
 chmod 0700 /etc/sulfat "$PERSIST_DIR"
+# Migrate the legacy single saved subscription into the multi-subscription catalog.
+if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -d "$PERSIST_DIR/catalog" ]; then
+  legacy_id="$(cat "$PERSIST_DIR/subscription-source.txt" | cksum | awk '{print $1}')"
+  mkdir -p "$PERSIST_DIR/catalog/$legacy_id"
+  cp "$PERSIST_DIR/subscription-source.txt" "$PERSIST_DIR/catalog/$legacy_id/source.txt"
+  [ ! -s "$PERSIST_DIR/subscription-cache.txt" ] || cp "$PERSIST_DIR/subscription-cache.txt" "$PERSIST_DIR/catalog/$legacy_id/cache.txt"
+  [ ! -s "$PERSIST_DIR/subscription-cache-parsed.json" ] || cp "$PERSIST_DIR/subscription-cache-parsed.json" "$PERSIST_DIR/catalog/$legacy_id/parsed.json"
+  [ ! -s "$PERSIST_DIR/subscription-cache-time.txt" ] || cp "$PERSIST_DIR/subscription-cache-time.txt" "$PERSIST_DIR/catalog/$legacy_id/time.txt"
+  printf '%s\\n' "$legacy_id" > "$PERSIST_DIR/active-id.txt"
+  chmod 0700 "$PERSIST_DIR/catalog" "$PERSIST_DIR/catalog/$legacy_id"
+  chmod 0600 "$PERSIST_DIR/catalog/$legacy_id"/*
+fi
 # One-time migration from the previous runtime-only installation.
 if [ -d "$APP_DIR" ] && { [ -s "$APP_DIR/subscription-source.txt" ] || [ -s "$APP_DIR/subscription.txt" ]; } && [ ! -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -s "$PERSIST_DIR/subscription.txt" ]; then
   for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt subscription.txt settings.json subscription-parsed.json; do
