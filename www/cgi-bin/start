@@ -126,6 +126,7 @@ case "$subscription" in
     if [ -s "$APP/subscription-content.candidate.txt" ]; then
       cp "$APP/subscription-content.candidate.txt" "$APP/subscription-cache.candidate.txt"
       mv "$APP/subscription-cache.candidate.txt" "$APP/subscription-cache.txt"
+      cp "$APP/subscription-parsed.json" "$APP/subscription-cache-parsed.json"
       date +%s > "$APP/subscription-cache-time.txt"
     fi
     rm -f "$APP/subscription-prefetch.txt" "$APP/subscription-prefetch-source.txt" "$APP/subscription-prefetch-parsed.json"
