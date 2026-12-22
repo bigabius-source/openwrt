@@ -101,6 +101,23 @@ if ! "$APP/hiddify-core" build -c "$APP/subscription-parsed.json" -d "$APP/setti
 fi
 [ -s "$APP/config-check.json" ] || { echo '{"error":"Core не создал проверочную конфигурацию. Старое подключение не тронуто."}'; exit 0; }
 
+# Ensure the profile submitted by older clients is also represented in the persistent source catalog.
+POOL_PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
+mkdir -p "$POOL_PERSIST_DIR/catalog"
+POOL_ID="$(printf '%s' "$subscription" | sha256sum | awk '{print substr($1,1,16)}')"
+POOL_ENTRY="$POOL_PERSIST_DIR/catalog/$POOL_ID"
+mkdir -p "$POOL_ENTRY"
+printf '%s\n' "$subscription" > "$POOL_ENTRY/source.txt"
+if [ -s "$APP/subscription-content.candidate.txt" ]; then
+  cp "$APP/subscription-content.candidate.txt" "$POOL_ENTRY/cache.txt"
+elif [ -s "$APP/subscription.candidate.txt" ]; then
+  cp "$APP/subscription.candidate.txt" "$POOL_ENTRY/cache.txt"
+fi
+cp "$APP/subscription-parsed.json" "$POOL_ENTRY/parsed.json"
+date +%s > "$POOL_ENTRY/time.txt"
+chmod 0700 "$POOL_PERSIST_DIR/catalog" "$POOL_ENTRY"
+chmod 0600 "$POOL_ENTRY"/*
+
 # Build and validate one profile from every saved subscription before touching the running Core.
 if ! sh "$APP/server-pool.sh" >> "$APP/validate.log" 2>&1; then
   echo '{"error":"Не удалось собрать общий пул серверов. Старое подключение не тронуто."}'
