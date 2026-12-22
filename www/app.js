@@ -146,8 +146,8 @@ async function saveSubscriptionValue(value,quiet=false){
  value=String(value||'').trim();if(!value)throw new Error('Вставь ссылку подписки');
  const r=await fetch('/cgi-bin/save-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&subscription='+encodeURIComponent(value),credentials:'same-origin'});
  const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось сохранить ссылку');
- $('subscription').value=value;
- if(!quiet)toast('Подписка загружена, сохранена и выбрана');
+ if(out.active)$('subscription').value=value;
+ if(!quiet)toast(out.message||'Подписка сохранена в списке');
  await refreshSubscriptionList();
  await refreshSubscriptionPreview();
  return out;
