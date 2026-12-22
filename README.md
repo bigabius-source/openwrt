@@ -54,7 +54,7 @@ To update the panel/runtime using the dedicated updater:
 wget -O /tmp/sulfat-router-update-panel.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/update-panel.sh && sh /tmp/sulfat-router-update-panel.sh
 ```
 
-Read [Installation and safety notes](docs/INSTALLATION.md) before installing. Keep SSH access available while testing. The installer is designed not to change the LAN address or rewrite network/firewall UCI settings, but you should still keep a router backup.
+Read [Installation and safety notes](docs/INSTALLATION.md) before installing. **The current panel has no login/password and uses unencrypted HTTP**, so anyone with access to the LAN may reach it. Keep it on a trusted, isolated LAN and never expose port 8088 to the internet. Keep SSH access available while testing. The installer is designed not to change the LAN address or rewrite network/firewall UCI settings, but you should still keep a router backup.
 
 ## Screenshots
 
@@ -65,7 +65,7 @@ Screenshots of the current panel will be added here after the interface is captu
 Sulfat Router is **powered by Hiddify Core**:
 
 - Upstream project: [Hiddify Core](https://github.com/hiddify/hiddify-core)
-- Upstream release currently integrated: `v6.1.1`
+- Upstream release currently integrated: `v6.1.1` ([Sulfat mirror release and source archive](https://github.com/bigabius-source/openwrt/releases/tag/hiddify-core-v6.1.1))
 - Upstream license: [GNU GPL-3.0](licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt)
 - Third-party attribution and redistribution notes: [THIRD-PARTY-NOTICES](licenses/THIRD-PARTY-NOTICES.md)
 
