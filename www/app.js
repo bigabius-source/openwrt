@@ -46,19 +46,20 @@ async function refresh(){
  const apiStarted=apiState==='STARTED';
  const processAlive=local?.running===true;
  const running=processAlive&&apiStarted;
- const degraded=processAlive&&!apiStarted&&!!apiError;
+ const waitingApi=processAlive&&!apiStarted;
+ const degraded=waitingApi;
  const overviewStatus=$('overviewStatus');
  if(overviewStatus){
-  overviewStatus.textContent=running?'РАБОТАЕТ':degraded?'API НЕДОСТУПЕН':local?'ОСТАНОВЛЕН':'НЕТ СВЯЗИ';
+  overviewStatus.textContent=running?'РАБОТАЕТ':degraded?'CORE ЗАПУЩЕН · API ОЖИДАЕТ':local?'ОСТАНОВЛЕН':'НЕТ СВЯЗИ';
   overviewStatus.classList.toggle('status-live',running);
  }
  if(local){
-  $('state').textContent=running?'Core работает':degraded?'Процесс есть · API недоступен':'Core остановлен';
+  $('state').textContent=running?'Core работает':degraded?'Процесс Core запущен · API ещё не подтвердил готовность':'Core остановлен';
   $('dot').parentElement.classList.toggle('online',running);
   $('dot').parentElement.classList.toggle('degraded',degraded);
   $('start').textContent=running?'Обновить подписку / перезапустить':'Запустить Core';
   $('coreState').textContent=apiState||(processAlive?'Состояние API неизвестно':'Не запущен');
-  $('coreMessage').textContent=running?'Core API подтвердил состояние STARTED':degraded?'Процесс Core существует, но управляющий API не отвечает: '+apiError:processAlive?'Процесс запущен, API сообщает '+(apiState||'неизвестное состояние'):'Основной процесс Hiddify Core не запущен';
+  $('coreMessage').textContent=running?'Core API подтвердил состояние STARTED':degraded?'Процесс Core жив. API сообщает '+(apiState||'неизвестное состояние')+(apiError?' · '+apiError:'')+'. Процесс не остановлен.':'Основной процесс Hiddify Core не запущен';
   $('process').textContent=processAlive?'Активен':'Нет';
  }else{
   $('state').textContent='Ошибка проверки состояния';
@@ -105,7 +106,7 @@ $('start').onclick=async()=>{
   const body='action=1&subscription='+enc(value)+'&settings='+enc(settings);
   const r=await fetch('/cgi-bin/start',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body,credentials:'same-origin'});
   const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось запустить Core');
-  toast('Настройки проверены, Core запускается');setTimeout(refresh,1800)
+  toast(out.api_ready===false?'Процесс Core запущен, API ещё проверяет готовность. Он не остановлен.':'Настройки проверены, Core запускается');setTimeout(refresh,1800)
  }catch(e){toast(e.message);refresh()}
 };
 $('stop').onclick=async()=>{try{const r=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось остановить Core');toast('Core остановлен');refresh()}catch(e){toast(e.message)}};
