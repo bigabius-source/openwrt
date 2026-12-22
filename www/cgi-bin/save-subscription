@@ -86,4 +86,4 @@ if [ -z "$ACTIVE" ] || [ ! -s "$PERSIST_DIR/catalog/$ACTIVE/source.txt" ]; then
   cp "$CATALOG/source.txt" "$PERSIST_DIR/subscription.txt"
 fi
 for stored in "$PERSIST_DIR"/*; do [ ! -f "$stored" ] || chmod 0600 "$stored"; done
-echo '{"ok":true,"prefetched":true,"message":"Подписка сохранена отдельно. Текущая активная подписка не изменена; новую можно выбрать в списке."}'
+printf '{"ok":true,"prefetched":true,"active":%s,"message":"Подписка сохранена отдельно. Текущая активная подписка не изменена; новую можно выбрать в списке."}\\n' "$([ "$ACTIVE" = "$SUB_ID" ] && echo true || echo false)"
