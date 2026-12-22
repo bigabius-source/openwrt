@@ -55,7 +55,7 @@ fi
 # First run without a prefetch: fetch synchronously, validate, and atomically cache.
 tmp="$APP/subscription-cache.first.$$"
 parsed="$APP/subscription-cache-parsed.first.$$"
-if ! wget -qO "$tmp" -T 60 --header="User-Agent: $USER_AGENT" "$url" || [ ! -s "$tmp" ] ||
+if ! fetch_subscription "$tmp" "$url" || [ ! -s "$tmp" ] ||
    ! "$APP/hiddify-core" parse "$tmp" -o "$parsed" >/dev/null 2>&1 || [ ! -s "$parsed" ]; then
   rm -f "$tmp" "$parsed"
   printf 'Status: 502 Bad Gateway\r\nContent-Type: text/plain\r\n\r\nCould not fetch a valid upstream subscription.\n'
