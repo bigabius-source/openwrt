@@ -9,7 +9,7 @@ Sulfat Router is an active experimental project. The goal is to provide a small,
 | OpenWrt | 25.12+ |
 | Architecture | x86_64 only |
 | Proxy engine | Hiddify Core v6.1.1 |
-| Panel and CGI runtime | Downloaded to `/tmp/sulfat-router`; boot service re-downloads after reboot |
+| Panel and CGI runtime | Downloaded to `/tmp/sulfat-router`; boot service retries through raw GitHub/jsDelivr |
 | Subscription catalog | Persistent subscription data is stored under `/etc/sulfat/subscriptions` |
 | DNS and split-routing controls | Implemented in the panel; behavior still needs device-level validation |
 | Transparent router mode | Experimental; not yet fully validated end to end |
@@ -21,6 +21,7 @@ Sulfat Router is an active experimental project. The goal is to provide a small,
 - Transparent routing must be treated as experimental until firewall4/nftables behavior, DNS, IPv4/IPv6, management access and recovery after stop/crash/reboot have all been verified on supported devices.
 - The panel currently has no login/password and uses unencrypted HTTP on the LAN. Anyone with LAN access may reach it. Do not expose its port to the public internet or use it on an untrusted network.
 - The installer and runtime are under active development. Back up the router and keep SSH access available during testing.
+- The installer stages and validates all required downloads before replacing the active runtime. Core download uses the official release plus a pinned Sulfat mirror fallback; repository files use raw GitHub plus jsDelivr. These routes improve compatibility but do not guarantee reachability on every provider or filtered network.
 - A successful CI run validates automated checks, not every real-world router/network combination.
 
 ## Before calling a release stable
