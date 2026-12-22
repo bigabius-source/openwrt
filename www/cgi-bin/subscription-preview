@@ -36,13 +36,7 @@ while [ "$i" -lt "$count" ]; do
     case "$measured" in ''|*[!0-9]*) measured="";; esac
     [ -z "$measured" ] || delay="$measured"
   fi
-  if [ "$delay" -eq 65000 ] && command -v nc >/dev/null 2>&1; then
-    before="$(awk '{print $1}' /proc/uptime 2>/dev/null)"
-    if nc -w 2 "$host" "$port" </dev/null >/dev/null 2>&1; then
-      after="$(awk '{print $1}' /proc/uptime 2>/dev/null)"
-      delay="$(awk -v a="$before" -v b="$after" 'BEGIN{d=(b-a)*1000;if(d<1)d=1;printf "%d",d}')"
-    fi
-  fi
+  # Use ICMP RTT only; TCP connect/close duration is not a ping measurement.
   awk -v k="$key" '$1!=k' "$PING_TMP" > "$PING_TMP.next" 2>/dev/null && mv "$PING_TMP.next" "$PING_TMP"
   printf '%s %s\n' "$key" "$delay" >> "$PING_TMP"
  fi
