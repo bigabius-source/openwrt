@@ -37,3 +37,6 @@ assert "panel-settings" in js, "Panel must restore last applied runtime settings
 assert '"$RAW/www/cgi-bin/start"' in updater, "Safe updater must refresh the subscription start handler"
 assert 'grep -q "sleep 20"' in updater, "Safe updater must preserve the 20-second subscription wait"
 print("Panel structure, navigation, DOM references and offline asset checks passed.")
+
+assert 'option value="local" selected' in html, "RU Direct DNS must default to the router system resolver"
+assert "if(direct==='1.1.1.1')direct='local'" in js, "Migrate the former public DNS default to local resolver"
