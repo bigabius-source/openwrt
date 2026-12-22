@@ -46,7 +46,8 @@ jobs:
           set -eu
           CORE="$(cat /tmp/hiddify-core-path)"
           cat > /tmp/sample-subscription.txt <<'EOF'
-          vless://11111111-1111-1111-1111-111111111111@1.2.3.4:443?security=reality&pbk=7j3hmlHrEDk3Kjx-dFG3E3jf0c6PZF45trIPFsuKWmI&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=dl.google.com#smoke-test
+          vless://11111111-1111-1111-1111-111111111111@1.2.3.4:443?security=reality&pbk=7j3hmlHrEDk3Kjx-dFG3E3jf0c6PZF45trIPFsuKWmI&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=dl.google.com#smoke-test-1
+          vless://22222222-2222-2222-2222-222222222222@5.6.7.8:443?security=reality&pbk=7j3hmlHrEDk3Kjx-dFG3E3jf0c6PZF45trIPFsuKWmI&fp=chrome&type=tcp&flow=xtls-rprx-vision&sni=dl.google.com#smoke-test-2
           EOF
           "$CORE" parse /tmp/sample-subscription.txt -o /tmp/parsed.json
           test -s /tmp/parsed.json
@@ -61,6 +62,8 @@ jobs:
             "direct-dns-address": "local",
             "remote-dns-domain-strategy": "prefer_ipv4",
             "direct-dns-domain-strategy": "prefer_ipv4",
+            "enable-clash-api": true,
+            "clash-api-port": 16756,
             "url-test-interval": 300,
             "balancer-strategy": "round-robin",
             "route-rule": {
