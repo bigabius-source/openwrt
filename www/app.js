@@ -74,11 +74,11 @@ async function refresh(){
  const degraded=waitingApi;
  const overviewStatus=$('overviewStatus');
  if(overviewStatus){
-  overviewStatus.textContent=running?'РАБОТАЕТ':degraded?'CORE ЗАПУЩЕН · API ОЖИДАЕТ':local?'ОСТАНОВЛЕН':'НЕТ СВЯЗИ';
+  overviewStatus.textContent=running?(apiStarted?'РАБОТАЕТ':'CORE ЗАПУЩЕН'):local?'ОСТАНОВЛЕН':'НЕТ СВЯЗИ';
   overviewStatus.classList.toggle('status-live',running);
  }
  if(local){
-  $('state').textContent=running?'Core работает':degraded?'Процесс Core запущен · API ещё не подтвердил готовность':'Core остановлен';
+  $('state').textContent=running?(apiStarted?'Core работает':'Core запущен · API проверяется'):'Core остановлен';
   $('dot').parentElement.classList.toggle('online',running);
   $('dot').parentElement.classList.toggle('degraded',degraded);
   $('start').textContent=running?'Обновить подписку / перезапустить':'Подключить';
@@ -92,7 +92,7 @@ async function refresh(){
   $('coreMessage').textContent='Не удалось проверить CGI status: '+localError+(apiError?' · API: '+apiError:'');
   $('process').textContent='Неизвестно';
  }
- if(s.proxies)renderServers(s.proxies);else refreshSubscriptionPreview();
+ if(s.proxies)renderServers(s.proxies);else await refreshSubscriptionPreview();
  await Promise.allSettled([logTask,routerTask]);
 }
 function lines(id){return $(id).value.split(/[\r\n,]+/).map(x=>x.trim()).filter(Boolean)}
@@ -121,7 +121,7 @@ $('saveSubscription').onclick=async()=>{
  try{
   const r=await fetch('/cgi-bin/save-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&subscription='+encodeURIComponent(value),credentials:'same-origin'});
   const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось сохранить ссылку');
-  toast(out.prefetched?'Подписка загружена и сохранена в кэш — запуск будет быстрее':'Ссылка сохранена');
+  toast(out.prefetched?'Подписка загружена, сохранена и проверяется':'Ссылка сохранена');await refreshSubscriptionPreview();
  }catch(e){toast(e.message)}
 };
 $('start').onclick=async()=>{
@@ -138,7 +138,8 @@ $('start').onclick=async()=>{
 };
 $('stop').onclick=async()=>{try{const r=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось остановить Core');toast('Core остановлен');refresh()}catch(e){toast(e.message)}};
 $('refresh').onclick=refresh;
-$('testAll').onclick=async()=>{try{toast('Проверяю задержку серверов…');await api('urltest',{tag:'select'});setTimeout(refresh,1000)}catch(e){toast(e.message)}};
+$('deleteSubscription').onclick=async()=>{if(!confirm('Удалить подписку и кэш? Текущий Core будет остановлен.'))return;try{const r=await fetch('/cgi-bin/delete-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1',credentials:'same-origin'});const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Ошибка удаления');$('subscription').value='';$('servers').innerHTML='<p class="muted">Подписка удалена. Добавь новую ссылку.</p>';toast('Подписка и кэш удалены');refresh()}catch(e){toast(e.message)}};
+$('testAll').onclick=async()=>{try{const state=await api('status');if(state?.proxies){toast('Проверяю задержку через Core…');await api('urltest',{tag:'select'});setTimeout(refresh,1000)}else{toast('Проверяю доступность серверов…');await refreshSubscriptionPreview()}}catch(e){toast(e.message);await refreshSubscriptionPreview()}};
 $('servers').addEventListener('click',async e=>{
  const server=e.target.closest('[data-outbound]'),test=e.target.closest('[data-test-group]');
  try{
@@ -167,7 +168,7 @@ $('routerModeToggle').onclick=async()=>{
  finally{button.disabled=false}
 };
 async function restoreSubscription(){
- try{const r=await fetch('/cgi-bin/subscription-info',{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(d.subscription){$('subscription').value=d.subscription}}catch{}
+ try{const r=await fetch('/cgi-bin/subscription-info',{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(d.subscription){$('subscription').value=d.subscription;await refreshSubscriptionPreview()}}catch{}
 }
 restoreSubscription();
 refresh();
