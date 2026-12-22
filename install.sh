@@ -58,7 +58,7 @@ chmod 0700 /etc/sulfat "$PERSIST_DIR"
 catalog_has_entries=0
 for existing in "$PERSIST_DIR"/catalog/*; do [ -s "$existing/source.txt" ] && { catalog_has_entries=1; break; }; done
 if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ "$catalog_has_entries" -eq 0 ]; then
-  legacy_id="$(cat "$PERSIST_DIR/subscription-source.txt" | cksum | awk '{print $1}')"
+  legacy_id="$(sha256sum "$PERSIST_DIR/subscription-source.txt" | awk '{print substr($1,1,16)}')"
   mkdir -p "$PERSIST_DIR/catalog/$legacy_id"
   cp "$PERSIST_DIR/subscription-source.txt" "$PERSIST_DIR/catalog/$legacy_id/source.txt"
   [ ! -s "$PERSIST_DIR/subscription-cache.txt" ] || cp "$PERSIST_DIR/subscription-cache.txt" "$PERSIST_DIR/catalog/$legacy_id/cache.txt"
@@ -79,7 +79,7 @@ fi
 catalog_has_entries=0
 for existing in "$PERSIST_DIR"/catalog/*; do [ -s "$existing/source.txt" ] && { catalog_has_entries=1; break; }; done
 if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ "$catalog_has_entries" -eq 0 ]; then
-  legacy_id="$(cat "$PERSIST_DIR/subscription-source.txt" | cksum | awk '{print $1}')"
+  legacy_id="$(sha256sum "$PERSIST_DIR/subscription-source.txt" | awk '{print substr($1,1,16)}')"
   mkdir -p "$PERSIST_DIR/catalog/$legacy_id"
   cp "$PERSIST_DIR/subscription-source.txt" "$PERSIST_DIR/catalog/$legacy_id/source.txt"
   [ ! -s "$PERSIST_DIR/subscription-cache.txt" ] || cp "$PERSIST_DIR/subscription-cache.txt" "$PERSIST_DIR/catalog/$legacy_id/cache.txt"
