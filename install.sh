@@ -236,18 +236,20 @@ cat > /etc/init.d/sulfat-router <<'SULFAT_INIT'
 START=99
 STOP=10
 start() {
-  [ -s /etc/sulfat/router-mode.enabled ] && [ ! -s /etc/sulfat/router-mode.disabled ] || return 0
   (
-    echo "[$(date)] Sulfat transparent mode boot restore started"
-    sleep 25
-    if [ ! -x /tmp/sulfat-router/hiddify-core ]; then
+    echo "[$(date)] Sulfat panel boot start"
+    # /tmp is volatile: restore the panel and Core after every reboot,
+    # regardless of whether transparent routing was enabled before shutdown.
+    if [ ! -x /tmp/sulfat-router/hiddify-core ] || [ ! -x /tmp/sulfat-router/www/cgi-bin/status ]; then
       n=0
-      while [ "$n" -lt 5 ] && [ ! -x /tmp/sulfat-router/hiddify-core ]; do
+      while [ "$n" -lt 5 ] && { [ ! -x /tmp/sulfat-router/hiddify-core ] || [ ! -x /tmp/sulfat-router/www/cgi-bin/status ]; }; do
         wget -q -T 25 -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh || true
         if [ -s /tmp/sulfat-router-install.sh ]; then sh /tmp/sulfat-router-install.sh || true; fi
         n=$((n+1)); sleep 15
       done
     fi
+    # Transparent routing is restored only when its persistent enable marker exists.
+    [ -s /etc/sulfat/router-mode.enabled ] && [ ! -s /etc/sulfat/router-mode.disabled ] || exit 0
     n=0
     while [ "$n" -lt 5 ] && [ -s /etc/sulfat/router-mode.enabled ] && [ ! -s /etc/sulfat/router-mode.disabled ]; do
       if QUERY_STRING=action=status sh /tmp/sulfat-router/www/cgi-bin/router-mode 2>/dev/null | grep -q '"router_mode":true'; then
