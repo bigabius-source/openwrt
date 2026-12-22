@@ -69,7 +69,7 @@ async function refresh(){
  const apiState=String(s?.core?.coreState||s?.core?.core_state||'').toUpperCase();
  const apiStarted=apiState==='STARTED';
  const processAlive=local?.running===true;
- const running=processAlive&&apiStarted;
+ const running=processAlive;
  const waitingApi=processAlive&&!apiStarted;
  const degraded=waitingApi;
  const overviewStatus=$('overviewStatus');
