@@ -46,6 +46,7 @@ if [ -n "$next" ]; then
   cp "$next/source.txt" "$APP/subscription-pending.txt"
   cp "$next/source.txt" "$APP/subscription-pending-source.txt"
   cp "$next/source.txt" "$APP/subscription.txt"
+  cp "$next/source.txt" "$PERSIST_DIR/subscription.txt"
   printf '%s\n' "$next_id" > "$PERSIST_DIR/active-id.txt"
   echo '{"ok":true,"deleted":true,"next_active":true,"message":"Подписка удалена. Выбрана следующая; нажми «Подключить» для запуска."}'
 else
