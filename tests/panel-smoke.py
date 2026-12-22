@@ -40,3 +40,6 @@ print("Panel structure, navigation, DOM references and offline asset checks pass
 
 assert 'option value="local" selected' in html, "RU Direct DNS must default to the router system resolver"
 assert "if(direct==='1.1.1.1')direct='local'" in js, "Migrate the former public DNS default to local resolver"
+
+assert "Math.round(delay/2)" in js, "Displayed server latency must be estimated one-way RTT/2"
+assert "Math.round(delay)+'" not in js, "Do not display raw round-trip latency as one-way"
