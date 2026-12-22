@@ -341,4 +341,5 @@ async function restorePanelSettings(){
 }
 const refreshLogsButton=$('refreshLogs');if(refreshLogsButton)refreshLogsButton.onclick=refresh;
 activateView('overview');
-restorePanelSettings();\nrestoreConnectionPolicy();
+restorePanelSettings();
+restoreConnectionPolicy();
