@@ -56,7 +56,7 @@ if ! sh "$APP/server-pool.sh" >> "$LOG" 2>&1; then
  printf 'Status: 503 Service Unavailable\r\nContent-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n{"error":"Не удалось собрать общий пул серверов."}\n'
  exit 0
 fi
-if ! jq -e '.outbounds|length>0' "$APP/server-pool.json" >/dev/null 2>&1; then
+if ! jq -e '((.outbounds // [])|length)>0 or ((.endpoints // [])|length)>0' "$APP/server-pool.json" >/dev/null 2>&1; then
  printf 'Status: 503 Service Unavailable\r\nContent-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n{"error":"В сохранённых подписках нет доступных серверов."}\n'
  exit 0
 fi
