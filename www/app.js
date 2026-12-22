@@ -142,7 +142,7 @@ function addRuleRow(id,value=''){
 function importRuleList(id){
  const input=$(id+'Bulk'),root=$(id);
  if(!input||!root)return;
- const values=input.value.split(/[\\r\\n,;]+/).map(value=>value.trim()).filter(Boolean);
+ const values=input.value.split(/[\s,;]+/).map(value=>value.trim()).filter(Boolean);
  if(!values.length){toast('Вставь домены или IP — по одному на строку.');return;}
  const existing=new Set(readRuleList(id));
  let added=0;
