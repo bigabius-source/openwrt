@@ -78,10 +78,15 @@ disable_router() {
 
 if [ "$action" = disable ]; then
   disable_router
+  mkdir -p /etc/sulfat
   rm -f /etc/sulfat/router-mode.enabled
-  echo '{"ok":true,"router_mode":false}'
+  printf 'disabled\\n' > /etc/sulfat/router-mode.disabled
+  chmod 0600 /etc/sulfat/router-mode.disabled
+  echo '{"ok":true,"router_mode":false,"persistent":false}'
   exit 0
 fi
+mkdir -p /etc/sulfat
+rm -f /etc/sulfat/router-mode.disabled
 
 [ -x "$APP/hiddify-core" ] || { json_error "Hiddify Core не найден. Повторно запусти install.sh."; exit 0; }
 [ -s "$APP/settings.json" ] && [ -s "$APP/subscription.txt" ] || { json_error "Сначала добавь подписку и запусти Core в обычном режиме."; exit 0; }
