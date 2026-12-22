@@ -30,5 +30,5 @@ chmod 0755 "$STAGE/cgi-bin/panel-settings" "$STAGE/cgi-bin/start" "$STAGE/cgi-bi
 for file in index.html style.css app.js diagnostics.js; do mv "$STAGE/$file" "$APP/www/$file"; done
 mv "$STAGE/cgi-bin/panel-settings" "$APP/www/cgi-bin/panel-settings"
 mv "$STAGE/cgi-bin/start" "$APP/www/cgi-bin/start"
-for file in subscription subscription-list subscription-select subscription-preview delete-subscription save-subscription router-mode connection-mode; do mv "$STAGE/cgi-bin/$file" "$APP/www/cgi-bin/$file"; done
+for file in subscription subscription-list subscription-select subscription-preview delete-subscription save-subscription router-mode connection-mode system-update remove-sulfat; do mv "$STAGE/cgi-bin/$file" "$APP/www/cgi-bin/$file"; done
 echo "Sulfat panel and start handler updated. The running Core, subscription, settings, credentials, logs and router networking were not changed."
