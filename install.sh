@@ -49,6 +49,17 @@ if command -v httpd >/dev/null 2>&1; then HTTPD_KIND=busybox; elif command -v uh
 [ -r /proc/sys/kernel/random/uuid ] || die "Не доступен генератор UUID."
 command -v uci >/dev/null 2>&1 || die "Не найдена uci."
 command -v sha256sum >/dev/null 2>&1 || die "Не найдена sha256sum."
+# Preserve only the user's subscription source and validated profile cache
+# across the clean runtime reset. Everything else in the old app directory is removed.
+PRESERVE_DIR="/tmp/.sulfat-reinstall-preserve"
+rm -rf "$PRESERVE_DIR"
+mkdir -p "$PRESERVE_DIR"
+chmod 0700 "$PRESERVE_DIR"
+if [ -d "$APP_DIR" ]; then
+  for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
+    [ ! -s "$APP_DIR/$f" ] || cp "$APP_DIR/$f" "$PRESERVE_DIR/$f"
+  done
+fi
 # A reinstall is a full runtime reset. Stop only Sulfat-owned processes and
 # remove only the temporary application directory; never touch UCI/network config.
 if [ -d "$APP_DIR" ]; then
@@ -78,6 +89,15 @@ CORE_BIN="$(find "$APP_DIR" -type f -name hiddify-core | head -n 1)"
 [ -n "$CORE_BIN" ] || die "В архиве не найден hiddify-core."
 [ "$CORE_BIN" = "$APP_DIR/hiddify-core" ] || cp "$CORE_BIN" "$APP_DIR/hiddify-core"
 chmod 0755 "$APP_DIR/hiddify-core"; rm -f core.tar.gz
+mkdir -p "$APP_DIR/work" "$APP_DIR/data"
+for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
+  [ ! -s "$PRESERVE_DIR/$f" ] || cp "$PRESERVE_DIR/$f" "$APP_DIR/$f"
+done
+chmod 0600 "$APP_DIR"/subscription-* 2>/dev/null || true
+rm -rf "$PRESERVE_DIR"
+if [ -s "$APP_DIR/subscription-source.txt" ]; then
+  say "Ссылка подписки и проверенный кэш восстановлены после чистой установки."
+fi
 say "Загружаю лицензию Hiddify Core…"
 wget -q -O "$APP_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$REPO_RAW/licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" || die "Не удалось загрузить лицензию."
 say "Загружаю файлы панели…"
