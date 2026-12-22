@@ -47,6 +47,25 @@ jobs:
           grep -q 'html\[dir="rtl"\] .workspace' www/i18n.css
           grep -q 'command -v apk' install.sh
           grep -q 'apk add jq' install.sh
+      - name: Verify every static Russian label has a translation key
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('www/index.html', 'utf8');
+          const source = fs.readFileSync('www/i18n.js', 'utf8');
+          const values = [];
+          for (const match of html.matchAll(/>([^<>]+)</g)) values.push(match[1].trim());
+          for (const match of html.matchAll(/(?:placeholder|aria-label|title)="([^"]+)"/g)) values.push(match[1]);
+          const hasKey = value => source.includes(JSON.stringify(value) + ':') ||
+            source.includes("'" + value.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "':");
+          const missing = [...new Set(values)].filter(value =>
+            /[А-Яа-яЁё]/.test(value) && !hasKey(value));
+          if (missing.length) {
+            console.error('Missing translation keys:', missing);
+            process.exit(1);
+          }
+          console.log('All static Russian labels and supported attributes have translation keys.');
+          NODE
       - name: Ensure test installers use only the test branch
         run: |
           grep -q 'REPO_BRANCH="i18n-test"' install.sh
