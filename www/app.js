@@ -96,8 +96,10 @@ async function refresh(){
  }
  if(local){
   $('state').textContent=running?(apiStarted?'Core работает':'Core запущен · API проверяется'):'Core остановлен';
-  $('quickConnect').classList.toggle('connected',running&&apiStarted);
-  $('quickConnectLabel').textContent=running&&apiStarted?'Подключено':'Подключить';
+  $('quickConnect').classList.toggle('connected',running);
+  $('quickConnect').dataset.running=running?'true':'false';
+  $('quickConnectLabel').textContent=running?'Отключить':'Подключить';
+  $('quickConnect').setAttribute('aria-label',running?'Отключить Sulfat':'Подключить Sulfat');
   $('connectionPill').classList.toggle('online',running&&apiStarted);
   $('connectionPill').classList.toggle('degraded',degraded);
   $('connectionPill').classList.toggle('offline',!processAlive);
@@ -106,7 +108,7 @@ async function refresh(){
   $('coreMessage').textContent=running?'Core API подтвердил состояние STARTED':degraded?'Процесс Core жив. API сообщает '+(apiState||'неизвестное состояние')+(apiError?' · '+apiError:'')+'. Процесс не остановлен.':'Основной процесс Hiddify Core не запущен';
   $('process').textContent=processAlive?'Активен':'Нет';
  }else{
-  $('quickConnect').classList.remove('connected');$('quickConnectLabel').textContent='Подключить';
+  $('quickConnect').classList.remove('connected');$('quickConnect').dataset.running='unknown';$('quickConnectLabel').textContent='Подключить';$('quickConnect').setAttribute('aria-label','Подключить Sulfat');
   $('state').textContent='Ошибка проверки состояния';
   $('connectionPill').classList.remove('online','degraded');$('connectionPill').classList.add('offline');
   $('coreState').textContent='Состояние неизвестно';
@@ -173,8 +175,20 @@ $('subscriptionList').addEventListener('click',async event=>{
  }
 });
 async function connectNow(){
- const value=$('subscription').value.trim();if(!value){toast('Сначала выбери или добавь подписку');activateView('connection');return}
  try{
+  const routerEnabled=$('routerModeToggle').dataset.enabled==='true';
+  const isRunning=$('quickConnect').dataset.running==='true';
+  if(routerEnabled){
+   const response=await fetch('/cgi-bin/router-mode?action=disable',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
+   const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||'Не удалось отключить прозрачный режим');
+   toast('Прозрачный режим отключён, Core остановлен');await refresh();return;
+  }
+  if(isRunning){
+   const response=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
+   const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||'Не удалось отключить Sulfat');
+   toast('Sulfat отключён');await refresh();return;
+  }
+  const value=$('subscription').value.trim();if(!value){toast('Сначала выбери или добавь подписку');activateView('connection');return}
   if($('routerModeToggle').dataset.enabled==='true'){
    const response=await fetch('/cgi-bin/router-mode?action=enable',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
    const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||'Не удалось запустить прозрачное подключение');
