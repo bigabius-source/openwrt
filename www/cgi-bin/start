@@ -95,7 +95,6 @@ if [ "$PARSED_FROM_PREFETCH" -eq 0 ]; then
 else
   echo "Using prefetched subscription profile; network download and parse skipped." > "$APP/validate.log"
 fi
-rm -f "$APP/subscription-content.candidate.txt"
 if ! "$APP/hiddify-core" build -c "$APP/subscription-parsed.json" -d "$APP/settings.candidate.json" -o "$APP/config-check.json" >> "$APP/validate.log" 2>&1; then
   echo '{"error":"Core не принял настройки DNS/маршрутов или подписку. Старое подключение не тронуто; смотри validate.log."}'
   exit 0
@@ -130,6 +129,7 @@ case "$subscription" in
       date +%s > "$APP/subscription-cache-time.txt"
     fi
     rm -f "$APP/subscription-prefetch.txt" "$APP/subscription-prefetch-source.txt" "$APP/subscription-prefetch-parsed.json"
+    rm -f "$APP/subscription-content.candidate.txt"
     CONFIG_ARG="http://127.0.0.1:18089/cgi-bin/subscription"
     ;;
   *)
