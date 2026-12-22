@@ -37,6 +37,7 @@ for dir in "$PERSIST_DIR"/catalog/*; do
   next="$dir"; break
 done
 if [ -n "$next" ]; then
+  rm -f "$APP"/subscription-prefetch* "$APP"/subscription-ping-cache.txt
   next_id="${next##*/}"
   for pair in "source.txt:subscription-source.txt" "cache.txt:subscription-cache.txt" "parsed.json:subscription-cache-parsed.json" "time.txt:subscription-cache-time.txt"; do
     src="${pair%%:*}"; dst="${pair#*:}"
