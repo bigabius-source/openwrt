@@ -81,7 +81,7 @@ async function refresh(){
   $('state').textContent=running?'Core работает':degraded?'Процесс Core запущен · API ещё не подтвердил готовность':'Core остановлен';
   $('dot').parentElement.classList.toggle('online',running);
   $('dot').parentElement.classList.toggle('degraded',degraded);
-  $('start').textContent=running?'Обновить подписку / перезапустить':'Запустить Core';
+  $('start').textContent=running?'Обновить подписку / перезапустить':'Подключить';
   $('coreState').textContent=apiState||(processAlive?'Состояние API неизвестно':'Не запущен');
   $('coreMessage').textContent=running?'Core API подтвердил состояние STARTED':degraded?'Процесс Core жив. API сообщает '+(apiState||'неизвестное состояние')+(apiError?' · '+apiError:'')+'. Процесс не остановлен.':'Основной процесс Hiddify Core не запущен';
   $('process').textContent=processAlive?'Активен':'Нет';
