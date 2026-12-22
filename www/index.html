@@ -7,15 +7,15 @@
   <meta name="theme-color" content="#0b0e14">
   <title>Sulfat Router</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/style.css?v=20261222-panel14">
+  <link rel="stylesheet" href="/style.css?v=20261222-panel15">
 </head>
 <body>
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="#" data-view-target="overview" aria-label="Sulfat — обзор">
+      <button class="brand" type="button" data-view-target="overview" aria-label="Sulfat — на главную">
         <span class="brand-mark">S</span>
         <span class="brand-copy"><b>Sulfat</b><small>ROUTER CONTROL</small></span>
-      </a>
+      </button>
       <div class="side-caption">УПРАВЛЕНИЕ</div>
       <nav class="main-nav" aria-label="Разделы панели">
         <button class="nav-item active" data-view-target="overview" aria-current="page"><span class="nav-icon">⌂</span>Обзор</button>
@@ -32,12 +32,10 @@
         <div id="updateProgress" class="update-progress" hidden>
           <div class="update-progress-track"><span></span></div>
           <small id="updateProgressText">Подготовка обновления…</small>
+          <button class="sidebar-action update-reload" id="updateReload" hidden>Обновить страницу</button>
         </div>
       </div>
-      <div class="sidebar-bottom">
-        <span class="runtime-indicator"></span>
-        <div><b>Временный режим</b><small>Приложение в /tmp · подписка сохранена</small></div>
-      </div>
+
     </aside>
 
     <div class="workspace">
@@ -49,25 +47,25 @@
 
       <main class="main-content">
         <section class="view active" data-view-panel="overview">
-          <div class="page-heading">
-            <div><div class="eyebrow">ПАНЕЛЬ УПРАВЛЕНИЯ</div><h1>Добро пожаловать в Sulfat</h1><p class="slogan">Твой роутер — твои правила.</p><p>Управление подключением и маршрутизацией вашего роутера.</p></div>
+          <div class="page-heading overview-heading">
+            <div><div class="eyebrow">SULFAT ROUTER</div><h1>Управление подключением</h1><p>Состояние сети и быстрые действия.</p></div>
             <button id="quickConnect" class="quick-connect hero-connect" aria-label="Подключить Sulfat"><span class="quick-connect-ring"><span class="quick-connect-logo">S</span></span><b id="quickConnectLabel">Подключить</b></button>
           </div>
-          <div class="overview-grid">
+          <div class="overview-grid overview-grid-compact">
             <article class="panel-card status-card">
               <div class="card-topline"><span class="eyebrow">СОСТОЯНИЕ CORE</span><span class="status-label" id="overviewStatus">Проверка</span></div>
               <h2 id="coreState">Не запущен</h2>
               <p id="coreMessage" class="muted">Ожидание запуска</p>
               <div class="metric-row"><span>Процесс</span><b id="process">—</b></div>
               <div class="metric-row"><span>Режим работы</span><b id="modeLabel">Локальный прокси</b></div>
-              <div class="card-actions"><button class="button button-primary" data-view-target="connection">Настроить подключение</button><button class="button button-quiet" id="refresh">Обновить статус</button></div>
+              <div class="card-actions"><button class="button button-primary" data-view-target="connection">Подписки и подключение</button><button class="button button-quiet" id="refresh">Обновить статус</button></div>
             </article>
-            <article class="panel-card runtime-card">
-              <div class="eyebrow">АРХИТЕКТУРА SULFAT</div>
-              <h2>Ничего лишнего в системе</h2>
-              <p>Панель и Hiddify Core работают из /tmp; ссылки и кэш подписок сохраняются на диске роутера.</p>
-              <div class="runtime-path"><span class="path-dot"></span><code>/tmp/sulfat-router</code></div>
-              <div class="runtime-foot">После перезагрузки временные данные очищаются.</div>
+            <article class="panel-card dashboard-mode-card">
+              <div class="card-topline"><span class="eyebrow">МАРШРУТИЗАЦИЯ РОУТЕРА</span><span class="soft-tag">LAN</span></div>
+              <h2>Прозрачный режим</h2>
+              <p class="muted">Направляет трафик устройств домашней сети через правила Sulfat. Состояние сохраняется после перезагрузки.</p>
+              <div id="routerModeState" class="router-check-note">Проверяю состояние…</div>
+              <button class="button button-quiet" id="routerModeToggle" data-enabled="false">Включить прозрачный режим</button>
             </article>
           </div>
           <div class="section-title"><div><div class="eyebrow">БЫСТРЫЙ ДОСТУП</div><h2>Основные разделы</h2></div></div>
@@ -117,12 +115,6 @@
               <div><label for="directIps">Всегда напрямую — IP/CIDR</label><textarea id="directIps" rows="5" placeholder="192.0.2.10&#10;192.0.2.0/24"></textarea></div>
             </div>
             <div class="info-strip"><span class="info-icon">i</span><p>Правила и DNS применяются при запуске или обновлении конфигурации. Все настройки хранятся только во временном каталоге роутера.</p></div>
-          </article>
-          <article class="panel-card warning-panel">
-            <div class="card-heading-row"><div><div class="eyebrow">ЭКСПЕРИМЕНТАЛЬНАЯ ФУНКЦИЯ</div><h2>Прозрачная маршрутизация</h2></div><span class="soft-tag">СОХРАНЯЕТСЯ ПОСЛЕ ПЕРЕЗАГРУЗКИ</span></div>
-            <p class="muted">Режим включает прозрачную маршрутизацию для домашней сети. После включения настройка сохраняется на диске и автоматически восстанавливается после перезагрузки роутера.</p>
-            <div id="routerModeState" class="router-check-note">Прозрачный режим выключен.</div>
-            <button class="button button-danger-quiet" id="routerModeToggle" data-enabled="false">Включить прозрачный режим</button>
           </article>
         </section>
 
