@@ -5,18 +5,48 @@ printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store
 [ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется POST-запрос."}'; exit 0; }
 len="${CONTENT_LENGTH:-0}"; case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный запрос"}'; exit 0;; esac
 body="$(dd bs=1 count="$len" 2>/dev/null)"
-case "$body" in action=1) ;; *) [ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Нет маркера защищённого действия"}'; exit 0; };; esac
+case "$body" in action=1\&id=*) id="${body#action=1\&id=}";; action=1) id="";; *) echo '{"error":"Некорректный запрос"}'; exit 0;; esac
+[ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Нет маркера защищённого действия"}'; exit 0; }
 [ -n "${HTTP_ORIGIN:-}" ] && [ "$HTTP_ORIGIN" = "http://${HTTP_HOST:-}" ] || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }
+case "$id" in ''|*[!0-9]*) [ -z "$id" ] || { echo '{"error":"Некорректный идентификатор подписки."}'; exit 0; };; esac
+active="$(cat "$PERSIST_DIR/active-id.txt" 2>/dev/null || true)"
+if [ -z "$id" ]; then
+  target="$active"
+  rm -rf "$PERSIST_DIR/catalog"
+else
+  target="$id"
+  rm -rf "$PERSIST_DIR/catalog/$id"
+fi
+if [ -z "$target" ] || [ "$target" != "$active" ]; then
+  echo '{"ok":true,"deleted":true,"message":"Подписка удалена из списка."}'
+  exit 0
+fi
 stop_out="$(SULFAT_INTERNAL_ACTION=1 REQUEST_METHOD=POST CONTENT_LENGTH=8 HTTP_X_SULFAT_ACTION=1 sh "$APP/www/cgi-bin/stop" 2>&1 <<'EOF'
 action=1
 EOF
 )"
 if printf '%s' "$stop_out" | grep -q '"error"'; then
-  printf '{"error":"Не удалось остановить Core; подписка и кэш не удалены."}\n'
+  echo '{"error":"Не удалось остановить Core; активная подписка не переключена."}'
   exit 0
 fi
-for base in "$APP" "$PERSIST_DIR"; do
- [ -d "$base" ] || continue
- rm -f "$base"/subscription*.txt "$base"/subscription*.json "$base"/subscription*.json.tmp "$base"/subscription-cache* "$base"/subscription-prefetch* "$base"/subscription-parsed.json "$base"/subscription-ping-cache.txt
+next=""
+for dir in "$PERSIST_DIR"/catalog/*; do
+  [ -s "$dir/source.txt" ] || continue
+  next="$dir"; break
 done
-echo '{"ok":true,"deleted":true,"message":"Подписка, разобранный профиль и кэш удалены."}'
+if [ -n "$next" ]; then
+  next_id="${next##*/}"
+  for pair in "source.txt:subscription-source.txt" "cache.txt:subscription-cache.txt" "parsed.json:subscription-cache-parsed.json" "time.txt:subscription-cache-time.txt"; do
+    src="${pair%%:*}"; dst="${pair#*:}"
+    [ ! -s "$next/$src" ] || { cp "$next/$src" "$APP/$dst"; cp "$next/$src" "$PERSIST_DIR/$dst"; }
+  done
+  cp "$next/source.txt" "$APP/subscription-pending.txt"
+  cp "$next/source.txt" "$APP/subscription-pending-source.txt"
+  cp "$next/source.txt" "$APP/subscription.txt"
+  printf '%s\n' "$next_id" > "$PERSIST_DIR/active-id.txt"
+  echo '{"ok":true,"deleted":true,"next_active":true,"message":"Подписка удалена. Выбрана следующая; нажми «Подключить» для запуска."}'
+else
+  rm -f "$PERSIST_DIR/active-id.txt" "$PERSIST_DIR"/subscription-source.txt "$PERSIST_DIR"/subscription-cache.txt "$PERSIST_DIR"/subscription-cache-parsed.json "$PERSIST_DIR"/subscription-cache-time.txt "$PERSIST_DIR"/subscription-prefetch* "$PERSIST_DIR"/subscription.txt "$PERSIST_DIR"/subscription-parsed.json
+  rm -f "$APP"/subscription*.txt "$APP"/subscription*.json "$APP"/subscription-ping-cache.txt
+  echo '{"ok":true,"deleted":true,"empty":true,"message":"Последняя подписка удалена."}'
+fi
