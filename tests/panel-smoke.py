@@ -46,6 +46,8 @@ assert "Math.round(delay)+'" not in js, "Do not display raw round-trip latency a
 
 assert 'id="updateSulfat"' in html and 'id="removeSulfat"' in html, "System management actions must be present"
 assert 'id="updateReload"' in html, "Update recovery must offer a manual page reload"
+assert "AbortController" in js and "controller.abort()" in js, "Update status polling must have a bounded request timeout"
+assert "failures>=3" in js, "Update recovery must offer a manual reload after panel disconnect"
 assert 'id="routerModeToggle"' in html and 'data-view-panel="overview"' in html, "Transparent mode control must be available on the dashboard"
 assert "Временный режим" not in html, "Remove the obsolete temporary-mode sidebar label"
 assert "system-update" in js and "remove-sulfat" in js, "System management actions must be wired"
