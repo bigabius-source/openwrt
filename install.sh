@@ -1,6 +1,7 @@
 #!/bin/sh
 # Sulfat Router bootstrap — OpenWrt 25.12+ x86_64, runtime-only in /tmp.
 set -eu
+umask 077
 trap '' HUP
 APP_DIR="/tmp/sulfat-router"
 PERSIST_DIR="/etc/sulfat/subscriptions"
@@ -54,8 +55,8 @@ command -v sha256sum >/dev/null 2>&1 || die "Не найдена sha256sum."
 mkdir -p "$PERSIST_DIR"
 chmod 0700 /etc/sulfat "$PERSIST_DIR"
 # One-time migration from the previous runtime-only installation.
-if [ -s "$APP_DIR/subscription-source.txt" ] && [ ! -s "$PERSIST_DIR/subscription-source.txt" ]; then
-  for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
+if [ -d "$APP_DIR" ] && { [ -s "$APP_DIR/subscription-source.txt" ] || [ -s "$APP_DIR/subscription.txt" ]; } && [ ! -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -s "$PERSIST_DIR/subscription.txt" ]; then
+  for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt subscription.txt settings.json subscription-parsed.json; do
     [ ! -s "$APP_DIR/$f" ] || cp "$APP_DIR/$f" "$PERSIST_DIR/$f"
   done
   chmod 0600 "$PERSIST_DIR"/* 2>/dev/null || true
@@ -104,7 +105,7 @@ mkdir -p "$APP_DIR/work" "$APP_DIR/data"
 for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
   [ ! -s "$PRESERVE_DIR/$f" ] || cp "$PRESERVE_DIR/$f" "$APP_DIR/$f"
 done
-chmod 0600 "$APP_DIR"/subscription-* 2>/dev/null || true
+chmod 0600 "$APP_DIR"/subscription* "$APP_DIR/settings.json" 2>/dev/null || true
 rm -rf "$PRESERVE_DIR"
 if [ -s "$APP_DIR/subscription-source.txt" ]; then
   say "Ссылка подписки и проверенный кэш восстановлены после чистой установки."
