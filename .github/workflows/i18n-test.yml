@@ -11,7 +11,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check JavaScript syntax
-        run: node --check www/i18n.js
+        run: |
+          node --check www/i18n.js
+          node --check www/app.js
+          node --check www/diagnostics.js
       - name: Check shell syntax
         run: sh -n install.sh update-panel.sh www/cgi-bin/language
       - name: Verify translation assets are wired
@@ -21,3 +24,21 @@ jobs:
           grep -q 'cgi-bin/language' install.sh
           grep -q 'i18n.js' update-panel.sh
           grep -q 'i18n.css' update-panel.sh
+          grep -q 'chmod 0755.*cgi-bin' install.sh
+          grep -q 'chmod 0755.*language' update-panel.sh
+      - name: Verify persistent language storage and supported locales
+        run: |
+          grep -q 'FILE=/etc/sulfat/language' www/cgi-bin/language
+          grep -q 'en|ru|fa|zh' www/cgi-bin/language
+          grep -q 'value="en"' www/index.html
+          grep -q 'value="ru"' www/index.html
+          grep -q 'value="fa"' www/index.html
+          grep -q 'value="zh"' www/index.html
+          grep -q 'Object.assign(dict.en' www/i18n.js
+          grep -q 'Object.assign(dict.fa' www/i18n.js
+          grep -q 'Object.assign(dict.zh' www/i18n.js
+      - name: Ensure test installers use only the test branch
+        run: |
+          grep -q 'REPO_BRANCH="i18n-test"' install.sh
+          grep -q 'openwrt/i18n-test' update-panel.sh
+          grep -q 'openwrt/i18n-test/install.sh' install.sh
