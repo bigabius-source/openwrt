@@ -14,7 +14,7 @@ function renderServers(data){
   const visible=items;
   return '<section class="server-group"><div class="server-group-head"><strong>'+esc(group)+'</strong><div><small>'+visible.length+' серверов</small> <button class="ghost" data-test-group="'+esc(group)+'">Пинг</button></div></div><div class="server-list">'+visible.map(it=>{
    const tag=it.tag||it.Tag||'',name=it.tagDisplay||it.tag_display||tag,delay=it.urlTestDelay??it.url_test_delay??0,active=selected?tag===selected:!!(it.isSelected||it.is_selected);
-   const kind=it.latencyType||(it.urlTestDelay!==undefined?'Core':'TCP connect'),latency=delay>=65000?(kind==='нет TCP-инструмента'?'нет TCP-инструмента':'нет TCP'):(delay>0?kind+' '+Math.round(delay)+' мс':'—');
+   const kind=it.latencyType||'Core URL Test',latency=delay>=65000?'нет ответа':(delay>0?kind+' '+Math.round(delay)+' мс':(kind==='Core URL Test'?'не измерено':'—'));
    return '<button class="server-option '+(active?'active':'')+'" data-group="'+esc(group)+'" data-outbound="'+esc(tag)+'"><span class="server-name">'+esc(name)+'</span><span class="server-meta">'+(active?'● ':'')+esc(latency)+'</span></button>';
   }).join('')+'</div></section>';
  }).join('');
