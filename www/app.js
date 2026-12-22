@@ -42,19 +42,27 @@ async function refresh(){
  }catch(e){localError=e.message}
  let s={},apiError='';
  try{s=await api('status')}catch(e){apiError=e.message}
- const running=local?.running===true;
+ const apiState=String(s?.core?.coreState||s?.core?.core_state||'').toUpperCase();
+ const apiStarted=apiState==='STARTED';
+ const processAlive=local?.running===true;
+ const running=processAlive&&apiStarted;
+ const degraded=processAlive&&!apiStarted&&!!apiError;
  const overviewStatus=$('overviewStatus');
- if(overviewStatus){overviewStatus.textContent=running?'РАБОТАЕТ':local?'ОСТАНОВЛЕН':'НЕТ СВЯЗИ';overviewStatus.classList.toggle('status-live',running);}
+ if(overviewStatus){
+  overviewStatus.textContent=running?'РАБОТАЕТ':degraded?'API НЕДОСТУПЕН':local?'ОСТАНОВЛЕН':'НЕТ СВЯЗИ';
+  overviewStatus.classList.toggle('status-live',running);
+ }
  if(local){
-  $('state').textContent=running?'Core работает':'Core остановлен';
+  $('state').textContent=running?'Core работает':degraded?'Процесс есть · API недоступен':'Core остановлен';
   $('dot').parentElement.classList.toggle('online',running);
+  $('dot').parentElement.classList.toggle('degraded',degraded);
   $('start').textContent=running?'Обновить подписку / перезапустить':'Запустить Core';
-  $('coreState').textContent=running?((s.core||{}).coreState||(s.core||{}).core_state||'Процесс запущен'):'Не запущен';
-  $('coreMessage').textContent=running?(apiError?'Core работает, но API недоступен: '+apiError:'Основной процесс Hiddify Core подтверждён'):'Основной процесс Hiddify Core не запущен';
-  $('process').textContent=running?'Активен':'Нет';
+  $('coreState').textContent=apiState||(processAlive?'Состояние API неизвестно':'Не запущен');
+  $('coreMessage').textContent=running?'Core API подтвердил состояние STARTED':degraded?'Процесс Core существует, но управляющий API не отвечает: '+apiError:processAlive?'Процесс запущен, API сообщает '+(apiState||'неизвестное состояние'):'Основной процесс Hiddify Core не запущен';
+  $('process').textContent=processAlive?'Активен':'Нет';
  }else{
   $('state').textContent='Ошибка проверки состояния';
-  $('dot').parentElement.classList.remove('online');
+  $('dot').parentElement.classList.remove('online','degraded');
   $('coreState').textContent='Состояние неизвестно';
   $('coreMessage').textContent='Не удалось проверить CGI status: '+localError+(apiError?' · API: '+apiError:'');
   $('process').textContent='Неизвестно';
