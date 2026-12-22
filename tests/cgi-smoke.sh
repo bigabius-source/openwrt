@@ -110,9 +110,9 @@ cat /tmp/sulfat-start-response.txt
 [ -s "$APP/subscription-parsed.json" ]
 [ -s "$SULFAT_PERSIST_DIR/subscription-source.txt" ]
 [ -s "$SULFAT_PERSIST_DIR/subscription-cache-parsed.json" ]
-grep -q 'parse' "$APP/parse-args.txt"
-grep -q 'subscription-content.candidate.txt' "$APP/parse-args.txt"
-grep -q 'vless://relay-test' "$APP/parse-input-snapshot.txt"
+[ ! -e "$APP/parse-args.txt" ]
+grep -q '"tag":"sample"' "$APP/subscription-parsed.json"
+grep -q 'vless://relay-test' "$APP/subscription-cache.txt"
 [ ! -e "$APP/subscription-content.candidate.txt" ]
 grep -q 'server-pool.json' "$APP/build-args.txt"
 grep -q '"ok":true' /tmp/sulfat-start-response.txt
