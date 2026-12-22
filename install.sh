@@ -215,9 +215,19 @@ chmod 0755 /etc/init.d/sulfat-router
 /etc/init.d/sulfat-router enable >/dev/null 2>&1 || true
 if [ -s /etc/sulfat/router-mode.enabled ]; then
   say "Восстанавливаю сохранённую прозрачную маршрутизацию…"
-  QUERY_STRING=action=enable REQUEST_METHOD=POST CONTENT_LENGTH=8 SULFAT_INTERNAL_ACTION=1 sh "$APP_DIR/www/cgi-bin/router-mode" <<'ACTION' >> "$APP_DIR/router-mode.log" 2>&1 || true
+  restore_attempt=1
+  while [ "$restore_attempt" -le 3 ]; do
+    QUERY_STRING=action=enable REQUEST_METHOD=POST CONTENT_LENGTH=8 SULFAT_INTERNAL_ACTION=1 sh "$APP_DIR/www/cgi-bin/router-mode" <<'ACTION' >> "$APP_DIR/router-mode.log" 2>&1 || true
 action=1
 ACTION
+    if QUERY_STRING=action=status sh "$APP_DIR/www/cgi-bin/router-mode" 2>/dev/null | grep -q '"router_mode":true'; then
+      say "Прозрачная маршрутизация восстановлена."
+      break
+    fi
+    restore_attempt=$((restore_attempt+1))
+    [ "$restore_attempt" -le 3 ] && sleep 8
+  done
+  [ "$restore_attempt" -le 3 ] || say "Не удалось восстановить прозрачный режим; подробности в /tmp/sulfat-router/router-mode.log"
 fi
 say "Сетевые настройки, firewall, LAN IP и WireGuard не изменялись."
 say "Прозрачная маршрутизация сохраняется только после явного включения в панели."
