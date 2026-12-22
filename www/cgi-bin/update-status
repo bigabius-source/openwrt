@@ -1,0 +1,8 @@
+#!/bin/sh
+printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+STATE="$(cat /etc/sulfat/update.state 2>/dev/null || echo unknown)"
+EXIT="$(cat /etc/sulfat/update.exit 2>/dev/null || true)"
+case "$STATE" in running|success|error) ;; *) STATE=unknown;; esac
+case "$EXIT" in ''|*[!0-9]*) EXIT=null;; esac
+LOG="$(tail -n 5 /etc/sulfat/update.log 2>/dev/null | tr '\r\n' '  ' | sed 's/\\/\\\\/g; s/"/\\"/g')"
+printf '{"state":"%s","exit_code":%s,"log":"%s"}\n' "$STATE" "$EXIT" "$LOG"
