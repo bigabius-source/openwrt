@@ -17,7 +17,7 @@
   <img src="https://img.shields.io/badge/status-experimental-orange" alt="Experimental">
 </p>
 
-Sulfat Router is an independent web application for managing proxy connectivity on an OpenWrt router. Sulfat-specific files in this repository are licensed under the GNU General Public License v3.0 (GPL-3.0). It brings subscription management, server selection, DNS options and split-routing controls into one lightweight panel.
+Sulfat Router is an independent web application for managing proxy connectivity on OpenWrt, designed primarily for users in Russia. Its main routing model sends Russian domains and IP ranges directly, while routing other traffic through the selected proxy. Users can also add their own domain and IP rules to choose which traffic goes direct and which goes through Sulfat. The panel brings subscription management, server selection, DNS options and split-routing controls into one lightweight interface. Sulfat-specific files in this repository are licensed under the GNU General Public License v3.0 (GPL-3.0).
 
 Sulfat uses the **official [Hiddify Core](https://github.com/hiddify/hiddify-core)** as its proxy engine. The application and its interface are developed independently.
 
@@ -33,9 +33,6 @@ Sulfat uses the **official [Hiddify Core](https://github.com/hiddify/hiddify-cor
 - Split routing: Russian domains and IP ranges can be sent directly; other traffic can use the selected proxy.
 - Manual domain/IP rules for direct and proxy routing.
 
-### Regional routing note
-
-`RU Direct` is intended primarily for users in Russia: Russian domains and IP ranges are routed directly. Examples that add YouTube domains (such as `youtube.com` and `googlevideo.com`) to **Always direct** also apply only when YouTube is reachable directly from the user's Russian network. Outside Russia, or on networks where YouTube needs a proxy, keep those domains in **Always through Sulfat** instead. These are manual routing choices; Sulfat does not infer the user's country automatically.
 - A small bootstrap installer that stages the application under `/tmp`.
 
 Features and behavior may change while the project is experimental. See [current implementation and limitations](docs/STATUS.md).
