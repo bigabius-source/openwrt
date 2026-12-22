@@ -46,6 +46,7 @@ jobs:
           grep -Fq 'CORE_URL_FALLBACK=' install.sh
           grep -Fq 'REPO_CDN=' install.sh
           grep -Fq 'download_repo_file()' install.sh
+          ! grep -E 'wget .* -t([[:space:]]|$)' install.sh
           python3 - <<'PY'
           from pathlib import Path
           s=Path('install.sh').read_text()
