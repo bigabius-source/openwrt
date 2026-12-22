@@ -64,7 +64,7 @@ total=$((outbound_count+endpoint_count))
  echo "No saved proxy outbounds found." >&2
  exit 0
 }
-jq -n --slurpfile out "$STAGE/outbounds.jsonl" --slurpfile end "$STAGE/endpoints.jsonl" '{outbounds:$out[0],endpoints:$end[0]}' > "$STAGE/server-pool.json"
+jq -n --slurpfile out "$STAGE/outbounds.jsonl" --slurpfile end "$STAGE/endpoints.jsonl" '{outbounds:$out,endpoints:$end}' > "$STAGE/server-pool.json"
 jq -s '
  group_by(.pool_tag) |
  map({
