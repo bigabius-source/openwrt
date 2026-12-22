@@ -131,20 +131,32 @@ function ruleRowMarkup(id,value=''){
 function renderRuleList(id,values=[]){
  const root=$(id),items=Array.isArray(values)?values.filter(value=>typeof value==='string'&&value.trim()):[];
  if(!root||!RULE_LISTS[id])return;
- root.innerHTML=items.length?items.map(value=>ruleRowMarkup(id,value.trim())).join(''):'<p class="rule-empty">Список пока пуст. Нажми «Добавить строку».</p>';
+ root.innerHTML=items.length?items.map(value=>ruleRowMarkup(id,value.trim())).join(''):'<p class="rule-empty">Список пока пуст. Вставь список ниже или добавь строку.</p>';
 }
 function addRuleRow(id,value=''){
  const root=$(id);
  if(!root||!RULE_LISTS[id])return;
  root.querySelector('.rule-empty')?.remove();
  root.insertAdjacentHTML('beforeend',ruleRowMarkup(id,value));
- root.querySelector('[data-rule-entry]:last-child [data-rule-value]')?.focus();
+}
+function importRuleList(id){
+ const input=$(id+'Bulk'),root=$(id);
+ if(!input||!root)return;
+ const values=input.value.split(/[\\r\\n,;]+/).map(value=>value.trim()).filter(Boolean);
+ if(!values.length){toast('Вставь домены или IP — по одному на строку.');return;}
+ const existing=new Set(readRuleList(id));
+ let added=0;
+ values.forEach(value=>{if(!existing.has(value)){addRuleRow(id,value);existing.add(value);added++;}});
+ input.value='';
+ toast(added?'Добавлено записей: '+added:'Такие записи уже есть в списке.');
 }
 function readRuleList(id){
  const root=$(id);
  return root?Array.from(root.querySelectorAll('[data-rule-value]')).map(input=>input.value.trim()).filter(Boolean):[];
 }
 document.addEventListener('click',event=>{
+ const bulk=event.target.closest('[data-rule-import]');
+ if(bulk){importRuleList(bulk.dataset.ruleImport);return;}
  const add=event.target.closest('[data-rule-add]');
  if(add){addRuleRow(add.dataset.ruleAdd);return;}
  const remove=event.target.closest('[data-rule-remove]');
