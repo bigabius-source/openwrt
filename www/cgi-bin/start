@@ -125,7 +125,7 @@ if ! SULFAT_PERSIST_DIR="$POOL_PERSIST_DIR" sh "$APP/server-pool.sh" >> "$APP/va
   echo '{"error":"Не удалось собрать общий пул серверов. Старое подключение не тронуто."}'
   exit 0
 fi
-if ! jq -e '.outbounds|length>0' "$APP/server-pool.json" >/dev/null 2>&1; then
+if ! jq -e '((.outbounds // [])|length)>0 or ((.endpoints // [])|length)>0' "$APP/server-pool.json" >/dev/null 2>&1; then
   echo '{"error":"В сохранённых подписках не найдено ни одного сервера."}'
   exit 0
 fi
