@@ -53,7 +53,7 @@ mkdir -p "$PERSIST_DIR/catalog" || { rm -f "$TMP" "$PARSED"; echo '{"error":"Н�
 SUB_ID="$(printf '%s' "$subscription" | cksum | awk '{print $1}')"
 CATALOG="$PERSIST_DIR/catalog/$SUB_ID"
 mkdir -p "$CATALOG" || { rm -f "$TMP" "$PARSED"; echo '{"error":"Не удалось создать запись подписки."}'; exit 0; }
-printf '%s\\n' "$subscription" > "$CATALOG/source.txt"
+printf '%s\n' "$subscription" > "$CATALOG/source.txt"
 cp "$TMP" "$CATALOG/cache.txt" && cp "$PARSED" "$CATALOG/parsed.json" || {
   rm -f "$TMP" "$PARSED"; rm -rf "$CATALOG"
   echo '{"error":"Не удалось сохранить кэш подписки."}'; exit 0;
@@ -67,7 +67,7 @@ rm -f "$TMP" "$PARSED"
 ACTIVE="$(cat "$PERSIST_DIR/active-id.txt" 2>/dev/null || true)"
 if [ -z "$ACTIVE" ] || [ ! -s "$PERSIST_DIR/catalog/$ACTIVE/source.txt" ]; then
   ACTIVE="$SUB_ID"
-  printf '%s\\n' "$ACTIVE" > "$PERSIST_DIR/active-id.txt"
+  printf '%s\n' "$ACTIVE" > "$PERSIST_DIR/active-id.txt"
   cp "$CATALOG/source.txt" "$APP/subscription-source.txt"
   cp "$CATALOG/source.txt" "$APP/subscription.txt"
   cp "$CATALOG/source.txt" "$APP/subscription-prefetch-source.txt"
