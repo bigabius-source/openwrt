@@ -18,3 +18,8 @@ grep -Fq 'stop_matching "$APP_DIR/hiddify-core"' "$ROOT/install.sh"
 grep -Fq 'stop_matching "$APP_DIR/www"' "$ROOT/install.sh"
 
 echo "Core CGI detachment and clean runtime reinstall checks passed."
+
+# grpcweb must be recreated after the Core gRPC listener is available.
+grep -Fq 'grpcweb can retain a failed connection if it was started before Core' "$ROOT/www/cgi-bin/start"
+grep -Fq "netstat -lnt 2>/dev/null | grep -q '127.0.0.1:17078'" "$ROOT/www/cgi-bin/start"
+grep -Fq '"${APP}/hiddify-core" grpcweb --connect --grpc 127.0.0.1:17078' "$ROOT/www/cgi-bin/start"
