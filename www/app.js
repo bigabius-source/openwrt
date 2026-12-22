@@ -136,6 +136,7 @@ function makeSettings(){
 $('remoteDns').onchange=()=>{$('remoteDnsCustom').hidden=$('remoteDns').value!=='custom'};
 $('directDns').onchange=()=>{$('directDnsCustom').hidden=$('directDns').value!=='custom'};
 let selectedSubscriptionUrl='';
+let pendingSavedSubscription=null;
 async function saveSubscriptionValue(value,quiet=false){
  value=String(value||'').trim();if(!value)throw new Error('Вставь ссылку подписки');
  const r=await fetch('/cgi-bin/save-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&subscription='+encodeURIComponent(value),credentials:'same-origin'});
@@ -144,7 +145,8 @@ async function saveSubscriptionValue(value,quiet=false){
  if(out.active)selectedSubscriptionUrl=value;
  if(out.id){
   const current=Array.from($('subscriptionList').querySelectorAll('[data-use-sub]')).map(button=>({id:button.dataset.useSub,url:button.dataset.url,name:button.closest('.subscription-entry')?.querySelector('b')?.textContent||'Подписка',active:button.textContent==='Выбрана'}));
-  if(!current.some(item=>item.id===out.id))current.push({id:out.id,url:value,name:out.name||new URL(value).host,active:!!out.active});
+  pendingSavedSubscription={id:out.id,url:value,name:out.name||new URL(value).host,active:!!out.active};
+  if(!current.some(item=>item.id===out.id))current.push(pendingSavedSubscription);
   renderSubscriptionItems(current);
  }
  if(!quiet)toast(out.message||'Подписка добавлена в список ниже');
@@ -165,6 +167,10 @@ async function refreshSubscriptionList(){
   const response=await fetch('/cgi-bin/subscription-list?ts='+Date.now(),{credentials:'same-origin',cache:'no-store'});
   if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json(),items=Array.isArray(data.items)?data.items:[];
+  if(pendingSavedSubscription){
+   if(!items.some(item=>item.id===pendingSavedSubscription.id))items.push(pendingSavedSubscription);
+   else pendingSavedSubscription=null;
+  }
   selectedSubscriptionUrl=items.find(item=>item.active)?.url||'';
   renderSubscriptionItems(items);
  }catch(error){root.innerHTML='<p class="muted">Не удалось загрузить список подписок: '+esc(error.message)+'</p>'}
@@ -181,6 +187,7 @@ $('subscriptionList').addEventListener('click',async event=>{
   await refreshSubscriptionList();await refreshSubscriptionPreview();
  }catch(e){toast(e.message)}}
  if(del){const id=del.dataset.deleteSub;if(!confirm('Удалить эту подписку? Остальные подписки останутся.'))return;
+  if(pendingSavedSubscription?.id===id)pendingSavedSubscription=null;
   try{const r=await fetch('/cgi-bin/delete-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&id='+encodeURIComponent(id),credentials:'same-origin'});const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Не удалось удалить подписку');toast(d.message||'Подписка удалена');await refreshSubscriptionList();await refreshSubscriptionPreview();const list=await (await fetch('/cgi-bin/subscription-list',{cache:'no-store'})).json();selectedSubscriptionUrl=list.items?.find(x=>x.active)?.url||'';$('subscription').value='';refresh();}catch(e){toast(e.message)}
  }
 });
