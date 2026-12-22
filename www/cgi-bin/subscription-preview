@@ -12,7 +12,7 @@ case "$count" in ''|*[!0-9]*) count=0;; esac
 escape_json(){ printf '%s' "$1" | tr -d '\000-\010\013\014\016-\037\177' | sed 's/\\/\\\\/g; s/"/\\"/g; s/\r//g; s/\n/ /g'; }
 mkdir -p "$PERSIST_DIR" 2>/dev/null || true
 PING_CACHE="$PERSIST_DIR/subscription-ping-cache.txt"
-PING_TMP="$APP/subscription-ping-cache.tmp.$"
+PING_TMP="$APP/subscription-ping-cache.tmp.$(date +%s)"
 [ ! -s "$PING_CACHE" ] || cp "$PING_CACHE" "$PING_TMP"
 [ -s "$PING_TMP" ] || : > "$PING_TMP"
 printf '{"items":[{"tag":"Сохранённая подписка","selected":"","items":['
