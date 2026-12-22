@@ -1,0 +1,11 @@
+/* Direction support for Persian; keep layout geometry stable for other locales. */
+html[dir="rtl"] body,.rtl{direction:rtl}
+html[dir="rtl"] .app-shell,html[dir="rtl"] .workspace{direction:rtl}
+html[dir="rtl"] .main-nav,html[dir="rtl"] .sidebar-tools,html[dir="rtl"] .topbar{ text-align:right }
+html[dir="rtl"] .breadcrumb{direction:rtl}
+html[dir="rtl"] input,html[dir="rtl"] textarea,html[dir="rtl"] select{direction:rtl;text-align:right}
+html[dir="rtl"] .quick-arrow{transform:scaleX(-1)}
+#languagePicker{display:flex;align-items:center;gap:8px;margin-inline-start:auto}
+#languagePicker label{font-size:12px;color:var(--muted,#9aa4b2);white-space:nowrap}
+#languageSelect{min-width:116px;max-width:160px}
+@media(max-width:720px){#languagePicker label{display:none}#languageSelect{min-width:105px}}
