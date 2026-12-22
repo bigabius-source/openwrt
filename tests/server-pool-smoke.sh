@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+APP="$TMP/app"
+PERSIST="$TMP/persist"
+mkdir -p "$APP" "$PERSIST/catalog/aaaaaaaaaaaaaaaa" "$PERSIST/catalog/bbbbbbbbbbbbbbbb"
+printf '%s\n' 'https://one.example/sub' > "$PERSIST/catalog/aaaaaaaaaaaaaaaa/source.txt"
+printf '%s\n' 'https://two.example/sub' > "$PERSIST/catalog/bbbbbbbbbbbbbbbb/source.txt"
+cat > "$PERSIST/catalog/aaaaaaaaaaaaaaaa/parsed.json" <<'JSON'
+{"outbounds":[
+ {"type":"vless","tag":"Shared A","server":"shared.example","server_port":443,"uuid":"same-id"},
+ {"type":"trojan","tag":"Only A","server":"only-a.example","server_port":443,"password":"a"},
+ {"type":"direct","tag":"direct"}
+]}
+JSON
+cat > "$PERSIST/catalog/bbbbbbbbbbbbbbbb/parsed.json" <<'JSON'
+{"outbounds":[
+ {"type":"vless","tag":"Shared B","server":"shared.example","server_port":443,"uuid":"same-id"},
+ {"type":"hysteria2","tag":"Only B","server":"only-b.example","server_port":443,"password":"b"},
+ {"type":"selector","tag":"select","outbounds":["Shared B"]}
+]}
+JSON
+APP="$APP" SULFAT_PERSIST_DIR="$PERSIST" sh "$ROOT/server-pool.sh"
+jq -e '.outbounds|length==3' "$APP/server-pool.json" >/dev/null
+jq -e '[.items[0].items[]|select(.server=="shared.example")]|length==1' "$APP/server-pool-index.json" >/dev/null
+jq -e '[.items[0].items[]|select(.server=="shared.example")][0].sources|length==2' "$APP/server-pool-index.json" >/dev/null
+jq -e '[.items[0].items[].server]|index("only-a.example")!=null and index("only-b.example")!=null' "$APP/server-pool-index.json" >/dev/null
+rm -rf "$PERSIST/catalog/aaaaaaaaaaaaaaaa"
+APP="$APP" SULFAT_PERSIST_DIR="$PERSIST" sh "$ROOT/server-pool.sh"
+jq -e '.outbounds|length==2' "$APP/server-pool.json" >/dev/null
+jq -e '[.items[0].items[]|select(.server=="shared.example")][0].sources==["two.example"]' "$APP/server-pool-index.json" >/dev/null
+jq -e '[.items[0].items[].server]|index("only-a.example")==null and index("only-b.example")!=null' "$APP/server-pool-index.json" >/dev/null
+echo "Shared pool deduplication and source-safe deletion passed."
