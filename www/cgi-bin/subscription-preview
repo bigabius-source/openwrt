@@ -1,6 +1,6 @@
 #!/bin/sh
 APP=/tmp/sulfat-router
-PERSIST_DIR="/etc/sulfat/subscriptions"
+PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
 printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
 for f in "$APP/subscription-prefetch-parsed.json" "$APP/subscription-cache-parsed.json" "$PERSIST_DIR/subscription-prefetch-parsed.json" "$PERSIST_DIR/subscription-cache-parsed.json" "$PERSIST_DIR/subscription-parsed.json"; do
   if [ -s "$f" ]; then cat "$f"; exit 0; fi
