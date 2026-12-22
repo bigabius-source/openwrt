@@ -167,6 +167,11 @@ $('subscriptionList').addEventListener('click',async event=>{
 async function connectNow(){
  const value=$('subscription').value.trim();if(!value){toast('Сначала выбери или добавь подписку');activateView('connection');return}
  try{
+  if($('routerModeToggle').dataset.enabled==='true'){
+   const response=await fetch('/cgi-bin/router-mode?action=enable',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
+   const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||'Не удалось запустить прозрачное подключение');
+   toast('Прозрачное подключение Sulfat активно');await refresh();return;
+  }
   const settings=JSON.stringify(makeSettings());
   toast('Проверяю DNS и правила, затем запускаю Core…');
   const body='action=1&subscription='+encodeURIComponent(value)+'&settings='+encodeURIComponent(settings);
