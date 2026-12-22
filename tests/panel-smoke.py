@@ -51,3 +51,7 @@ assert "failures>=3" in js, "Update recovery must offer a manual reload after pa
 assert 'id="routerModeToggle"' in html and 'data-view-panel="overview"' in html, "Transparent mode control must be available on the dashboard"
 assert "Временный режим" not in html, "Remove the obsolete temporary-mode sidebar label"
 assert "system-update" in js and "remove-sulfat" in js, "System management actions must be wired"
+assert "AbortController" in js and "controller.abort()" in js, "Update polling must abort stalled panel requests"
+assert "Обновить страницу" in js, "Update recovery must clearly request a manual page reload"
+assert "Выбрать основной" not in js, "Primary subscription selection must not appear in the UI"
+assert "Источник общего пула" in js, "Subscriptions must be presented as shared-pool sources"
