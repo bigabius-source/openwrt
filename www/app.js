@@ -161,7 +161,7 @@ function makeSettings(){
   {list_order:10,enabled:true,name:'RU Direct',outbound:'direct',rule_set:['https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geosite-ru.srs','https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geoip-ru.srs']},
   {list_order:20,enabled:true,name:'Sulfat — вручную напрямую',outbound:'direct',domain_suffixes:directDomains,ip_cidrs:directIps}
  ].filter(rule=>rule.rule_set?.length||rule.domain_suffixes?.length||rule.ip_cidrs?.length);
- return {'remote-dns-address':remote,'direct-dns-address':direct,'remote-dns-domain-strategy':'prefer_ipv4','direct-dns-domain-strategy':'prefer_ipv4','url-test-interval':Math.round(parseInt($('pingInterval')?.value||connectionPolicy.interval||'5m',10)*60),'balancer-strategy':'round-robin','route-rule':{rules}};
+ return {'remote-dns-address':remote,'direct-dns-address':direct,'remote-dns-domain-strategy':'prefer_ipv4','direct-dns-domain-strategy':'prefer_ipv4','enable-clash-api':true,'clash-api-port':16756,'url-test-interval':Math.round(parseInt($('pingInterval')?.value||connectionPolicy.interval||'5m',10)*60),'balancer-strategy':'round-robin','route-rule':{rules}};
 }
 $('remoteDns').onchange=()=>{$('remoteDnsCustom').hidden=$('remoteDns').value!=='custom'};
 $('directDns').onchange=()=>{$('directDnsCustom').hidden=$('directDns').value!=='custom'};
