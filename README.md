@@ -23,19 +23,42 @@ Sulfat uses the **official [Hiddify Core](https://github.com/hiddify/hiddify-cor
 
 > **Project status:** experimental. The proxy panel and Core integration are under active development. Transparent router mode has been tested on the target OpenWrt device. Do not treat this build as a production-ready, guaranteed LAN-wide VPN gateway.
 
-## What it aims to provide
+## Features
 
-- A standalone web panel hosted directly on the router.
-- Hiddify Core integration without requiring the Hiddify desktop/mobile application.
-- Subscription import, saved subscription management and server selection.
-- Server and connection status, diagnostics and logs.
+### Proxy protocols and subscription formats
+
+Sulfat uses Hiddify Core to parse subscription data and build the proxy configuration. The application's input handler explicitly accepts these direct URI schemes:
+
+- **VLESS** — `vless://`
+- **VMess** — `vmess://`
+- **Trojan** — `trojan://`
+- **Shadowsocks** — `ss://`
+- **TUIC** — `tuic://`
+- **Hysteria 2** — `hy2://` and `hysteria2://`
+
+It also accepts **HTTP/HTTPS subscription URLs** and the **Hiddify** `hiddify://` format. HTTP/HTTPS are subscription delivery methods, not proxy protocols; `hiddify://` is a client/profile link format. A URI being accepted by the input handler does not by itself guarantee that every variant or parameter is supported: the final parsing and configuration validation are performed by the bundled Hiddify Core version.
+
+### Server selection
+
+- **Lowest latency** — selects the server with the lowest measured delay (automatic selection).
+- **Round-robin** — distributes selection across available servers in turn.
+- **Manual** — lets the user explicitly choose a server.
+
+The selected policy is stored persistently and reapplied when the Core connection starts.
+
+### Routing and DNS
+
+- Transparent router mode for routing client traffic through the proxy engine.
+- Split routing with editable domain and IP rules: selected destinations can bypass the proxy or use the selected proxy.
 - Separate DNS configuration for direct and proxy traffic.
-- Flexible split routing: selected domains and IP ranges can be sent directly or through the selected proxy.
-- Manual domain/IP rules for direct and proxy routing.
+- A shared server pool assembled from saved subscription profiles, with duplicate server entries deduplicated.
+- Server and connection status, diagnostics and logs.
 
-- A small bootstrap installer that stages the application under `/tmp`.
+### Persistence and reboot recovery
 
-Features and behavior may change while the project is experimental. See [current implementation and limitations](docs/STATUS.md).
+Sulfat keeps its user configuration and subscription data in persistent storage under `/etc/sulfat`, rather than relying on the temporary runtime directory. After a router reboot, the boot service recreates the panel and Core runtime, reloads the saved subscription profiles and settings, and reapplies the stored server-selection policy and transparent-mode preference. This restores the saved Sulfat configuration instead of requiring the user to configure it again. Since the runtime is staged under `/tmp`, a reachable GitHub download route (raw GitHub or jsDelivr) is required during boot recovery.
+
+See [current implementation and limitations](docs/STATUS.md) for platform requirements and operational caveats.
 
 ## Quick start
 
