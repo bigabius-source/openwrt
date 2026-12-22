@@ -153,19 +153,43 @@ case "$LAN_IP" in *[!0-9.]*|'') die "Некорректный LAN IPv4.";; esac
 "$APP_DIR/hiddify-core" grpcweb --connect --grpc 127.0.0.1:17078 --listen 127.0.0.1:18088 --workdir "$APP_DIR/work" </dev/null >> "$APP_DIR/grpcweb.log" 2>&1 &
 echo $! > "$APP_DIR/grpcweb.pid"; sleep 2
 wget -q -O /dev/null http://127.0.0.1:18088/api/status || die "Локальный Core API не запустился; открой «Диагностика» в панели или файл grpcweb.log."
-AUTH_USER=sulfat
-AUTH_PASS="$(cat /proc/sys/kernel/random/uuid /proc/sys/kernel/random/uuid 2>/dev/null | tr -d '\055\r\n')"
-[ "${#AUTH_PASS}" -ge 32 ] || die "Не удалось создать пароль."
-if [ "$HTTPD_KIND" = busybox ]; then AUTH_HASH="$(httpd -m "$AUTH_PASS" 2>/dev/null || true)"; else AUTH_HASH="$(uhttpd -m "$AUTH_PASS" 2>/dev/null || true)"; fi
-case "$AUTH_HASH" in \$1\$*) AUTH_SECRET="$AUTH_HASH";; *) die "Не удалось создать хеш пароля."; esac
-printf '/:%s:%s\n' "$AUTH_USER" "$AUTH_SECRET" > "$APP_DIR/httpd.conf"
-printf 'user=%s\npassword=%s\n' "$AUTH_USER" "$AUTH_PASS" > "$APP_DIR/access.txt"
-chmod 0600 "$APP_DIR/httpd.conf" "$APP_DIR/access.txt"
-if [ "$HTTPD_KIND" = busybox ]; then httpd -p "$LAN_IP:8088" -r "Sulfat Router" -h "$APP_DIR/www" -c "$APP_DIR/httpd.conf" -f </dev/null >/dev/null 2>&1 & else uhttpd -p "$LAN_IP:8088" -r "Sulfat Router" -h "$APP_DIR/www" -x /cgi-bin -c "$APP_DIR/httpd.conf" -f </dev/null >/dev/null 2>&1 & fi
+if [ "$HTTPD_KIND" = busybox ]; then httpd -p "$LAN_IP:8088" -r "Sulfat Router" -h "$APP_DIR/www" -f </dev/null >/dev/null 2>&1 & else uhttpd -p "$LAN_IP:8088" -r "Sulfat Router" -h "$APP_DIR/www" -x /cgi-bin -f </dev/null >/dev/null 2>&1 & fi
 echo $! > "$APP_DIR/httpd.pid"; sleep 1
 kill -0 "$(cat "$APP_DIR/httpd.pid")" 2>/dev/null || die "Веб-сервер не запустился."
 say "Веб-сервер: $HTTPD_KIND"
-say "Панель запущена: http://$LAN_IP:8088"
-say "Логин: $AUTH_USER"; say "Пароль: $AUTH_PASS"
+say "Панель без логина и пароля доступна только на LAN-IP: http://$LAN_IP:8088"
 say "Сетевые настройки, firewall, LAN IP и WireGuard не изменялись."
-say "Прозрачная маршрутизация автоматически не включена."
+# Install a boot hook. It runs only after the user explicitly enables persistent router mode.
+mkdir -p /etc/init.d
+cat > /etc/init.d/sulfat-router <<'SULFAT_INIT'
+#!/bin/sh /etc/rc.common
+START=99
+STOP=10
+start() {
+  [ -s /etc/sulfat/router-mode.enabled ] || return 0
+  (
+    sleep 20
+    n=0
+    while [ ! -x /tmp/sulfat-router/hiddify-core ] && [ "$n" -lt 5 ]; do
+      wget -q -T 20 -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh || true
+      if [ -s /tmp/sulfat-router-install.sh ]; then sh /tmp/sulfat-router-install.sh && break; fi
+      n=$((n+1)); sleep 15
+    done
+    if [ -x /tmp/sulfat-router/hiddify-core ] && [ -s /etc/sulfat/router-mode.enabled ]; then
+      QUERY_STRING=action=enable REQUEST_METHOD=POST CONTENT_LENGTH=8 SULFAT_INTERNAL_ACTION=1 sh /tmp/sulfat-router/www/cgi-bin/router-mode <<'ACTION'
+action=1
+ACTION
+    fi
+  ) >> /etc/sulfat/boot.log 2>&1 &
+}
+SULFAT_INIT
+chmod 0755 /etc/init.d/sulfat-router
+/etc/init.d/sulfat-router enable >/dev/null 2>&1 || true
+if [ -s /etc/sulfat/router-mode.enabled ]; then
+  say "Восстанавливаю сохранённую прозрачную маршрутизацию…"
+  QUERY_STRING=action=enable REQUEST_METHOD=POST CONTENT_LENGTH=8 SULFAT_INTERNAL_ACTION=1 sh "$APP_DIR/www/cgi-bin/router-mode" <<'ACTION' >> "$APP_DIR/router-mode.log" 2>&1 || true
+action=1
+ACTION
+fi
+say "Сетевые настройки, firewall, LAN IP и WireGuard не изменялись."
+say "Прозрачная маршрутизация сохраняется только после явного включения в панели."
