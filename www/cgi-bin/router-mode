@@ -24,11 +24,13 @@ if [ "$action" = status ]; then
   wp="$(cat "$APP/router-watchdog.pid" 2>/dev/null || true)"
   case "$pid" in ''|*[!0-9]*) pid="";; esac
   case "$wp" in ''|*[!0-9]*) wp="";; esac
+  persistent_mode=false
+  [ ! -s /etc/sulfat/router-mode.enabled ] || persistent_mode=true
   if [ -s "$APP/router.mode" ] && [ -n "$pid" ] && [ -n "$wp" ] && kill -0 "$pid" 2>/dev/null && kill -0 "$wp" 2>/dev/null && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core" && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq -- "--router" && [ -r "/proc/$wp/cmdline" ] && tr '\000' ' ' < "/proc/$wp/cmdline" | grep -Fq "$RUNTIME watch"; then
     tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
     printf '{"ok":true,"router_mode":true,"tun":"%s"}\n' "$tun"
   else
-    echo '{"ok":true,"router_mode":false}'
+    printf '{"ok":true,"router_mode":false,"persistent_mode":%s}\\n' "$persistent_mode"
   fi
   exit 0
 fi
