@@ -162,3 +162,10 @@ pre{max-height:460px;overflow:auto;margin:17px 0 0;padding:15px;border:1px solid
 .subscription-entry-actions{display:flex;gap:8px;flex-shrink:0}
 .subscription-entry-actions button{white-space:nowrap}
 @media(max-width:640px){.quick-connect-ring{width:116px;height:116px}.quick-connect-logo{width:80px;height:80px;font-size:50px}.subscription-entry{align-items:flex-start;flex-direction:column}.subscription-entry-actions{width:100%}.subscription-entry-actions button{flex:1}.subscription-list-heading{align-items:flex-start;flex-direction:column}}
+
+/* Compact one-tap connect control in the upper-right hero position */
+.hero-connect{flex:none;gap:7px;min-width:104px}
+.hero-connect .quick-connect-ring{width:82px;height:82px}
+.hero-connect .quick-connect-logo{width:58px;height:58px;font-size:38px}
+.hero-connect>b{font-size:11px}
+@media(max-width:760px){.hero-connect .quick-connect-ring{width:66px;height:66px}.hero-connect .quick-connect-logo{width:48px;height:48px;font-size:31px}}
