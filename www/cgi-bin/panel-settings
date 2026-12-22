@@ -3,10 +3,10 @@ APP=/tmp/sulfat-router
 PERSIST_FILE="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}/settings.json"
 printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
 [ "${REQUEST_METHOD:-GET}" = GET ] || { echo '{"error":"Поддерживается только GET"}'; exit 0; }
-if [ -s "$APP/settings.json" ]; then
-  cat "$APP/settings.json"
-elif [ -s "$PERSIST_FILE" ]; then
+if [ -s "$PERSIST_FILE" ]; then
   cat "$PERSIST_FILE"
+elif [ -s "$APP/settings.json" ]; then
+  cat "$APP/settings.json"
 else
   echo '{}'
 fi
