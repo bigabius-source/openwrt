@@ -55,6 +55,12 @@ EOF
 chmod 0755 "$APP/hiddify-core"
 cp "$ROOT/server-pool.sh" "$APP/server-pool.sh"
 chmod 0755 "$APP/server-pool.sh"
+POOL_ID="$(printf '%s' "$EXPECTED" | sha256sum | awk '{print substr($1,1,16)}')"
+mkdir -p "$SULFAT_PERSIST_DIR/catalog/$POOL_ID"
+printf '%s\n' "$EXPECTED" > "$SULFAT_PERSIST_DIR/catalog/$POOL_ID/source.txt"
+printf '%s\n' 'vless://relay-test' > "$SULFAT_PERSIST_DIR/catalog/$POOL_ID/cache.txt"
+printf '%s\n' '{"outbounds":[{"tag":"sample"}]}' > "$SULFAT_PERSIST_DIR/catalog/$POOL_ID/parsed.json"
+date +%s > "$SULFAT_PERSIST_DIR/catalog/$POOL_ID/time.txt"
 mkdir -p "$APP/fakebin"
 cat > "$APP/fakebin/wget" <<'EOF'
 #!/bin/sh
@@ -130,12 +136,7 @@ assert value.strip()=="https://example.com/sub?token=abc+/="
 PY
 FAIL_SETTINGS='{"remote-dns-address":"https://1.1.1.1/dns-query","direct-dns-address":"1.1.1.1","route-rule":{"rules":[{"list_order":1,"enabled":true,"name":"FAIL_RUN","outbound":"direct","domain_suffixes":["test.local"]}]}}'
 FAIL_PAYLOAD="$(FAIL_SETTINGS="$FAIL_SETTINGS" EXPECTED="$EXPECTED" python3 -c 'import base64,os,urllib.parse; print(urllib.parse.urlencode({"subscription":os.environ["EXPECTED"],"settings":os.environ["FAIL_SETTINGS"]}))')"
-POOL_ID="$(printf '%s' "$EXPECTED" | sha256sum | awk '{print substr($1,1,16)}')"
-echo "=== pool catalog permissions before rollback test ==="
-ls -ld "$APP" "$SULFAT_PERSIST_DIR" "$SULFAT_PERSIST_DIR/catalog" "$SULFAT_PERSIST_DIR/catalog/$POOL_ID" 2>&1 || true
-ls -l "$SULFAT_PERSIST_DIR/catalog/$POOL_ID" 2>&1 || true
-printf '%s' "$FAIL_PAYLOAD" | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$FAIL_PAYLOAD" | wc -c | tr -d '[:space:]')" sh -x "$ROOT/www/cgi-bin/start" > /tmp/sulfat-run-failure-response.txt 2>/tmp/sulfat-start-debug.log
-cat /tmp/sulfat-start-debug.log
+printf '%s' "$FAIL_PAYLOAD" | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$FAIL_PAYLOAD" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-run-failure-response.txt
 grep -q 'Предыдущее подключение восстановлено' /tmp/sulfat-run-failure-response.txt
 [ "$(cat "$APP/settings.json")" = "$OLD_SETTINGS" ]
 [ "$(cat "$APP/subscription-source.txt")" = "$OLD_SOURCE" ]
