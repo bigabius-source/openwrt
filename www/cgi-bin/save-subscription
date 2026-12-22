@@ -13,6 +13,29 @@ case "$subscription" in http://*|https://*) ;; *) echo '{"error":"Для сох�
 case "$subscription" in *'
 '*) echo '{"error":"Ссылка содержит недопустимый перенос строки"}'; exit 0;; esac
 umask 077
-printf '%s\n' "$subscription" > "$APP/subscription-pending.txt" || { echo '{"error":"Не удалось сохранить ссылку"}'; exit 0; }
-printf '%s\n' "$subscription" > "$APP/subscription-pending-source.txt" || { echo '{"error":"Не удалось сохранить источник подписки"}'; exit 0; }
-echo '{"ok":true}'
+[ -x "$APP/hiddify-core" ] || { echo '{"error":"Hiddify Core не найден. Сначала установи Sulfat."}'; exit 0; }
+TMP="$APP/subscription-prefetch.candidate.$"
+PARSED="$APP/subscription-prefetch-parsed.candidate.$"
+# Download and parse immediately when the user saves the URL, not when Start is pressed.
+if ! wget -qO "$TMP" -T 60 --header='User-Agent: HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box' "$subscription"; then
+  rm -f "$TMP" "$PARSED"
+  echo '{"error":"Не удалось загрузить подписку. Предыдущая сохранённая подписка и кэш не изменены."}'
+  exit 0
+fi
+if [ ! -s "$TMP" ]; then
+  rm -f "$TMP" "$PARSED"
+  echo '{"error":"Сервер подписки вернул пустой ответ. Предыдущий кэш не изменён."}'
+  exit 0
+fi
+if ! "$APP/hiddify-core" parse "$TMP" -o "$PARSED" > "$APP/prefetch.log" 2>&1 || [ ! -s "$PARSED" ]; then
+  rm -f "$TMP" "$PARSED"
+  echo '{"error":"Не удалось разобрать подписку. Предыдущий кэш не изменён; смотри prefetch.log."}'
+  exit 0
+fi
+mv "$TMP" "$APP/subscription-prefetch.txt"
+mv "$PARSED" "$APP/subscription-prefetch-parsed.json"
+printf '%s\n' "$subscription" > "$APP/subscription-prefetch-source.txt"
+printf '%s\n' "$subscription" > "$APP/subscription-pending.txt"
+printf '%s\n' "$subscription" > "$APP/subscription-pending-source.txt"
+date +%s > "$APP/subscription-prefetch-time.txt"
+echo '{"ok":true,"prefetched":true,"message":"Подписка загружена и разобрана заранее."}'
