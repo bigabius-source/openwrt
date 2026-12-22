@@ -154,7 +154,7 @@ case "$subscription" in
     ;;
 esac
 # All saved subscription sources now feed one shared Core profile; no primary source is selected.
-CONFIG_ARG="$APP/server-pool.json"
+CONFIG_ARG="http://127.0.0.1:18089/cgi-bin/server-pool"
 
 # Keep the last validated connection input and parsed profile on persistent storage.
 PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
