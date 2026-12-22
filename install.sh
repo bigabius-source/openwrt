@@ -11,7 +11,7 @@ CORE_URL_FALLBACK=""
 CORE_SHA256="51ebaf9f7bd3b7dbaf67f23fb4f027228f8ea25d6a8d230efbb09d21ea25f7fb"
 REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/main"
 REPO_CDN="https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@main"
-STAGE_DIR="/tmp/.sulfat-router-stage.$"
+STAGE_DIR="/tmp/.sulfat-router-stage.$$"
 download_repo_file() {
   rel="$1"; dest="$2"
   if wget -q -O "$dest" "$REPO_RAW/$rel" && [ -s "$dest" ]; then return 0; fi
