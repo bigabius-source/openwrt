@@ -32,6 +32,8 @@ button:disabled{opacity:.55;cursor:wait}
 .connection-pill{display:flex;align-items:center;gap:9px;padding:8px 12px;border:1px solid var(--line);border-radius:30px;color:#c3ccda;font-size:11px;background:#141b27}
 .connection-pill i{width:7px;height:7px;border-radius:50%;background:var(--amber)}
 .connection-pill.online i{background:var(--green);box-shadow:0 0 10px #55d6a0}
+.connection-pill.degraded i{background:var(--amber);box-shadow:0 0 10px #e7b66d}
+.connection-pill.offline i{background:var(--red);box-shadow:0 0 10px #e58d91}
 .mobile-brand{display:none}
 .main-content{width:min(1160px,100%);margin:0 auto;padding:34px 38px 24px;flex:1}
 .view{display:none;animation:fade-in .18s ease}
