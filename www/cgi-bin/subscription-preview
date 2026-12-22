@@ -8,7 +8,7 @@ printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store
 command -v jsonfilter >/dev/null 2>&1 || { printf '{"items":[],"message":"Не найден jsonfilter."}\n'; exit 0; }
 count="$(jsonfilter -i "$PROFILE" -e '@.outbounds[*].tag' 2>/dev/null | wc -l | tr -d ' ')"
 case "$count" in ''|*[!0-9]*) count=0;; esac
-[ "$count" -le 60 ] || count=60
+[ "$count" -le 30 ] || count=30
 escape_json(){ printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\r//g; s/\n/ /g'; }
 printf '{"items":[{"tag":"Сохранённая подписка","selected":"","items":['
 first=1; i=0
@@ -23,7 +23,7 @@ while [ "$i" -lt "$count" ]; do
  delay=65000
  if command -v nc >/dev/null 2>&1; then
   before="$(awk '{print $1}' /proc/uptime 2>/dev/null)"
-  if nc -z -w 3 "$host" "$port" </dev/null >/dev/null 2>&1; then after="$(awk '{print $1}' /proc/uptime 2>/dev/null)"; delay="$(awk -v a="$before" -v b="$after" 'BEGIN{d=(b-a)*1000;if(d<1)d=1;printf "%d",d}')"; fi
+  if nc -w 2 "$host" "$port" </dev/null >/dev/null 2>&1; then after="$(awk '{print $1}' /proc/uptime 2>/dev/null)"; delay="$(awk -v a="$before" -v b="$after" 'BEGIN{d=(b-a)*1000;if(d<1)d=1;printf "%d",d}')"; fi
  elif command -v ping >/dev/null 2>&1; then ping -c 1 -W 2 "$host" >/dev/null 2>&1 && delay=1; fi
  [ "$first" -eq 1 ] || printf ','; first=0
  printf '{"tag":"%s","tagDisplay":"%s","server":"%s","server_port":%s,"type":"%s","urlTestDelay":%s}' "$(escape_json "$tag")" "$(escape_json "$tag")" "$(escape_json "$host")" "$port" "$(escape_json "$type")" "$delay"
