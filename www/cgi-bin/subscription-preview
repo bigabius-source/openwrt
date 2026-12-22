@@ -30,27 +30,27 @@ while [ "$i" -lt "$count" ]; do
  case "$delay" in ''|*[!0-9]*) delay=0;; esac
  if [ "${QUERY_STRING:-}" = "ping=1" ]; then
   delay=65000
-  ping_type="TCP connect"
-  nc_cmd=""
-  if command -v nc >/dev/null 2>&1; then nc_cmd="nc"
-  elif command -v busybox >/dev/null 2>&1 && busybox nc --help >/dev/null 2>&1; then nc_cmd="busybox nc"
+  ping_type="нет ответа"
+  if command -v ping >/dev/null 2>&1; then
+    ping_out="$(ping -c 1 -W 2 "$host" 2>/dev/null)"
+    ping_ms="$(printf '%s\\n' "$ping_out" | sed -n 's/.*time[=<]\\([0-9.][0-9.]*\\)[[:space:]]*ms.*/\\1/p' | head -n 1)"
+    if [ -n "$ping_ms" ]; then
+      delay="$(awk -v v="$ping_ms" 'BEGIN{d=int(v+0.5);if(d<1)d=1;print d}')"
+      ping_type="ICMP"
+    fi
   fi
-  if [ -n "$nc_cmd" ]; then
-    before_ns="$(date +%s%N 2>/dev/null)"
-    case "$before_ns" in *N*|'') before_ns="";; esac
-    before="$(awk '{print $1}' /proc/uptime 2>/dev/null)"
-    if $nc_cmd -z -w 3 "$host" "$port" </dev/null >/dev/null 2>&1; then
-      after_ns="$(date +%s%N 2>/dev/null)"
-      case "$after_ns" in *N*|'') after_ns="";; esac
-      if [ -n "$before_ns" ] && [ -n "$after_ns" ]; then
-        delay="$(( (after_ns-before_ns)/1000000 ))"
-      else
+  if [ "$delay" -ge 65000 ]; then
+    nc_cmd=""
+    if command -v nc >/dev/null 2>&1; then nc_cmd="nc"
+    elif command -v busybox >/dev/null 2>&1; then busybox nc --help >/dev/null 2>&1 && nc_cmd="busybox nc"; fi
+    if [ -n "$nc_cmd" ]; then
+      before="$(awk '{print $1}' /proc/uptime 2>/dev/null)"
+      if $nc_cmd -z -w 3 "$host" "$port" </dev/null >/dev/null 2>&1; then
         after="$(awk '{print $1}' /proc/uptime 2>/dev/null)"
         delay="$(awk -v a="$before" -v b="$after" 'BEGIN{d=(b-a)*1000;if(d<1)d=1;printf "%d",d}')"
+        ping_type="TCP connect"
       fi
     fi
-  else
-    ping_type="нет TCP-инструмента"
   fi
   awk -v k="$key" '$1!=k' "$PING_TMP" > "$PING_TMP.next" 2>/dev/null && mv "$PING_TMP.next" "$PING_TMP"
   printf '%s %s %s\n' "$key" "$delay" "$ping_type" >> "$PING_TMP"
