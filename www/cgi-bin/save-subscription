@@ -15,8 +15,8 @@ case "$subscription" in *'
 umask 077
 [ ! -s "$APP/router.mode" ] || { echo '{"error":"Сначала выключи прозрачную маршрутизацию, затем добавляй или переключай подписки."}'; exit 0; }
 [ -x "$APP/hiddify-core" ] || { echo '{"error":"Hiddify Core не найден. Сначала установи Sulfat."}'; exit 0; }
-TMP="$APP/subscription-prefetch.candidate.$"
-PARSED="$APP/subscription-prefetch-parsed.candidate.$"
+TMP="$APP/subscription-prefetch.candidate.$$"
+PARSED="$APP/subscription-prefetch-parsed.candidate.$$"
 # Download and parse immediately when the user saves the URL, not when Start is pressed.
 fetch_subscription() {
   wget -O "$TMP" -T 60 --header='User-Agent: HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box' "$subscription" > "$APP/prefetch-download.log" 2>&1 && return 0
