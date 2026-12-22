@@ -140,7 +140,7 @@ grep -qx -- '-D' "$APP/run-args.txt"
 [ "$(sed -n '2p' "$APP/run-args.txt")" = "$APP/work" ]
 [ "$(sed -n '3p' "$APP/run-args.txt")" = 'run' ]
 [ "$(sed -n '4p' "$APP/run-args.txt")" = '-c' ]
-[ "$(sed -n '5p' "$APP/run-args.txt")" = 'http://127.0.0.1:18089/cgi-bin/subscription' ]
+[ "$(sed -n '5p' "$APP/run-args.txt")" = 'http://127.0.0.1:18089/cgi-bin/server-pool' ]
 [ "$(sed -n '6p' "$APP/run-args.txt")" = '-d' ]
 [ "$(sed -n '7p' "$APP/run-args.txt")" = "$APP/settings.json" ]
 grep -q '127.0.0.1:17078' "$APP/run-args.txt"
