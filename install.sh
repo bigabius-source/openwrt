@@ -91,7 +91,7 @@ if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ "$catalog_has_entries" -eq
 fi
 # Transparent routing is the default persistent mode once a subscription exists.
 # An explicit user disable is remembered separately and is never overridden by reinstall.
-if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -s /etc/sulfat/router-mode.disabled ] && [ ! -s /etc/sulfat/router-mode.enabled ]; then
+if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -s /etc/sulfat/router-mode.enabled ]; then
   printf 'enabled\\n' > /etc/sulfat/router-mode.enabled
   chmod 0600 /etc/sulfat/router-mode.enabled
   say "Постоянный прозрачный режим включён по умолчанию; отключение через панель сохранит выбор."
@@ -234,7 +234,7 @@ start() {
       done
     fi
     n=0
-    while [ "$n" -lt 5 ] && [ -s /etc/sulfat/router-mode.enabled ]; do
+    while [ "$n" -lt 5 ] && [ -s /etc/sulfat/router-mode.enabled ] && [ ! -s /etc/sulfat/router-mode.disabled ]; do
       if QUERY_STRING=action=status sh /tmp/sulfat-router/www/cgi-bin/router-mode 2>/dev/null | grep -q '"router_mode":true'; then
         echo "[$(date)] Transparent mode already restored"
         exit 0
@@ -252,7 +252,7 @@ ACTION
 SULFAT_INIT
 chmod 0755 /etc/init.d/sulfat-router
 /etc/init.d/sulfat-router enable >/dev/null 2>&1 || true
-if [ -s /etc/sulfat/router-mode.enabled ]; then
+if [ -s /etc/sulfat/router-mode.enabled ] && [ ! -s /etc/sulfat/router-mode.disabled ]; then
   say "Восстанавливаю сохранённую прозрачную маршрутизацию…"
   restore_attempt=1
   while [ "$restore_attempt" -le 3 ]; do
@@ -269,4 +269,4 @@ ACTION
   [ "$restore_attempt" -le 3 ] || say "Не удалось восстановить прозрачный режим; подробности в /tmp/sulfat-router/router-mode.log"
 fi
 say "Сетевые настройки, firewall, LAN IP и WireGuard не изменялись."
-say "Прозрачная маршрутизация восстанавливается при загрузке; ручное отключение сохраняется до следующего включения."
+say "Прозрачный режим закреплён как основной. Кнопка переключает его без повторной ручной настройки."
