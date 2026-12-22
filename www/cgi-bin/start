@@ -132,6 +132,30 @@ cd "$APP"
 "${APP}/hiddify-core" -D "${APP}/work" run -c "${CONFIG_ARG}" -d "${APP}/settings.json" --listen 127.0.0.1:17078 </dev/null >> "${APP}/core.log" 2>&1 &
 newpid=$!
 echo "$newpid" > "$APP/core.pid"
+
+# grpcweb can retain a failed connection if it was started before Core.
+# Wait until Core owns its gRPC port, then recreate only Sulfat's bridge.
+n=0
+while [ "$n" -lt 20 ]; do
+  if netstat -lnt 2>/dev/null | grep -q '127.0.0.1:17078'; then break; fi
+  sleep 1
+  n=$((n+1))
+done
+bridge_pid="$(cat "$APP/grpcweb.pid" 2>/dev/null || true)"
+case "$bridge_pid" in ''|*[!0-9]*) bridge_pid="";; esac
+if [ -n "$bridge_pid" ] && [ -r "/proc/$bridge_pid/cmdline" ]; then
+  bridge_cmd="$(tr '\000' ' ' < "/proc/$bridge_pid/cmdline" 2>/dev/null)"
+  case "$bridge_cmd" in *"$APP/hiddify-core grpcweb"*)
+    kill "$bridge_pid" 2>/dev/null || true
+    n=0
+    while kill -0 "$bridge_pid" 2>/dev/null && [ "$n" -lt 5 ]; do sleep 1; n=$((n+1)); done
+    if kill -0 "$bridge_pid" 2>/dev/null; then kill -9 "$bridge_pid" 2>/dev/null || true; fi
+    ;;
+  esac
+fi
+"${APP}/hiddify-core" grpcweb --connect --grpc 127.0.0.1:17078 --listen 127.0.0.1:18088 --workdir "${APP}/work" </dev/null >> "${APP}/grpcweb.log" 2>&1 &
+echo $! > "$APP/grpcweb.pid"
+
 # A live PID is not enough: wait for the loopback Core API to answer.
 READY=0
 n=0
