@@ -57,7 +57,7 @@ while [ "$i" -lt "$count" ]; do
  fi
  [ "$first" -eq 1 ] || printf ','; first=0
  ping_type="$(awk -v k="$key" '$1==k {v=$3} END{if(v!="")print v}' "$PING_TMP" 2>/dev/null)"
-[ -n "$ping_type" ] || ping_type="TCP"
+[ -n "$ping_type" ] || ping_type="TCP connect"
 printf '{"tag":"%s","tagDisplay":"%s","server":"%s","server_port":%s,"type":"%s","latencyType":"%s","urlTestDelay":%s}' "$(escape_json "$tag")" "$(escape_json "$tag")" "$(escape_json "$host")" "$port" "$(escape_json "$type")" "$(escape_json "$ping_type")" "$delay"
  i=$((i+1))
 done
