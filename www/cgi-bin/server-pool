@@ -1,5 +1,5 @@
 #!/bin/sh
-APP=/tmp/sulfat-router
+APP="${APP:-/tmp/sulfat-router}"
 PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
 USER_AGENT='HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box'
 LOG="$APP/server-pool-refresh.log"
