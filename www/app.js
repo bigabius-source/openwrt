@@ -223,20 +223,22 @@ $('subscriptionList').addEventListener('click',async event=>{
 });
 async function connectNow(){
  try{
+  const isRunning=$('quickConnect').dataset.running==='true';
   const persistent=$('routerModeToggle').dataset.persistent==='true';
   const routerEnabled=$('routerModeToggle').dataset.enabled==='true';
-  const isRunning=$('quickConnect').dataset.running==='true';
+  // The actual Core process takes priority over the persistent transparent-mode preference.
+  // A Core started from the subscription page must remain stoppable from the main dashboard.
+  if(isRunning){
+   const response=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
+   const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||'Не удалось отключить Sulfat');
+   toast('Sulfat отключён');await refresh();return;
+  }
   if(persistent){
    const action=routerEnabled?'disable':'enable';
    const response=await fetch('/cgi-bin/router-mode?action='+action,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
    const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||(action==='enable'?'Не удалось включить прозрачную маршрутизацию':'Не удалось отключить прозрачную маршрутизацию'));
    toast(action==='enable'?'Прозрачное подключение Sulfat активно':'Sulfat полностью отключён');
    await refresh();return;
-  }
-  if(isRunning){
-   const response=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
-   const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||'Не удалось отключить Sulfat');
-   toast('Sulfat отключён');await refresh();return;
   }
   const value=$('subscription').value.trim()||selectedSubscriptionUrl;
   if(!value){toast('Сначала выбери сохранённую подписку ниже или добавь новую');activateView('connection');return}
