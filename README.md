@@ -32,6 +32,10 @@ Sulfat uses the **official [Hiddify Core](https://github.com/hiddify/hiddify-cor
 - Separate DNS configuration for direct and proxy traffic.
 - Split routing: Russian domains and IP ranges can be sent directly; other traffic can use the selected proxy.
 - Manual domain/IP rules for direct and proxy routing.
+
+### Regional routing note
+
+`RU Direct` is intended primarily for users in Russia: Russian domains and IP ranges are routed directly. Examples that add YouTube domains (such as `youtube.com` and `googlevideo.com`) to **Always direct** also apply only when YouTube is reachable directly from the user's Russian network. Outside Russia, or on networks where YouTube needs a proxy, keep those domains in **Always through Sulfat** instead. These are manual routing choices; Sulfat does not infer the user's country automatically.
 - A small bootstrap installer that stages the application under `/tmp`.
 
 Features and behavior may change while the project is experimental. See [current implementation and limitations](docs/STATUS.md).
