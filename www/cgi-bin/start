@@ -211,7 +211,8 @@ if [ "$READY" -eq 1 ]; then
     *) policy_target=lowest;;
   esac
   if [ -n "$policy_target" ]; then
-    policy_json="$(printf '{"groupTag":"select","outboundTag":"%s"}' "$policy_target")"
+    policy_target_json="$(printf '%s' "$policy_target" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+    policy_json="$(printf '{"groupTag":"select","outboundTag":"%s"}' "$policy_target_json")"
     wget -qO "$APP/connection-policy-apply.tmp" -T 8 --header='Content-Type: application/json' --post-data="$policy_json" http://127.0.0.1:18088/api/select >/dev/null 2>&1 || true
     rm -f "$APP/connection-policy-apply.tmp"
   fi
