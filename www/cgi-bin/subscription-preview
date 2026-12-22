@@ -9,7 +9,12 @@ command -v jsonfilter >/dev/null 2>&1 || { printf '{"items":[],"message":"Не �
 count="$(jsonfilter -i "$PROFILE" -e '@.outbounds[*].tag' 2>/dev/null | wc -l | tr -d ' ')"
 case "$count" in ''|*[!0-9]*) count=0;; esac
 [ "$count" -le 30 ] || count=30
-escape_json(){ printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\r//g; s/\n/ /g'; }
+escape_json(){ printf '%s' "$1" | tr -d '\\000-\\010\\013\\014\\016-\\037\\177' | sed 's/\\/\\\\/g; s/"/\\"/g; s/\r//g; s/\n/ /g'; }
+mkdir -p "$PERSIST_DIR" 2>/dev/null || true
+PING_CACHE="$PERSIST_DIR/subscription-ping-cache.txt"
+PING_TMP="$APP/subscription-ping-cache.tmp.$"
+[ ! -s "$PING_CACHE" ] || cp "$PING_CACHE" "$PING_TMP"
+[ -s "$PING_TMP" ] || : > "$PING_TMP"
 printf '{"items":[{"tag":"Сохранённая подписка","selected":"","items":['
 first=1; i=0
 while [ "$i" -lt "$count" ]; do
@@ -20,16 +25,36 @@ while [ "$i" -lt "$count" ]; do
  case "$type" in direct|block|dns|selector|urltest|url-test|'') i=$((i+1)); continue;; esac
  case "$host" in ''|null) i=$((i+1)); continue;; esac
  case "$port" in ''|*[!0-9]*) i=$((i+1)); continue;; esac
- delay=0
+ key="$(printf '%s' "$tag" | cksum | awk '{print $1}')"
+ delay="$(awk -v k="$key" '$1==k {v=$2} END{if(v!="")print v}' "$PING_TMP" 2>/dev/null)"
+ case "$delay" in ''|*[!0-9]*) delay=0;; esac
  if [ "${QUERY_STRING:-}" = "ping=1" ]; then
   delay=65000
-  if command -v nc >/dev/null 2>&1; then
-  before="$(awk '{print $1}' /proc/uptime 2>/dev/null)"
-  if nc -w 2 "$host" "$port" </dev/null >/dev/null 2>&1; then after="$(awk '{print $1}' /proc/uptime 2>/dev/null)"; delay="$(awk -v a="$before" -v b="$after" 'BEGIN{d=(b-a)*1000;if(d<1)d=1;printf "%d",d}')"; fi
-  elif command -v ping >/dev/null 2>&1; then ping -c 1 -W 2 "$host" >/dev/null 2>&1 && delay=1; fi
+  if command -v ping >/dev/null 2>&1; then
+    ping_out="$(ping -c 1 -W 2 "$host" 2>/dev/null || true)"
+    measured="$(printf '%s\n' "$ping_out" | sed -n 's/.*time[=<]\([0-9][0-9.]*\).*/\1/p' | head -n 1 | awk '{printf "%d", $1+0.5}')"
+    case "$measured" in ''|*[!0-9]*) measured="";; esac
+    [ -z "$measured" ] || delay="$measured"
+  fi
+  if [ "$delay" -eq 65000 ] && command -v nc >/dev/null 2>&1; then
+    before="$(awk '{print $1}' /proc/uptime 2>/dev/null)"
+    if nc -w 2 "$host" "$port" </dev/null >/dev/null 2>&1; then
+      after="$(awk '{print $1}' /proc/uptime 2>/dev/null)"
+      delay="$(awk -v a="$before" -v b="$after" 'BEGIN{d=(b-a)*1000;if(d<1)d=1;printf "%d",d}')"
+    fi
+  fi
+  awk -v k="$key" '$1!=k' "$PING_TMP" > "$PING_TMP.next" 2>/dev/null && mv "$PING_TMP.next" "$PING_TMP"
+  printf '%s %s\n' "$key" "$delay" >> "$PING_TMP"
  fi
  [ "$first" -eq 1 ] || printf ','; first=0
  printf '{"tag":"%s","tagDisplay":"%s","server":"%s","server_port":%s,"type":"%s","urlTestDelay":%s}' "$(escape_json "$tag")" "$(escape_json "$tag")" "$(escape_json "$host")" "$port" "$(escape_json "$type")" "$delay"
  i=$((i+1))
 done
+if [ "${QUERY_STRING:-}" = "ping=1" ]; then
+  mv "$PING_TMP" "$PING_CACHE"
+  chmod 0600 "$PING_CACHE" 2>/dev/null || true
+  cp "$PING_CACHE" "$APP/subscription-ping-cache.txt" 2>/dev/null || true
+else
+  rm -f "$PING_TMP" "$PING_TMP.next"
+fi
 printf ']}]}\n'
