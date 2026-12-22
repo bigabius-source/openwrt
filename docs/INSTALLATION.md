@@ -20,8 +20,12 @@ The installer reads the current LAN IPv4 address from UCI to print the panel add
 
 - Application binaries, panel files, working data and logs are staged under `/tmp/sulfat-router`.
 - Saved subscription catalog data is stored under `/etc/sulfat/subscriptions`.
-- The runtime directory in `/tmp` is volatile and is recreated after reboot.
-- The boot hook can restore the configured transparent-mode state. This behavior is experimental and must be tested on the target device.
+- The runtime directory in `/tmp` is volatile and is cleared on reboot.
+- The enabled `sulfat-router` boot service automatically downloads and starts the panel and Hiddify Core again after reboot, even if transparent routing was disabled. It needs working internet access to GitHub; if GitHub is unreachable, the panel will not be restored by this mechanism.
+- Saved subscription data and the transparent-mode preference are stored persistently under `/etc/sulfat`.
+- Transparent routing is restored only if it was enabled before reboot. This behavior is experimental and must be tested on the target device.
+
+**In short:** after a normal installation, you should not need to run the install command manually after every reboot. The panel is re-created from GitHub automatically. This is a boot-time download, not a permanently installed package; a failed download or boot script failure requires manual recovery.
 - Keep a known-good router backup and a way to access the device over SSH.
 
 ## Network exposure
