@@ -1,0 +1,54 @@
+#!/bin/sh
+APP=/tmp/sulfat-router
+PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
+POLICY="/etc/sulfat/connection-policy"
+printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+escape_json(){ printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\r//g; s/\n/ /g'; }
+read_policy(){
+ MODE=auto; OUTBOUND=""
+ if [ -s "$POLICY" ]; then
+  MODE="$(sed -n 's/^mode=//p' "$POLICY" | head -n 1)"
+  OUTBOUND="$(sed -n 's/^outbound=//p' "$POLICY" | head -n 1)"
+ fi
+ case "$MODE" in auto|manual|round_robin) ;; *) MODE=auto;; esac
+}
+if [ "${REQUEST_METHOD:-GET}" = GET ]; then
+ read_policy
+ printf '{"mode":"%s","outbound":"%s","interval":"5m"}\n' "$MODE" "$(escape_json "$OUTBOUND")"
+ exit 0
+fi
+[ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется GET или POST"}'; exit 0; }
+[ -n "${HTTP_ORIGIN:-}" ] && [ "$HTTP_ORIGIN" = "http://${HTTP_HOST:-}" ] || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }
+len="${CONTENT_LENGTH:-0}"
+case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный размер запроса"}'; exit 0;; esac
+[ "$len" -gt 0 ] && [ "$len" -le 4096 ] || { echo '{"error":"Размер запроса должен быть от 1 до 4096 байт"}'; exit 0; }
+body="$(dd bs=1 count="$len" 2>/dev/null)"
+MODE="$(printf '%s' "$body" | jsonfilter -s "$body" -e '@.mode' 2>/dev/null | head -n 1)"
+OUTBOUND="$(printf '%s' "$body" | jsonfilter -s "$body" -e '@.outbound' 2>/dev/null | head -n 1)"
+INTERVAL="$(printf '%s' "$body" | jsonfilter -s "$body" -e '@.interval' 2>/dev/null | head -n 1)"
+case "$MODE" in auto|manual|round_robin) ;; *) echo '{"error":"Неизвестный режим выбора"}'; exit 0;; esac
+case "$INTERVAL" in 1m|3m|5m|10m|15m) ;; *) echo '{"error":"Интервал должен быть 1, 3, 5, 10 или 15 минут"}'; exit 0;; esac
+if [ "$MODE" = manual ]; then
+ [ -n "$OUTBOUND" ] || { echo '{"error":"Для ручного режима сначала выбери сервер в списке."}'; exit 0; }
+ case "$OUTBOUND" in *[!A-Za-z0-9_.:@+-]*) echo '{"error":"Недопустимый идентификатор сервера"}'; exit 0;; esac
+fi
+mkdir -p /etc/sulfat || { echo '{"error":"Не удалось создать каталог настроек"}'; exit 0; }
+umask 077
+TMP="$POLICY.tmp.$$"
+{
+ printf 'mode=%s\n' "$MODE"
+ printf 'outbound=%s\n' "$OUTBOUND"
+ printf 'interval=%s\n' "$INTERVAL"
+} > "$TMP" && mv "$TMP" "$POLICY" || { rm -f "$TMP"; echo '{"error":"Не удалось сохранить настройки на диск"}'; exit 0; }
+chmod 0600 "$POLICY"
+# Apply the chosen built-in Hiddify group to the selector. Manual mode pins a real server.
+case "$MODE" in auto) TARGET=lowest;; round_robin) TARGET=balance;; manual) TARGET="$OUTBOUND";; esac
+APPLIED=false
+if [ -s "$APP/core.pid" ] && kill -0 "$(cat "$APP/core.pid" 2>/dev/null)" 2>/dev/null; then
+ JSON="$(printf '{"groupTag":"select","outboundTag":"%s"}' "$(escape_json "$TARGET")")"
+ if wget -qO "$APP/connection-mode-result.tmp" -T 8 --header='Content-Type: application/json' --post-data="$JSON" http://127.0.0.1:18088/api/select 2>/dev/null; then
+  if ! grep -q '"error"' "$APP/connection-mode-result.tmp"; then APPLIED=true; fi
+ fi
+ rm -f "$APP/connection-mode-result.tmp"
+fi
+printf '{"ok":true,"mode":"%s","outbound":"%s","interval":"%s","applied":%s}\n' "$MODE" "$(escape_json "$OUTBOUND")" "$INTERVAL" "$APPLIED"
