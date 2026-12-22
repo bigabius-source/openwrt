@@ -62,7 +62,7 @@ if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -d "$PERSIST_DIR/catalog
   [ ! -s "$PERSIST_DIR/subscription-cache.txt" ] || cp "$PERSIST_DIR/subscription-cache.txt" "$PERSIST_DIR/catalog/$legacy_id/cache.txt"
   [ ! -s "$PERSIST_DIR/subscription-cache-parsed.json" ] || cp "$PERSIST_DIR/subscription-cache-parsed.json" "$PERSIST_DIR/catalog/$legacy_id/parsed.json"
   [ ! -s "$PERSIST_DIR/subscription-cache-time.txt" ] || cp "$PERSIST_DIR/subscription-cache-time.txt" "$PERSIST_DIR/catalog/$legacy_id/time.txt"
-  printf '%s\\n' "$legacy_id" > "$PERSIST_DIR/active-id.txt"
+  printf '%s\n' "$legacy_id" > "$PERSIST_DIR/active-id.txt"
   chmod 0700 "$PERSIST_DIR/catalog" "$PERSIST_DIR/catalog/$legacy_id"
   chmod 0600 "$PERSIST_DIR/catalog/$legacy_id"/*
 fi
@@ -81,7 +81,7 @@ if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -d "$PERSIST_DIR/catalog
   [ ! -s "$PERSIST_DIR/subscription-cache.txt" ] || cp "$PERSIST_DIR/subscription-cache.txt" "$PERSIST_DIR/catalog/$legacy_id/cache.txt"
   [ ! -s "$PERSIST_DIR/subscription-cache-parsed.json" ] || cp "$PERSIST_DIR/subscription-cache-parsed.json" "$PERSIST_DIR/catalog/$legacy_id/parsed.json"
   [ ! -s "$PERSIST_DIR/subscription-cache-time.txt" ] || cp "$PERSIST_DIR/subscription-cache-time.txt" "$PERSIST_DIR/catalog/$legacy_id/time.txt"
-  printf '%s\\n' "$legacy_id" > "$PERSIST_DIR/active-id.txt"
+  printf '%s\n' "$legacy_id" > "$PERSIST_DIR/active-id.txt"
   chmod 0700 "$PERSIST_DIR/catalog" "$PERSIST_DIR/catalog/$legacy_id"
   chmod 0600 "$PERSIST_DIR/catalog/$legacy_id"/*
 fi
