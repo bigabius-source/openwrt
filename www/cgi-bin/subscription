@@ -34,7 +34,7 @@ if [ -s "$CACHE" ]; then
       date +%s > "$APP/subscription-cache-time.txt"
       mkdir -p "$PERSIST_DIR"
       for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt; do [ ! -s "$APP/$f" ] || { cp "$APP/$f" "$PERSIST_DIR/$f.tmp" && mv "$PERSIST_DIR/$f.tmp" "$PERSIST_DIR/$f"; }; done
-      chmod 0600 "$PERSIST_DIR"/* 2>/dev/null || true
+      for stored in "$PERSIST_DIR"/*; do [ ! -f "$stored" ] || chmod 0600 "$stored"; done
     else
       rm -f "$tmp" "$parsed"
     fi
