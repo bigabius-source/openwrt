@@ -6,9 +6,21 @@ trap '' HUP
 APP_DIR="/tmp/sulfat-router"
 PERSIST_DIR="/etc/sulfat/subscriptions"
 CORE_VERSION="v6.1.1"
-CORE_URL="https://api.github.com/repos/bigabius-source/openwrt/releases/assets/914538586"
+CORE_URL_PRIMARY="https://github.com/hiddify/hiddify-core/releases/download/v6.1.1/hiddify-core-linux-amd64-musl.tar.gz"
+CORE_URL_FALLBACK="https://api.github.com/repos/bigabius-source/openwrt/releases/assets/914538586"
 CORE_SHA256="51ebaf9f7bd3b7dbaf67f23fb4f027228f8ea25d6a8d230efbb09d21ea25f7fb"
 REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/main"
+REPO_CDN="https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@main"
+STAGE_DIR="/tmp/.sulfat-router-stage.$"
+download_repo_file() {
+  rel="$1"; dest="$2"
+  if wget -q -T 30 -t 2 -O "$dest" "$REPO_RAW/$rel" && [ -s "$dest" ]; then return 0; fi
+  rm -f "$dest"
+  if wget -q -T 30 -t 2 -O "$dest" "$REPO_CDN/$rel" && [ -s "$dest" ]; then return 0; fi
+  rm -f "$dest"; return 1
+}
+cleanup_stage() { rm -rf "$STAGE_DIR"; }
+trap cleanup_stage EXIT
 say() { printf '%s\n' "[router-panel] $*"; }
 die() { say "ОШИБКА: $*" >&2; exit 1; }
 stop_managed() {
@@ -108,6 +120,35 @@ if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -s /etc/sulfat/router-mo
   chmod 0600 /etc/sulfat/router-mode.enabled
   say "Постоянный прозрачный режим включён по умолчанию; отключение через панель сохранит выбор."
 fi
+# Stage and validate every required download BEFORE stopping or removing a working installation.
+# Try the upstream release first, then the pinned Sulfat mirror asset. Both must match the same SHA-256.
+say "Проверяю загрузку Hiddify Core до изменения текущей установки…"
+mkdir -p "$STAGE_DIR/core" "$STAGE_DIR/www/cgi-bin"
+if ! wget -q -T 40 -t 2 -O "$STAGE_DIR/core.tar.gz" "$CORE_URL_PRIMARY" || [ ! -s "$STAGE_DIR/core.tar.gz" ] || [ "$(sha256sum "$STAGE_DIR/core.tar.gz" | awk '{print $1}')" != "$CORE_SHA256" ]; then
+  rm -f "$STAGE_DIR/core.tar.gz"
+  say "Основной адрес Core недоступен или не прошёл проверку; пробую резервный адрес…"
+  wget -q -T 40 -t 2 --header="Accept: application/octet-stream" -O "$STAGE_DIR/core.tar.gz" "$CORE_URL_FALLBACK" || rm -f "$STAGE_DIR/core.tar.gz"
+fi
+[ -s "$STAGE_DIR/core.tar.gz" ] || die "Не удалось скачать Hiddify Core ни с основного, ни с резервного адреса. Текущая установка не изменена."
+CORE_ACTUAL_SHA256="$(sha256sum "$STAGE_DIR/core.tar.gz" | awk '{print $1}')"
+[ "$CORE_ACTUAL_SHA256" = "$CORE_SHA256" ] || die "SHA-256 Core не совпадает. Текущая установка не изменена."
+tar -tzf "$STAGE_DIR/core.tar.gz" >/dev/null 2>&1 || die "Архив Core повреждён. Текущая установка не изменена."
+tar -xzf "$STAGE_DIR/core.tar.gz" -C "$STAGE_DIR/core"
+CORE_BIN="$(find "$STAGE_DIR/core" -type f -name hiddify-core | head -n 1)"
+[ -n "$CORE_BIN" ] || die "В архиве Core не найден hiddify-core. Текущая установка не изменена."
+cp "$CORE_BIN" "$STAGE_DIR/hiddify-core"; chmod 0755 "$STAGE_DIR/hiddify-core"
+rm -rf "$STAGE_DIR/core" "$STAGE_DIR/core.tar.gz"
+say "Загружаю и проверяю файлы панели до остановки текущей установки…"
+download_repo_file "licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$STAGE_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" || die "Не удалось загрузить лицензию Core с обоих адресов. Текущая установка не изменена."
+for f in index.html style.css app.js diagnostics.js; do
+  download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Текущая установка не изменена."
+done
+for f in cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool; do
+  download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Текущая установка не изменена."
+done
+for f in server-pool.sh router-runtime.sh log-cap.sh; do
+  download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Текущая установка не изменена."
+done
 # Preserve only the user's subscription source and validated profile cache
 # across the clean runtime reset. Everything else in the old app directory is removed.
 PRESERVE_DIR="/tmp/.sulfat-reinstall-preserve"
@@ -137,18 +178,11 @@ if [ -d "$APP_DIR" ]; then
   stop_matching "$APP_DIR/www"
   rm -rf "$APP_DIR"
 fi
-say "Готовлю чистый каталог установки в /tmp…"
+say "Подготавливаю проверенный runtime в /tmp…"
 mkdir -p "$APP_DIR/www/cgi-bin" "$APP_DIR/work" "$APP_DIR/data"; cd "$APP_DIR"
-say "Загружаю Hiddify Core $CORE_VERSION…"
-wget -q --header="Accept: application/octet-stream" -O core.tar.gz "$CORE_URL" || die "Не удалось скачать Hiddify Core."
-CORE_ACTUAL_SHA256="$(sha256sum core.tar.gz | cut -d ' ' -f 1)"
-[ "$CORE_ACTUAL_SHA256" = "$CORE_SHA256" ] || die "SHA-256 Core не совпадает."
-tar -tzf core.tar.gz >/dev/null 2>&1 || die "Архив Core повреждён."
-tar -xzf core.tar.gz
-CORE_BIN="$(find "$APP_DIR" -type f -name hiddify-core | head -n 1)"
-[ -n "$CORE_BIN" ] || die "В архиве не найден hiddify-core."
-[ "$CORE_BIN" = "$APP_DIR/hiddify-core" ] || cp "$CORE_BIN" "$APP_DIR/hiddify-core"
-chmod 0755 "$APP_DIR/hiddify-core"; rm -f core.tar.gz
+cp "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"
+cp "$STAGE_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$APP_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt"
+
 mkdir -p "$APP_DIR/work" "$APP_DIR/data"
 for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
   [ ! -s "$PRESERVE_DIR/$f" ] || cp "$PRESERVE_DIR/$f" "$APP_DIR/$f"
@@ -158,15 +192,13 @@ rm -rf "$PRESERVE_DIR"
 if [ -s "$APP_DIR/subscription-source.txt" ]; then
   say "Ссылка подписки и проверенный кэш восстановлены после чистой установки."
 fi
-say "Загружаю лицензию Hiddify Core…"
-wget -q -O "$APP_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$REPO_RAW/licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" || die "Не удалось загрузить лицензию."
-say "Загружаю файлы панели…"
+say "Устанавливаю предварительно загруженные и проверенные файлы панели…"
 for f in index.html style.css app.js diagnostics.js cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool; do
-  wget -q -O "$APP_DIR/www/$f" "$REPO_RAW/www/$f" || die "Не удалось загрузить $f."
+  cp "$STAGE_DIR/www/$f" "$APP_DIR/www/$f"
 done
-wget -q -O "$APP_DIR/server-pool.sh" "$REPO_RAW/server-pool.sh" || die "Не удалось загрузить server-pool.sh."
-wget -q -O "$APP_DIR/router-runtime.sh" "$REPO_RAW/router-runtime.sh" || die "Не удалось загрузить router-runtime.sh."
-wget -q -O "$APP_DIR/log-cap.sh" "$REPO_RAW/log-cap.sh" || die "Не удалось загрузить log-cap.sh."
+cp "$STAGE_DIR/server-pool.sh" "$APP_DIR/server-pool.sh"
+cp "$STAGE_DIR/router-runtime.sh" "$APP_DIR/router-runtime.sh"
+cp "$STAGE_DIR/log-cap.sh" "$APP_DIR/log-cap.sh"
 chmod 0755 "$APP_DIR/router-runtime.sh" "$APP_DIR/log-cap.sh" "$APP_DIR/server-pool.sh" "$APP_DIR/www/cgi-bin/"*
 say "Собираю общий пул серверов из сохранённых подписок…"
 SULFAT_PERSIST_DIR="$PERSIST_DIR" sh "$APP_DIR/server-pool.sh" >/dev/null 2>&1 || say "Общий пул будет собран при открытии вкладки серверов."
@@ -243,7 +275,7 @@ start() {
     if [ ! -x /tmp/sulfat-router/hiddify-core ] || [ ! -x /tmp/sulfat-router/www/cgi-bin/status ]; then
       n=0
       while [ "$n" -lt 5 ] && { [ ! -x /tmp/sulfat-router/hiddify-core ] || [ ! -x /tmp/sulfat-router/www/cgi-bin/status ]; }; do
-        wget -q -T 25 -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh || true
+        wget -q -T 25 -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh || wget -q -T 25 -O /tmp/sulfat-router-install.sh https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@main/install.sh || true
         if [ -s /tmp/sulfat-router-install.sh ]; then sh /tmp/sulfat-router-install.sh || true; fi
         n=$((n+1)); sleep 15
       done
