@@ -40,7 +40,7 @@ function withCachedPing(data){
  })};
 }
 async function refreshSubscriptionPreview(){
- const root=$('servers'),generation=++subscriptionPreviewGeneration;
+ const root=$('servers');
  try{
   const response=await fetch('/cgi-bin/subscription-preview',{credentials:'same-origin',cache:'no-store'});
   if(!response.ok)throw new Error('HTTP '+response.status);
@@ -48,14 +48,6 @@ async function refreshSubscriptionPreview(){
   if(!Array.isArray(data?.items)&&!Array.isArray(data?.Items)){root.innerHTML='<p class="muted">'+esc(data?.message||'Сохранённый список серверов пока недоступен.')+'</p>';return;}
   subscriptionPreviewData=data;
   renderServers(data);
-  const items=data.items||data.Items||[];
-  if(!items.some(group=>(group.items||group.Items||[]).length))return;
-  try{
-   const pingResponse=await fetch('/cgi-bin/subscription-preview?ping=1',{credentials:'same-origin',cache:'no-store'});
-   if(!pingResponse.ok)throw new Error('HTTP '+pingResponse.status);
-   const result=await pingResponse.json();
-   if(generation===subscriptionPreviewGeneration){subscriptionPreviewData=result;renderServers(result)}
-  }catch(error){/* Keep the last saved ping results visible if a fresh test fails. */}
  }catch(error){root.innerHTML='<p class="muted">Не удалось загрузить сохранённые серверы: '+esc(error.message)+'</p>';}
 }
 async function refreshRouterMode(){
@@ -150,22 +142,32 @@ async function saveSubscriptionValue(value,quiet=false){
  const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось сохранить ссылку');
  $('subscription').value='';
  if(out.active)selectedSubscriptionUrl=value;
- if(!quiet)toast(out.message||'Подписка сохранена в списке');
+ if(out.id){
+  const current=Array.from($('subscriptionList').querySelectorAll('[data-use-sub]')).map(button=>({id:button.dataset.useSub,url:button.dataset.url,name:button.closest('.subscription-entry')?.querySelector('b')?.textContent||'Подписка',active:button.textContent==='Выбрана'}));
+  if(!current.some(item=>item.id===out.id))current.push({id:out.id,url:value,name:out.name||new URL(value).host,active:!!out.active});
+  renderSubscriptionItems(current);
+ }
+ if(!quiet)toast(out.message||'Подписка добавлена в список ниже');
  await refreshSubscriptionList();
  await refreshSubscriptionPreview();
  return out;
 }
+function renderSubscriptionItems(items){
+ const root=$('subscriptionList');if(!root)return;
+ selectedSubscriptionUrl=items.find(item=>item.active)?.url||selectedSubscriptionUrl||'';
+ $('subscription').value='';
+ if(!items.length){root.innerHTML='<p class="muted">Пока нет сохранённых подписок. Добавь первую ссылку выше.</p>';return}
+ root.innerHTML=items.map(item=>'<div class="subscription-entry '+(item.active?'active':'')+'"><div class="subscription-entry-info"><b>'+esc(item.name||'Подписка')+'</b><small>'+(item.active?'● Активная подписка':'Сохранена')+' · '+esc(item.id)+'</small></div><div class="subscription-entry-actions"><button class="button button-quiet" data-use-sub="'+esc(item.id)+'" data-url="'+esc(item.url||'')+'">'+(item.active?'Выбрана':'Выбрать основной')+'</button><button class="button button-danger-quiet" data-delete-sub="'+esc(item.id)+'">Удалить</button></div></div>').join('');
+}
 async function refreshSubscriptionList(){
  const root=$('subscriptionList');if(!root)return;
  try{
-  const response=await fetch('/cgi-bin/subscription-list',{credentials:'same-origin',cache:'no-store'});
+  const response=await fetch('/cgi-bin/subscription-list?ts='+Date.now(),{credentials:'same-origin',cache:'no-store'});
   if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json(),items=Array.isArray(data.items)?data.items:[];
   selectedSubscriptionUrl=items.find(item=>item.active)?.url||'';
-  $('subscription').value='';
-  if(!items.length){root.innerHTML='<p class="muted">Пока нет сохранённых подписок. Добавь первую ссылку выше.</p>';return}
-  root.innerHTML=items.map(item=>'<div class="subscription-entry '+(item.active?'active':'')+'"><div class="subscription-entry-info"><b>'+esc(item.name)+'</b><small>'+(item.active?'● Активная подписка':'Сохранена')+' · '+esc(item.id)+'</small></div><div class="subscription-entry-actions"><button class="button button-quiet" data-use-sub="'+esc(item.id)+'" data-url="'+esc(item.url)+'">'+(item.active?'Выбрана':'Использовать')+'</button><button class="button button-danger-quiet" data-delete-sub="'+esc(item.id)+'">Удалить</button></div></div>').join('');
- }catch(error){root.innerHTML='<p class="muted">Не удалось загрузить список: '+esc(error.message)+'</p>'}
+  renderSubscriptionItems(items);
+ }catch(error){root.innerHTML='<p class="muted">Не удалось загрузить список подписок: '+esc(error.message)+'</p>'}
 }
 $('saveSubscription').onclick=async()=>{try{await saveSubscriptionValue($('subscription').value)}catch(e){toast(e.message)}};
 $('subscriptionList').addEventListener('click',async event=>{
