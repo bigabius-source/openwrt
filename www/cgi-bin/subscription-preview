@@ -25,7 +25,7 @@ while [ "$i" -lt "$count" ]; do
  case "$type" in direct|block|dns|selector|urltest|url-test|'') i=$((i+1)); continue;; esac
  case "$host" in ''|null) i=$((i+1)); continue;; esac
  case "$port" in ''|*[!0-9]*) i=$((i+1)); continue;; esac
- key="$(printf '%s' "$tag" | cksum | awk '{print $1}')"
+ key="$(printf '%s|%s|%s' "$tag" "$host" "$port" | cksum | awk '{print $1}')"
  delay="$(awk -v k="$key" '$1==k {v=$2} END{if(v!="")print v}' "$PING_TMP" 2>/dev/null)"
  case "$delay" in ''|*[!0-9]*) delay=0;; esac
  if [ "${QUERY_STRING:-}" = "ping=1" ]; then
