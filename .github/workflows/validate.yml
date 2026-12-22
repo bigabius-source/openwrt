@@ -48,7 +48,7 @@ jobs:
           grep -Fq 'grpcweb --connect --grpc 127.0.0.1:17078' www/cgi-bin/router-mode
           ! grep -Fq 'ping -c 1' www/cgi-bin/subscription-preview
           ! grep -Fq 'TCP connect' www/cgi-bin/subscription-preview
-          grep -Fq 'Core URL Test' www/cgi-bin/subscription-preview
+          grep -Fq 'Core URL Test' www/app.js
           grep -Fq 'urltest' www/app.js
           grep -Fq 'connectionMode' www/app.js
           grep -Fq 'url-test-interval' www/app.js
