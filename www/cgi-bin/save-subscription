@@ -65,7 +65,7 @@ cp "$APP/subscription-prefetch-time.txt" "$APP/subscription-cache-time.txt"
 for f in subscription.txt subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
   [ ! -s "$APP/$f" ] || { cp "$APP/$f" "$PERSIST_DIR/$f.tmp" && mv "$PERSIST_DIR/$f.tmp" "$PERSIST_DIR/$f" || { echo '{"error":"Не удалось сохранить подписку на постоянный диск."}'; exit 0; }; }
 done
-chmod 0600 "$PERSIST_DIR"/* 2>/dev/null || true
+for stored in "$PERSIST_DIR"/*; do [ ! -f "$stored" ] || chmod 0600 "$stored"; done
 # Keep each saved URL and its validated profile in an independent catalog entry.
 SUB_ID="$(printf '%s' "$subscription" | cksum | awk '{print $1}')"
 CATALOG="$PERSIST_DIR/catalog/$SUB_ID"
