@@ -22,4 +22,4 @@ Sulfat Router is an independent project. It is not an official Hiddify product a
 
 Hiddify Core remains subject to GPL-3.0. When redistributing the Core binary, retain the applicable license and notices and provide the corresponding source as required by the license. If the upstream Core is modified, clearly document the modifications and ensure the corresponding source is made available under the applicable GPL terms.
 
-Sulfat-specific files may have separate licensing terms; see the repository [LICENSE](../LICENSE) file. A license for Sulfat does not replace or supersede the license of Hiddify Core or any other third-party component.
+The license for Sulfat-specific files has not yet been declared in this repository. Do not infer that Sulfat-specific code is licensed under GPL-3.0 merely because it integrates or is distributed alongside Hiddify Core. A future project license will not replace or supersede the license of Hiddify Core or any other third-party component.
