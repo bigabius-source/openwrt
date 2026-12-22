@@ -55,7 +55,9 @@ command -v sha256sum >/dev/null 2>&1 || die "Не найдена sha256sum."
 mkdir -p "$PERSIST_DIR"
 chmod 0700 /etc/sulfat "$PERSIST_DIR"
 # Migrate the legacy single saved subscription into the multi-subscription catalog.
-if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -d "$PERSIST_DIR/catalog" ]; then
+catalog_has_entries=0
+for existing in "$PERSIST_DIR"/catalog/*; do [ -s "$existing/source.txt" ] && { catalog_has_entries=1; break; }; done
+if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ "$catalog_has_entries" -eq 0 ]; then
   legacy_id="$(cat "$PERSIST_DIR/subscription-source.txt" | cksum | awk '{print $1}')"
   mkdir -p "$PERSIST_DIR/catalog/$legacy_id"
   cp "$PERSIST_DIR/subscription-source.txt" "$PERSIST_DIR/catalog/$legacy_id/source.txt"
@@ -74,7 +76,9 @@ if [ -d "$APP_DIR" ] && { [ -s "$APP_DIR/subscription-source.txt" ] || [ -s "$AP
   for stored in "$PERSIST_DIR"/*; do [ ! -f "$stored" ] || chmod 0600 "$stored"; done
 fi
 # The previous runtime-only migration may just have populated this directory.
-if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -d "$PERSIST_DIR/catalog" ]; then
+catalog_has_entries=0
+for existing in "$PERSIST_DIR"/catalog/*; do [ -s "$existing/source.txt" ] && { catalog_has_entries=1; break; }; done
+if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ "$catalog_has_entries" -eq 0 ]; then
   legacy_id="$(cat "$PERSIST_DIR/subscription-source.txt" | cksum | awk '{print $1}')"
   mkdir -p "$PERSIST_DIR/catalog/$legacy_id"
   cp "$PERSIST_DIR/subscription-source.txt" "$PERSIST_DIR/catalog/$legacy_id/source.txt"
