@@ -129,8 +129,8 @@ $('testAll').onclick=async()=>{try{const state=await api('status');if(state?.pro
 $('servers').addEventListener('click',async e=>{
  const server=e.target.closest('[data-outbound]'),test=e.target.closest('[data-test-group]');
  try{
-  if(server){await api('select',{groupTag:server.dataset.group,outboundTag:server.dataset.outbound});toast('Сервер выбран');refresh()}
-  else if(test){await api('urltest',{tag:test.dataset.testGroup});toast('Проверка задержки запущена');setTimeout(refresh,1200)}
+  if(server){const state=await api('status');if(!state?.proxies){toast('Для выбора сервера сначала подключи Core');return}await api('select',{groupTag:server.dataset.group,outboundTag:server.dataset.outbound});toast('Сервер выбран');refresh()}
+  else if(test){const state=await api('status');if(state?.proxies){await api('urltest',{tag:test.dataset.testGroup});toast('Проверка задержки запущена');setTimeout(refresh,1200)}else{await refreshSubscriptionPreview();toast('Проверка доступности завершена')}}
  }catch(err){toast(err.message)}
 });
 $('routerCheck').onclick=async()=>{
