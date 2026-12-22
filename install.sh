@@ -14,6 +14,10 @@ REPO_CDN="https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@main"
 STAGE_DIR="/tmp/.sulfat-router-stage.$$"
 download_repo_file() {
   rel="$1"; dest="$2"
+  # OpenWrt uclient-fetch can reach api.github.com even when raw.githubusercontent.com
+  # and jsDelivr time out. Request the raw file representation from the Contents API.
+  if wget -q --header="Accept: application/vnd.github.raw" -O "$dest" "https://api.github.com/repos/bigabius-source/openwrt/contents/$rel?ref=main" && [ -s "$dest" ]; then return 0; fi
+  rm -f "$dest"
   if wget -q -O "$dest" "$REPO_RAW/$rel" && [ -s "$dest" ]; then return 0; fi
   rm -f "$dest"
   if wget -q -O "$dest" "$REPO_CDN/$rel" && [ -s "$dest" ]; then return 0; fi
