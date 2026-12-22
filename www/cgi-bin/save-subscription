@@ -18,7 +18,20 @@ umask 077
 TMP="$APP/subscription-prefetch.candidate.$"
 PARSED="$APP/subscription-prefetch-parsed.candidate.$"
 # Download and parse immediately when the user saves the URL, not when Start is pressed.
-if ! wget -qO "$TMP" -T 60 --header='User-Agent: HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box' "$subscription"; then
+fetch_subscription() {
+  wget -qO "$TMP" -T 60 --header='User-Agent: HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box' "$subscription" && return 0
+  # Some Hiddify-compatible subscriptions are served from an IPv4 URL whose
+  # TLS certificate is issued for a hostname. Retry without certificate-name
+  # validation only for literal IPv4 hosts; keep normal TLS verification elsewhere.
+  rest="${subscription#*://}"
+  authority="${rest%%/*}"
+  host="${authority%%:*}"
+  case "$host" in ''|*[!0-9.]*) return 1;; esac
+  dots="$(printf '%s' "$host" | tr -cd '.' | wc -c | tr -d ' ')"
+  [ "$dots" = 3 ] || return 1
+  wget --no-check-certificate -qO "$TMP" -T 60 --header='User-Agent: HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box' "$subscription"
+}
+if ! fetch_subscription; then
   rm -f "$TMP" "$PARSED"
   echo '{"error":"Не удалось загрузить подписку. Предыдущая сохранённая подписка и кэш не изменены."}'
   exit 0
