@@ -151,7 +151,7 @@ if [ -s "$APP/core.pid" ]; then
   esac
 fi
 
-if ! sh "$APP/server-pool.sh" >> "$APP/router-mode.log" 2>&1; then
+if ! SULFAT_PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}" sh "$APP/server-pool.sh" >> "$APP/router-mode.log" 2>&1; then
   json_error "Не удалось собрать общий пул серверов."
   exit 0
 fi
