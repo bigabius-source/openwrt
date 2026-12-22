@@ -53,7 +53,7 @@ mkdir -p "$PERSIST_DIR/catalog" || { rm -f "$TMP" "$PARSED"; echo '{"error":"Н�
 has_entries=0
 for existing in "$PERSIST_DIR"/catalog/*; do [ -s "$existing/source.txt" ] && { has_entries=1; break; }; done
 if [ "$has_entries" -eq 0 ] && [ -s "$PERSIST_DIR/subscription-source.txt" ]; then
- legacy_id="$(cat "$PERSIST_DIR/subscription-source.txt" | cksum | awk '{print $1}')"
+ legacy_id="$(sha256sum "$PERSIST_DIR/subscription-source.txt" | awk '{print substr($1,1,16)}')"
  mkdir -p "$PERSIST_DIR/catalog/$legacy_id"
  cp "$PERSIST_DIR/subscription-source.txt" "$PERSIST_DIR/catalog/$legacy_id/source.txt"
  [ ! -s "$PERSIST_DIR/subscription-cache.txt" ] || cp "$PERSIST_DIR/subscription-cache.txt" "$PERSIST_DIR/catalog/$legacy_id/cache.txt"
@@ -63,7 +63,7 @@ if [ "$has_entries" -eq 0 ] && [ -s "$PERSIST_DIR/subscription-source.txt" ]; th
  chmod 0700 "$PERSIST_DIR/catalog" "$PERSIST_DIR/catalog/$legacy_id"
  chmod 0600 "$PERSIST_DIR/catalog/$legacy_id"/*
 fi
-SUB_ID="$(printf '%s' "$subscription" | cksum | awk '{print $1}')"
+SUB_ID="$(printf '%s' "$subscription" | sha256sum | awk '{print substr($1,1,16)}')"
 CATALOG="$PERSIST_DIR/catalog/$SUB_ID"
 mkdir -p "$CATALOG" || { rm -f "$TMP" "$PARSED"; echo '{"error":"Не удалось создать запись подписки."}'; exit 0; }
 printf '%s\n' "$subscription" > "$CATALOG/source.txt"
