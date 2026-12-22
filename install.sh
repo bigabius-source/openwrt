@@ -89,6 +89,13 @@ if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ "$catalog_has_entries" -eq
   chmod 0700 "$PERSIST_DIR/catalog" "$PERSIST_DIR/catalog/$legacy_id"
   chmod 0600 "$PERSIST_DIR/catalog/$legacy_id"/*
 fi
+# Transparent routing is the default persistent mode once a subscription exists.
+# An explicit user disable is remembered separately and is never overridden by reinstall.
+if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -s /etc/sulfat/router-mode.disabled ] && [ ! -s /etc/sulfat/router-mode.enabled ]; then
+  printf 'enabled\\n' > /etc/sulfat/router-mode.enabled
+  chmod 0600 /etc/sulfat/router-mode.enabled
+  say "Постоянный прозрачный режим включён по умолчанию; отключение через панель сохранит выбор."
+fi
 # Preserve only the user's subscription source and validated profile cache
 # across the clean runtime reset. Everything else in the old app directory is removed.
 PRESERVE_DIR="/tmp/.sulfat-reinstall-preserve"
@@ -207,7 +214,7 @@ say "Веб-сервер: $HTTPD_KIND"
 echo $! > "$APP_DIR/log-cap.pid"
 say "Панель без логина и пароля доступна только на LAN-IP: http://$LAN_IP:8088"
 say "Сетевые настройки, firewall, LAN IP и WireGuard не изменялись."
-# Install a boot hook. It runs only after the user explicitly enables persistent router mode.
+# Install a boot hook. It restores transparent mode whenever its persistent marker exists.
 mkdir -p /etc/init.d
 cat > /etc/init.d/sulfat-router <<'SULFAT_INIT'
 #!/bin/sh /etc/rc.common
@@ -262,4 +269,4 @@ ACTION
   [ "$restore_attempt" -le 3 ] || say "Не удалось восстановить прозрачный режим; подробности в /tmp/sulfat-router/router-mode.log"
 fi
 say "Сетевые настройки, firewall, LAN IP и WireGuard не изменялись."
-say "Прозрачная маршрутизация сохраняется только после явного включения в панели."
+say "Прозрачная маршрутизация восстанавливается при загрузке; ручное отключение сохраняется до следующего включения."
