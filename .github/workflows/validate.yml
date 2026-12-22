@@ -36,3 +36,5 @@ jobs:
           python3 tests/panel-smoke.py
       - name: Exercise CGI subscription launch
         run: sh tests/cgi-smoke.sh
+      - name: Check Core process lifecycle and clean reinstall
+        run: sh tests/process-lifecycle-smoke.sh
