@@ -37,7 +37,12 @@ async function refreshSubscriptionPreview(){
   renderServers(data);
   const items=data.items||data.Items||[];
   if(!items.some(group=>(group.items||group.Items||[]).length))return;
-  fetch('/cgi-bin/subscription-preview?ping=1',{credentials:'same-origin',cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(result=>{if(generation===subscriptionPreviewGeneration){subscriptionPreviewData=result;renderServers(result)}}).catch(()=>{});
+  try{
+   const pingResponse=await fetch('/cgi-bin/subscription-preview?ping=1',{credentials:'same-origin',cache:'no-store'});
+   if(!pingResponse.ok)throw new Error('HTTP '+pingResponse.status);
+   const result=await pingResponse.json();
+   if(generation===subscriptionPreviewGeneration){subscriptionPreviewData=result;renderServers(result)}
+  }catch(error){/* Keep the last saved ping results visible if a fresh test fails. */}
  }catch(error){root.innerHTML='<p class="muted">Не удалось загрузить сохранённые серверы: '+esc(error.message)+'</p>';}
 }
 async function refreshRouterMode(){
