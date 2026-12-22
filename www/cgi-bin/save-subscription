@@ -39,9 +39,9 @@ printf '%s\n' "$subscription" > "$APP/subscription-pending.txt"
 printf '%s\n' "$subscription" > "$APP/subscription-pending-source.txt"
 date +%s > "$APP/subscription-prefetch-time.txt"
 # Persist the source URL and validated raw/parsed profile across reboot and clean reinstall.
-PERSIST_DIR="/etc/sulfat/subscriptions"
+PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
 mkdir -p "$PERSIST_DIR" || { echo '{"error":"Не удалось создать постоянное хранилище подписки."}'; exit 0; }
-chmod 0700 /etc/sulfat "$PERSIST_DIR" 2>/dev/null || true
+chmod 0700 "${PERSIST_DIR%/*}" "$PERSIST_DIR" 2>/dev/null || true
 printf '%s\n' "$subscription" > "$APP/subscription-source.txt"
 cp "$APP/subscription-prefetch.txt" "$APP/subscription-cache.txt"
 cp "$APP/subscription-prefetch-parsed.json" "$APP/subscription-cache-parsed.json"
