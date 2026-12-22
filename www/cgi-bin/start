@@ -1,5 +1,7 @@
 #!/bin/sh
 APP=/tmp/sulfat-router
+SULFAT_PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
+export SULFAT_PERSIST_DIR
 # Keep child daemons alive after this CGI request exits.
 trap '' HUP
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
