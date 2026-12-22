@@ -30,7 +30,7 @@ for dir in "$PERSIST_DIR"/catalog/*; do
  fi
  jq -c --arg id "$id" --arg name "$name" '
   .outbounds[]? |
-  select(type=="object" and ((["direct","block","dns","selector","urltest","balancer","loadbalance"] | index(.type // "")) == null)) |
+  select(type=="object" and ((.type // "") as $type | (["direct","block","dns","selector","urltest","balancer","loadbalance"] | index($type)) == null)) |
   {kind:"outbound",source_id:$id,source_name:$name,original_tag:(.tag // "server"),object:.}
  ' "$dir/parsed.json" >> "$STAGE/candidates.jsonl"
  jq -c --arg id "$id" --arg name "$name" '
