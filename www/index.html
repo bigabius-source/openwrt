@@ -114,7 +114,8 @@
               <div><label for="directDomains">Всегда напрямую — домены</label><textarea id="directDomains" rows="5" placeholder="example.ru&#10;intranet.example"></textarea></div>
               <div><label for="directIps">Всегда напрямую — IP/CIDR</label><textarea id="directIps" rows="5" placeholder="192.0.2.10&#10;192.0.2.0/24"></textarea></div>
             </div>
-            <div class="info-strip"><span class="info-icon">i</span><p>Правила и DNS применяются при запуске или обновлении конфигурации. Все настройки хранятся только во временном каталоге роутера.</p></div>
+            <div class="button-row"><button class="button button-primary" id="saveRouteSettings">Сохранить DNS и правила</button></div>
+            <div class="info-strip"><span class="info-icon">i</span><p>Сохранение записывает DNS и списки правил на постоянный диск роутера. Для применения изменений к трафику перезапусти Core через раздел «Подключение».</p></div>
           </article>
         </section>
 
@@ -142,7 +143,7 @@
     </div>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=20261222-panel14"></script>
+  <script src="/app.js?v=20261222-panel15"></script>
   <script src="/diagnostics.js?v=20261222-panel6"></script>
 </body>
 </html>
