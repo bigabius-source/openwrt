@@ -1,6 +1,6 @@
 # Introducing Sulfat Router
 
-Sulfat Router is an independent open-source project exploring a lightweight way to manage proxy connectivity directly on OpenWrt.
+Sulfat Router is an independent project exploring a lightweight way to manage proxy connectivity directly on OpenWrt. Its source is publicly available; the license for Sulfat-specific files has not yet been declared.
 
 It combines a self-hosted web panel with the official Hiddify Core engine. The project is focused on router-friendly subscription management, server selection, DNS settings and split routing without requiring a separate desktop application.
 
