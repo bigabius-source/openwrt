@@ -40,7 +40,11 @@ jobs:
           test -s /tmp/sulfat-init
           sh -n /tmp/sulfat-init
           grep -Fq 'grpcweb --connect --grpc 127.0.0.1:17078' www/cgi-bin/router-mode
-          grep -Fq ' -z -w 3 ' www/cgi-bin/subscription-preview
+          grep -Fq 'ping -c 1 -W 2' www/cgi-bin/subscription-preview
+          grep -Fq 'ping_type="ICMP"' www/cgi-bin/subscription-preview
+          grep -Fq 'persistent_mode' www/cgi-bin/router-mode
+          grep -Fq 'selectedSubscriptionUrl' www/app.js
+          grep -Fq "$('subscription').value=''" www/app.js
           grep -Fq 'wget --no-check-certificate' www/cgi-bin/save-subscription
           grep -Fq 'catalog/$SUB_ID' www/cgi-bin/save-subscription
           grep -Fq 'subscription-select' www/app.js
