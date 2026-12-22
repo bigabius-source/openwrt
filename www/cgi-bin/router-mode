@@ -158,7 +158,7 @@ for entry in /sys/class/net/*/tun_flags; do
 done
 printf '%s\n' "starting" > "$APP/router.mode"
 cd "$APP"
-env PATH="$APP/bin" "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 --router >> "$APP/core.log" 2>&1 &
+env PATH="$APP/bin" "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 --router </dev/null >> "$APP/core.log" 2>&1 &
 newpid=$!
 echo "$newpid" > "$APP/core.pid"
 
@@ -185,7 +185,7 @@ if [ -z "$TUN" ] || ! kill -0 "$newpid" 2>/dev/null; then
   sh "$RUNTIME" cleanup "" >/dev/null 2>&1 || true
   rm -f "$APP/router.mode" "$APP/router.tun" "$APP/tun.before"
   if [ "$WAS_RUNNING" -eq 1 ]; then
-    "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
+    "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 </dev/null >> "$APP/core.log" 2>&1 &
     echo $! > "$APP/core.pid"
   fi
   json_error "Core не создал TUN-интерфейс. Проверь core.log; обычный прокси-режим восстановлен, если он работал до переключения."
@@ -198,7 +198,7 @@ if ! sh "$RUNTIME" ensure "$TUN"; then
   sh "$RUNTIME" cleanup "$TUN" >/dev/null 2>&1 || true
   rm -f "$APP/router.mode" "$APP/router.tun" "$APP/tun.before"
   if [ "$WAS_RUNNING" -eq 1 ]; then
-    "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
+    "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 </dev/null >> "$APP/core.log" 2>&1 &
     echo $! > "$APP/core.pid"
   fi
   json_error "Не удалось добавить временные разрешающие правила в firewall4. Core остановлен; прежний режим восстановлен, если он работал."
@@ -214,7 +214,7 @@ sleep 1
 if ! kill -0 "$watchpid" 2>/dev/null; then
   disable_router
   if [ "$WAS_RUNNING" -eq 1 ]; then
-    "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
+    "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 </dev/null >> "$APP/core.log" 2>&1 &
     echo $! > "$APP/core.pid"
   fi
   json_error "Не запустился watchdog временных firewall-правил. Прозрачный режим отключён."
