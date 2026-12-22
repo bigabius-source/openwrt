@@ -179,9 +179,10 @@ async function connectNow(){
   const routerEnabled=$('routerModeToggle').dataset.enabled==='true';
   const isRunning=$('quickConnect').dataset.running==='true';
   if(routerEnabled){
-   const response=await fetch('/cgi-bin/router-mode?action=disable',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
-   const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||'Не удалось отключить прозрачный режим');
-   toast('Прозрачный режим отключён, Core остановлен');await refresh();return;
+   const action=isRunning?'disable':'enable';
+   const response=await fetch('/cgi-bin/router-mode?action='+action,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
+   const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||(action==='enable'?'Не удалось запустить прозрачное подключение':'Не удалось отключить прозрачный режим'));
+   toast(action==='enable'?'Прозрачное подключение Sulfat активно':'Прозрачный режим отключён, Core остановлен');await refresh();return;
   }
   if(isRunning){
    const response=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
