@@ -19,15 +19,16 @@ wget -q -O "$STAGE/cgi-bin/start" "$RAW/www/cgi-bin/start" || { echo "Download f
 [ -s "$STAGE/cgi-bin/start" ] || { echo "Empty file: start"; exit 1; }
 wget -q -O "$STAGE/cgi-bin/save-subscription" "$RAW/www/cgi-bin/save-subscription" || { echo "Download failed: save-subscription"; exit 1; }
 [ -s "$STAGE/cgi-bin/save-subscription" ] || { echo "Empty file: save-subscription"; exit 1; }
-wget -q -O "$STAGE/cgi-bin/subscription" "$RAW/www/cgi-bin/subscription" || { echo "Download failed: subscription"; exit 1; }
-[ -s "$STAGE/cgi-bin/subscription" ] || { echo "Empty file: subscription"; exit 1; }
+for file in subscription subscription-list subscription-preview delete-subscription save-subscription router-mode; do
+  wget -q -O "$STAGE/cgi-bin/$file" "$RAW/www/cgi-bin/$file" || { echo "Download failed: $file"; exit 1; }
+  [ -s "$STAGE/cgi-bin/$file" ] || { echo "Empty file: $file"; exit 1; }
+done
 ! grep -q "sleep 20" "$STAGE/cgi-bin/start" || { echo "Updated start script still has the old 20-second wait"; exit 1; }
 grep -q "grpcweb can retain a failed connection if it was started before Core" "$STAGE/cgi-bin/start" || { echo "Updated start script is missing the Core API bridge reconnect fix"; exit 1; }
 chmod 0644 "$STAGE/index.html" "$STAGE/style.css" "$STAGE/app.js" "$STAGE/diagnostics.js"
-chmod 0755 "$STAGE/cgi-bin/panel-settings" "$STAGE/cgi-bin/start" "$STAGE/cgi-bin/save-subscription" "$STAGE/cgi-bin/subscription"
+chmod 0755 "$STAGE/cgi-bin/panel-settings" "$STAGE/cgi-bin/start" "$STAGE/cgi-bin/"*
 for file in index.html style.css app.js diagnostics.js; do mv "$STAGE/$file" "$APP/www/$file"; done
 mv "$STAGE/cgi-bin/panel-settings" "$APP/www/cgi-bin/panel-settings"
 mv "$STAGE/cgi-bin/start" "$APP/www/cgi-bin/start"
-mv "$STAGE/cgi-bin/save-subscription" "$APP/www/cgi-bin/save-subscription"
-mv "$STAGE/cgi-bin/subscription" "$APP/www/cgi-bin/subscription"
+for file in subscription subscription-list subscription-preview delete-subscription save-subscription router-mode; do mv "$STAGE/cgi-bin/$file" "$APP/www/cgi-bin/$file"; done
 echo "Sulfat panel and start handler updated. The running Core, subscription, settings, credentials, logs and router networking were not changed."
