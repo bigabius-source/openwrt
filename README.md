@@ -17,7 +17,7 @@
   <img src="https://img.shields.io/badge/status-experimental-orange" alt="Experimental">
 </p>
 
-Sulfat Router is an independent web application for managing proxy connectivity on OpenWrt, designed primarily for users in Russia. Its main routing model sends Russian domains and IP ranges directly, while routing other traffic through the selected proxy. Users can also add their own domain and IP rules to choose which traffic goes direct and which goes through Sulfat. The panel brings subscription management, server selection, DNS options and split-routing controls into one lightweight interface. Sulfat-specific files in this repository are licensed under the GNU General Public License v3.0 (GPL-3.0).
+Sulfat Router is an independent web application for managing proxy connectivity on OpenWrt, built for anyone who needs flexible proxy and traffic-routing controls. Users can configure domain and IP rules to choose which traffic goes direct and which goes through Sulfat. The panel brings subscription management, server selection, DNS options and split-routing controls into one lightweight interface. Sulfat-specific files in this repository are licensed under the GNU General Public License v3.0 (GPL-3.0).
 
 Sulfat uses the **official [Hiddify Core](https://github.com/hiddify/hiddify-core)** as its proxy engine. The application and its interface are developed independently.
 
@@ -30,7 +30,7 @@ Sulfat uses the **official [Hiddify Core](https://github.com/hiddify/hiddify-cor
 - Subscription import, saved subscription management and server selection.
 - Server and connection status, diagnostics and logs.
 - Separate DNS configuration for direct and proxy traffic.
-- Split routing: Russian domains and IP ranges can be sent directly; other traffic can use the selected proxy.
+- Flexible split routing: selected domains and IP ranges can be sent directly or through the selected proxy.
 - Manual domain/IP rules for direct and proxy routing.
 
 - A small bootstrap installer that stages the application under `/tmp`.
