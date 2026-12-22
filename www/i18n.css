@@ -9,3 +9,21 @@ html[dir="rtl"] .quick-arrow{transform:scaleX(-1)}
 #languagePicker label{font-size:12px;color:var(--muted,#9aa4b2);white-space:nowrap}
 #languageSelect{min-width:116px;max-width:160px}
 @media(max-width:720px){#languagePicker label{display:none}#languageSelect{min-width:105px}}
+
+
+/* Persian layout: mirror the navigation shell while keeping controls readable. */
+@media(min-width:761px){
+  html[dir="rtl"] .sidebar{inset:0 0 0 auto;border-right:0;border-left:1px solid var(--line)}
+  html[dir="rtl"] .workspace{margin-left:0;margin-right:248px}
+}
+html[dir="rtl"] .nav-item,
+html[dir="rtl"] .sidebar-action,
+html[dir="rtl"] .quick-card,
+html[dir="rtl"] .server-option{text-align:right}
+html[dir="rtl"] .quick-arrow{right:auto;left:15px}
+html[dir="rtl"] .sidebar-action-status{text-align:right}
+html[dir="rtl"] .rule-entry input{text-align:right}
+@media(max-width:760px){
+  html[dir="rtl"] .workspace{margin-right:0}
+  html[dir="rtl"] .sidebar{inset:auto}
+}
