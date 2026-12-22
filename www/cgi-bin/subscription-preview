@@ -1,38 +1,14 @@
 #!/bin/sh
 APP=/tmp/sulfat-router
-PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
-PROFILE=""
-for f in "$APP/subscription-prefetch-parsed.json" "$APP/subscription-cache-parsed.json" "$PERSIST_DIR/subscription-prefetch-parsed.json" "$PERSIST_DIR/subscription-cache-parsed.json" "$PERSIST_DIR/subscription-parsed.json"; do [ -s "$f" ] && { PROFILE="$f"; break; }; done
 printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
-[ -n "$PROFILE" ] || { printf '{"items":[],"message":"Сохранённый разбор подписки не найден."}\n'; exit 0; }
-command -v jsonfilter >/dev/null 2>&1 || { printf '{"items":[],"message":"Не найден jsonfilter."}\n'; exit 0; }
-count="$(jsonfilter -i "$PROFILE" -e '@.outbounds[*].tag' 2>/dev/null | wc -l | tr -d ' ')"
-case "$count" in ''|*[!0-9]*) count=0;; esac
-[ "$count" -le 30 ] || count=30
-escape_json(){ printf '%s' "$1" | tr -d '\000-\011\013-\037\177' | sed 's/\\/\\\\/g; s/"/\\"/g; s/\r//g; s/\n/ /g'; }
-mkdir -p "$PERSIST_DIR" 2>/dev/null || true
-PING_CACHE="$PERSIST_DIR/subscription-ping-cache.txt"
-PING_TMP="$(mktemp "$APP/subscription-ping-cache.tmp.XXXXXX" 2>/dev/null || printf '%s' "$APP/subscription-ping-cache.tmp.$(date +%s)")"
-[ ! -s "$PING_CACHE" ] || cp "$PING_CACHE" "$PING_TMP"
-[ -s "$PING_TMP" ] || : > "$PING_TMP"
-printf '{"items":[{"tag":"Сохранённая подписка","selected":"","items":['
-first=1; i=0
-while [ "$i" -lt "$count" ]; do
- tag="$(jsonfilter -i "$PROFILE" -e "@.outbounds[$i].tag" 2>/dev/null | head -n 1)"
- host="$(jsonfilter -i "$PROFILE" -e "@.outbounds[$i].server" 2>/dev/null | head -n 1)"
- port="$(jsonfilter -i "$PROFILE" -e "@.outbounds[$i].server_port" 2>/dev/null | head -n 1)"
- type="$(jsonfilter -i "$PROFILE" -e "@.outbounds[$i].type" 2>/dev/null | head -n 1)"
- case "$type" in direct|block|dns|selector|urltest|url-test|'') i=$((i+1)); continue;; esac
- case "$host" in ''|null) i=$((i+1)); continue;; esac
- case "$port" in ''|*[!0-9]*) i=$((i+1)); continue;; esac
- # Before Core starts there is no meaningful per-proxy latency.
- # Never substitute ICMP or TCP-connect timing for a Core URL-test result.
- delay=0
- ping_type="Core URL Test"
- [ "$first" -eq 1 ] || printf ','
- first=0
- printf '{"tag":"%s","tagDisplay":"%s","server":"%s","server_port":%s,"type":"%s","latencyType":"%s","urlTestDelay":0}' "$(escape_json "$tag")" "$(escape_json "$tag")" "$(escape_json "$host")" "$port" "$(escape_json "$type")" "$ping_type"
- i=$((i+1))
-done
-rm -f "$PING_TMP" "$PING_TMP.next"
-printf ']}]}\n'
+if [ -x "$APP/server-pool.sh" ]; then
+  if ! sh "$APP/server-pool.sh" >/dev/null 2>&1; then
+    printf '{"items":[],"message":"Не удалось собрать общий пул. Проверь сохранённые профили и журнал."}\n'
+    exit 0
+  fi
+fi
+if [ -s "$APP/server-pool-index.json" ]; then
+  cat "$APP/server-pool-index.json"
+else
+  printf '{"items":[],"count":0,"message":"Сначала добавь хотя бы одну подписку."}\n'
+fi
