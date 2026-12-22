@@ -1,0 +1,70 @@
+#!/bin/sh
+APP=/tmp/sulfat-router
+PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
+printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+[ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется POST-запрос."}'; exit 0; }
+[ -d "$APP" ] || { echo '{"error":"Каталог Sulfat не найден."}'; exit 0; }
+len="${CONTENT_LENGTH:-0}"
+case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный размер запроса."}'; exit 0;; esac
+[ "$len" -gt 0 ] && [ "$len" -le 131072 ] || { echo '{"error":"Размер настроек должен быть от 1 байта до 128 КиБ."}'; exit 0; }
+[ -n "${HTTP_ORIGIN:-}" ] && [ "$HTTP_ORIGIN" = "http://${HTTP_HOST:-}" ] || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }
+[ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Нет маркера защищённого действия."}'; exit 0; }
+body="$(dd bs=1 count="$len" 2>/dev/null)"
+case "$body" in
+  action=1\&settings=*) encoded="${body#action=1\&settings=}" ;;
+  settings=*) encoded="${body#settings=}" ;;
+  *) echo '{"error":"Ожидалось поле settings."}'; exit 0 ;;
+esac
+urldecode() {
+  printf '%s' "$1" | awk '
+    function hex(c, p) {
+      c = toupper(c)
+      p = index("0123456789ABCDEF", c)
+      return p ? p - 1 : -1
+    }
+    {
+      s = $0
+      out = ""
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (c == "+") {
+          out = out " "
+        } else if (c == "%" && i + 2 <= length(s)) {
+          hi = hex(substr(s, i + 1, 1))
+          lo = hex(substr(s, i + 2, 1))
+          if (hi >= 0 && lo >= 0) {
+            out = out sprintf("%c", hi * 16 + lo)
+            i += 2
+          } else {
+            out = out c
+          }
+        } else {
+          out = out c
+        }
+      }
+      printf "%s", out
+    }
+  '
+}
+settings="$(urldecode "$encoded")" || { echo '{"error":"Не удалось декодировать настройки."}'; exit 0; }
+[ -n "$settings" ] || { echo '{"error":"Настройки пусты."}'; exit 0; }
+umask 077
+APP_TMP="$APP/settings.save.$$"
+PERSIST_TMP="$PERSIST_DIR/settings.json.tmp.$$"
+cleanup() { rm -f "$APP_TMP" "$PERSIST_TMP"; }
+trap cleanup EXIT HUP INT TERM
+printf '%s' "$settings" > "$APP_TMP" || { echo '{"error":"Не удалось подготовить настройки."}'; exit 0; }
+if ! jq -e 'type == "object" and (."route-rule" | type == "object") and (."route-rule".rules | type == "array") and (."remote-dns-address" | type == "string") and (."direct-dns-address" | type == "string")' "$APP_TMP" >/dev/null 2>&1; then
+  echo '{"error":"Настройки имеют неверный формат. Ничего не сохранено."}'
+  exit 0
+fi
+mkdir -p "$PERSIST_DIR" || { echo '{"error":"Не удалось создать постоянный каталог настроек."}'; exit 0; }
+chmod 0700 "${PERSIST_DIR%/*}" "$PERSIST_DIR" 2>/dev/null || true
+cp "$APP_TMP" "$PERSIST_TMP" && chmod 0600 "$PERSIST_TMP" || { echo '{"error":"Не удалось подготовить файл на диске."}'; exit 0; }
+mv "$PERSIST_TMP" "$PERSIST_DIR/settings.json" || { echo '{"error":"Не удалось записать настройки на постоянный диск."}'; exit 0; }
+cp "$APP_TMP" "$APP/settings.json.tmp.$$" && chmod 0600 "$APP/settings.json.tmp.$$" && mv "$APP/settings.json.tmp.$$" "$APP/settings.json" || {
+  rm -f "$APP/settings.json.tmp.$$"
+  echo '{"ok":true,"saved":true,"persistent":true,"runtime_updated":false,"message":"Настройки сохранены на диск; runtime-файл обновится при следующем запуске панели."}'
+  exit 0
+}
+echo '{"ok":true,"saved":true,"persistent":true,"runtime_updated":true}'
