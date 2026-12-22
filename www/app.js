@@ -4,7 +4,9 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 async function api(action,body){const options={method:body===undefined?'GET':'POST',credentials:'same-origin'};if(body!==undefined){options.headers={'Content-Type':'application/json'};options.body=JSON.stringify(body)}const r=await fetch('/cgi-bin/api?action='+encodeURIComponent(action),options);const t=await r.text();let j;try{j=JSON.parse(t)}catch{throw new Error(t||'Некорректный ответ сервера')}if(!r.ok||j.error)throw new Error(j.error||'Ошибка запроса');return j}
 function renderServers(data){
  const root=$('servers'),groups=data?.items||data?.Items||[];
- const isGroupType=it=>{const type=String(it.type||it.Type||'').toLowerCase(),tag=String(it.tag||it.Tag||'').toLowerCase();return ['selector','urltest','url-test','direct','block','dns'].includes(type)||['lowest','balance'].includes(tag)||(it.items||it.Items||[]).length>0};
+ const poolIndex=subscriptionPreviewData?.items||subscriptionPreviewData?.Items||[];
+ const poolLookup=new Map(poolIndex.flatMap(group=>(group.items||group.Items||[]).map(item=>[item.tag||item.Tag,item])));
+ const isGroupType=it=>{const type=String(it.type||it.Type||'').toLowerCase(),tag=String(it.tag||it.Tag||'').toLowerCase();return ['selector','urltest','url-test','balancer','loadbalance','direct','block','dns'].includes(type)||['lowest','balance'].includes(tag)||(it.items||it.Items||[]).length>0};
  const selectorGroups=groups.filter(g=>String(g.tag||g.Tag||'').toLowerCase()==='select');
  const sourceGroups=selectorGroups.length?selectorGroups:groups.filter(g=>!['lowest','balance'].includes(String(g.tag||g.Tag||'').toLowerCase()));
  const visibleGroups=sourceGroups.map(g=>({...g,items:(g.items||g.Items||[]).filter(it=>it.isVisible!==false&&it.is_visible!==false&&!isGroupType(it))})).filter(g=>(g.items||[]).length);
@@ -13,9 +15,9 @@ function renderServers(data){
   const group=g.tag||g.Tag||'Группа',selected=g.selected||g.Selected||'',items=g.items||g.Items||[];
   const visible=items;
   return '<section class="server-group"><div class="server-group-head"><strong>'+esc(group)+'</strong><div><small>'+visible.length+' серверов</small> <button class="ghost" data-test-group="'+esc(group)+'">Пинг</button></div></div><div class="server-list">'+visible.map(it=>{
-   const tag=it.tag||it.Tag||'',name=it.tagDisplay||it.tag_display||tag,delay=it.urlTestDelay??it.url_test_delay??0,active=selected?tag===selected:!!(it.isSelected||it.is_selected);
+   const tag=it.tag||it.Tag||'',poolItem=poolLookup.get(tag),name=poolItem?.tagDisplay||it.tagDisplay||it.tag_display||tag,delay=it.urlTestDelay??it.url_test_delay??0,active=selected?tag===selected:!!(it.isSelected||it.is_selected),sources=(poolItem?.sources||it.sources||[]).join(' · ');
    const kind=it.latencyType||'Core URL Test',latency=delay>=65000?'нет ответа':(delay>0?kind+' ≈'+Math.round(delay/2)+' мс (RTT/2)':(kind==='Core URL Test'?'не измерено':'—'));
-   return '<button class="server-option '+(active?'active':'')+'" data-group="'+esc(group)+'" data-outbound="'+esc(tag)+'"><span class="server-name">'+esc(name)+'</span><span class="server-meta">'+(active?'● ':'')+esc(latency)+'</span></button>';
+   return '<button class="server-option '+(active?'active':'')+'" data-group="'+esc(group)+'" data-outbound="'+esc(tag)+'"><span class="server-name">'+esc(name)+'</span><span class="server-meta">'+(active?'● ':'')+esc(latency)+(sources?' · '+esc(sources):'')+'</span></button>';
   }).join('')+'</div></section>';
  }).join('');
 }
@@ -186,10 +188,10 @@ async function saveSubscriptionValue(value,quiet=false){
 }
 function renderSubscriptionItems(items){
  const root=$('subscriptionList');if(!root)return;
- selectedSubscriptionUrl=items.find(item=>item.active)?.url||selectedSubscriptionUrl||'';
+ selectedSubscriptionUrl=items[0]?.url||selectedSubscriptionUrl||'';
  $('subscription').value='';
  if(!items.length){root.innerHTML='<p class="muted">Пока нет сохранённых подписок. Добавь первую ссылку выше.</p>';return}
- root.innerHTML=items.map(item=>'<div class="subscription-entry '+(item.active?'active':'')+'"><div class="subscription-entry-info"><b>'+esc(item.name||'Подписка')+'</b><small>'+(item.active?'● Активная подписка':'Сохранена')+' · '+esc(item.id)+'</small></div><div class="subscription-entry-actions"><button class="button button-quiet" data-use-sub="'+esc(item.id)+'" data-url="'+esc(item.url||'')+'">'+(item.active?'Выбрана':'Выбрать основной')+'</button><button class="button button-danger-quiet" data-delete-sub="'+esc(item.id)+'">Удалить</button></div></div>').join('');
+ root.innerHTML=items.map(item=>'<div class="subscription-entry"><div class="subscription-entry-info"><b>'+esc(item.name||'Подписка')+'</b><small>Источник общего пула · '+esc(item.id)+'</small></div><div class="subscription-entry-actions"><button class="button button-danger-quiet" data-delete-sub="'+esc(item.id)+'">Удалить</button></div></div>').join('');
 }
 async function refreshSubscriptionList(){
  const root=$('subscriptionList');if(!root)return;
@@ -201,7 +203,7 @@ async function refreshSubscriptionList(){
    if(!items.some(item=>item.id===pendingSavedSubscription.id))items.push(pendingSavedSubscription);
    else pendingSavedSubscription=null;
   }
-  selectedSubscriptionUrl=items.find(item=>item.active)?.url||'';
+  selectedSubscriptionUrl=items[0]?.url||'';
   renderSubscriptionItems(items);
  }catch(error){root.innerHTML='<p class="muted">Не удалось загрузить список подписок: '+esc(error.message)+'</p>'}
 }
