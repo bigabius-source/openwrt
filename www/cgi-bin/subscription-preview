@@ -12,7 +12,7 @@ case "$count" in ''|*[!0-9]*) count=0;; esac
 escape_json(){ printf '%s' "$1" | tr -d '\000-\010\013\014\016-\037\177' | sed 's/\\/\\\\/g; s/"/\\"/g; s/\r//g; s/\n/ /g'; }
 mkdir -p "$PERSIST_DIR" 2>/dev/null || true
 PING_CACHE="$PERSIST_DIR/subscription-ping-cache.txt"
-PING_TMP="$APP/subscription-ping-cache.tmp.$(date +%s)"
+PING_TMP="$(mktemp "$APP/subscription-ping-cache.tmp.XXXXXX" 2>/dev/null || printf '%s' "$APP/subscription-ping-cache.tmp.$(date +%s)")"
 [ ! -s "$PING_CACHE" ] || cp "$PING_CACHE" "$PING_TMP"
 [ -s "$PING_TMP" ] || : > "$PING_TMP"
 printf '{"items":[{"tag":"Сохранённая подписка","selected":"","items":['
@@ -31,7 +31,7 @@ while [ "$i" -lt "$count" ]; do
  if [ "${QUERY_STRING:-}" = "ping=1" ]; then
   delay=65000
   if command -v ping >/dev/null 2>&1; then
-    ping_out="$(ping -c 1 -W 2 "$host" 2>/dev/null || true)"
+    ping_out="$(ping -c 1 -W 1 "$host" 2>/dev/null || true)"
     measured="$(printf '%s\n' "$ping_out" | sed -n 's/.*time[=<]\([0-9][0-9.]*\).*/\1/p' | head -n 1 | awk '{printf "%d", $1+0.5}')"
     case "$measured" in ''|*[!0-9]*) measured="";; esac
     [ -z "$measured" ] || delay="$measured"
