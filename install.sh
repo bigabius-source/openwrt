@@ -52,7 +52,7 @@ command -v sha256sum >/dev/null 2>&1 || die "Не найдена sha256sum."
 # Preserve only the user's subscription source and validated profile cache
 # across the clean runtime reset. Everything else in the old app directory is removed.
 PRESERVE_DIR="/tmp/.sulfat-reinstall-preserve"
-rm -rf "$PRESERVE_DIR"
+# Keep a previous preservation snapshot if an earlier install attempt failed.
 mkdir -p "$PRESERVE_DIR"
 chmod 0700 "$PRESERVE_DIR"
 if [ -d "$APP_DIR" ]; then
