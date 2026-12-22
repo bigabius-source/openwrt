@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">Sulfat Router</title>
+  <desc id="desc">A geometric letter S inside a rounded square, representing a secure network path.</desc>
+  <defs>
+    <linearGradient id="g" x1="24" y1="20" x2="232" y2="236" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9B8CFF"/>
+      <stop offset="1" stop-color="#5B4BC4"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="58" fill="#17152A"/>
+  <path d="M177 72c-12-13-29-20-50-20-38 0-64 20-64 51 0 28 20 41 62 50 29 6 39 12 39 24 0 13-13 22-34 22-22 0-42-9-57-26l-27 29c19 23 48 36 83 36 42 0 71-21 71-55 0-29-19-44-63-53-27-6-38-11-38-22 0-10 11-18 28-18 16 0 30 6 41 17z" fill="url(#g)"/>
+  <path d="M183 183h24v24h-24z" rx="6" fill="#B9AEFF"/>
+</svg>
