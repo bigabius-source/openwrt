@@ -10,7 +10,10 @@ case "$body" in action=1\&id=*) id="${body#action=1\&id=}";; action=1) id="";; *
 # do not expose custom X-* headers to CGI, even when the browser sends them.
 # Keep the strict same-origin check as the CSRF protection.
 case "${HTTP_ORIGIN:-}" in "http://${HTTP_HOST:-}"|"https://${HTTP_HOST:-}") ;; *) echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0;; esac
-case "$id" in ''|*[!0-9]*) [ -z "$id" ] || { echo '{"error":"Некорректный идентификатор подписки."}'; exit 0; };; esac
+if [ -n "$id" ]; then
+  case "$id" in *[!0-9a-fA-F]*) echo '{"error":"Некорректный идентификатор подписки."}'; exit 0;; esac
+  [ "${#id}" -eq 16 ] || { echo '{"error":"Некорректный идентификатор подписки."}'; exit 0; }
+fi
 active="$(cat "$PERSIST_DIR/active-id.txt" 2>/dev/null || true)"
 if [ -z "$id" ]; then
   target="$active"
