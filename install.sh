@@ -132,7 +132,7 @@ say "Очищаю старые временные настройки и подп
 rm -f "$APP_DIR/access.txt" "$APP_DIR/httpd.conf" "$APP_DIR"/*.pid "$APP_DIR"/subscription*.txt "$APP_DIR"/settings*.json "$APP_DIR"/config*.json "$APP_DIR"/*.log "$APP_DIR"/router.mode "$APP_DIR"/router.tun "$APP_DIR"/tun.before
 rm -rf "$APP_DIR/work" "$APP_DIR/data"; mkdir -p "$APP_DIR/work" "$APP_DIR/data"
 # Restore the persistent URL and already parsed profile after the clean runtime reset.
-for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
+for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt subscription.txt settings.json subscription-parsed.json; do
   [ ! -s "$PERSIST_DIR/$f" ] || cp "$PERSIST_DIR/$f" "$APP_DIR/$f"
 done
 chmod 0600 "$APP_DIR"/subscription-* 2>/dev/null || true
