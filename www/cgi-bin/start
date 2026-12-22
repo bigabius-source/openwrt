@@ -154,7 +154,7 @@ fi
 # not proof that Core failed: never kill a live process just because the
 # bridge did not report STARTED within this short CGI wait window.
 if kill -0 "$newpid" 2>/dev/null && [ -r "/proc/$newpid/cmdline" ]; then
-  cmd="$(tr '\\000' ' ' < "/proc/$newpid/cmdline" 2>/dev/null)"
+  cmd="$(tr '\000' ' ' < "/proc/$newpid/cmdline" 2>/dev/null)"
   case "$cmd" in
     *hiddify-core*run*)
       echo '{"ok":true,"validated":true,"api_ready":false,"process_alive":true,"message":"Процесс Core запущен, но API ещё не подтвердил готовность. Core оставлен работать; проверь состояние и core.log."}'
