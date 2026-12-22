@@ -12,15 +12,16 @@ case "$id" in ''|*[!0-9]*) [ -z "$id" ] || { echo '{"error":"Некоррект�
 active="$(cat "$PERSIST_DIR/active-id.txt" 2>/dev/null || true)"
 if [ -z "$id" ]; then
   target="$active"
-  rm -rf "$PERSIST_DIR/catalog"
 else
   target="$id"
-  rm -rf "$PERSIST_DIR/catalog/$id"
 fi
 if [ -z "$target" ] || [ "$target" != "$active" ]; then
+  [ -z "$id" ] || rm -rf "$PERSIST_DIR/catalog/$id"
+  [ -n "$id" ] || rm -rf "$PERSIST_DIR/catalog"
   echo '{"ok":true,"deleted":true,"message":"Подписка удалена из списка."}'
   exit 0
 fi
+[ ! -s "$APP/router.mode" ] || { echo '{"error":"Сначала выключи прозрачную маршрутизацию, затем удаляй активную подписку."}'; exit 0; }
 stop_out="$(SULFAT_INTERNAL_ACTION=1 REQUEST_METHOD=POST CONTENT_LENGTH=8 HTTP_X_SULFAT_ACTION=1 sh "$APP/www/cgi-bin/stop" 2>&1 <<'EOF'
 action=1
 EOF
@@ -29,6 +30,7 @@ if printf '%s' "$stop_out" | grep -q '"error"'; then
   echo '{"error":"Не удалось остановить Core; активная подписка не переключена."}'
   exit 0
 fi
+if [ -z "$id" ]; then rm -rf "$PERSIST_DIR/catalog"; else rm -rf "$PERSIST_DIR/catalog/$id"; fi
 next=""
 for dir in "$PERSIST_DIR"/catalog/*; do
   [ -s "$dir/source.txt" ] || continue
