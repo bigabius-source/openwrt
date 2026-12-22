@@ -108,6 +108,7 @@ if [ -d "$APP_DIR" ]; then
   stop_managed "$APP_DIR/router-watchdog.pid" "$APP_DIR/router-runtime.sh"
   stop_managed "$APP_DIR/core.pid" "$APP_DIR/hiddify-core"
   stop_managed "$APP_DIR/grpcweb.pid" "$APP_DIR/hiddify-core"
+  stop_managed "$APP_DIR/log-cap.pid" "$APP_DIR/log-cap.sh"
   stop_managed "$APP_DIR/httpd.pid" "$APP_DIR/www"
   stop_managed "$APP_DIR/subscription-httpd.pid" "$APP_DIR/www"
   if [ -x "$APP_DIR/router-runtime.sh" ]; then
