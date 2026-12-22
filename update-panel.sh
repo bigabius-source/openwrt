@@ -19,7 +19,7 @@ wget -q -O "$STAGE/cgi-bin/start" "$RAW/www/cgi-bin/start" || { echo "Download f
 [ -s "$STAGE/cgi-bin/start" ] || { echo "Empty file: start"; exit 1; }
 wget -q -O "$STAGE/cgi-bin/save-subscription" "$RAW/www/cgi-bin/save-subscription" || { echo "Download failed: save-subscription"; exit 1; }
 [ -s "$STAGE/cgi-bin/save-subscription" ] || { echo "Empty file: save-subscription"; exit 1; }
-for file in subscription subscription-list subscription-select subscription-preview delete-subscription save-subscription router-mode; do
+for file in subscription subscription-list subscription-select subscription-preview delete-subscription save-subscription router-mode connection-mode; do
   wget -q -O "$STAGE/cgi-bin/$file" "$RAW/www/cgi-bin/$file" || { echo "Download failed: $file"; exit 1; }
   [ -s "$STAGE/cgi-bin/$file" ] || { echo "Empty file: $file"; exit 1; }
 done
@@ -30,5 +30,5 @@ chmod 0755 "$STAGE/cgi-bin/panel-settings" "$STAGE/cgi-bin/start" "$STAGE/cgi-bi
 for file in index.html style.css app.js diagnostics.js; do mv "$STAGE/$file" "$APP/www/$file"; done
 mv "$STAGE/cgi-bin/panel-settings" "$APP/www/cgi-bin/panel-settings"
 mv "$STAGE/cgi-bin/start" "$APP/www/cgi-bin/start"
-for file in subscription subscription-list subscription-select subscription-preview delete-subscription save-subscription router-mode; do mv "$STAGE/cgi-bin/$file" "$APP/www/cgi-bin/$file"; done
+for file in subscription subscription-list subscription-select subscription-preview delete-subscription save-subscription router-mode connection-mode; do mv "$STAGE/cgi-bin/$file" "$APP/www/cgi-bin/$file"; done
 echo "Sulfat panel and start handler updated. The running Core, subscription, settings, credentials, logs and router networking were not changed."
