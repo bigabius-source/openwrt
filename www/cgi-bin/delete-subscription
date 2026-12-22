@@ -34,7 +34,7 @@ STOP_ACTION
   fi
   [ -z "$id" ] || rm -rf "$PERSIST_DIR/catalog/$id"
   [ -n "$id" ] || rm -rf "$PERSIST_DIR/catalog"
-  if ! sh "$APP/server-pool.sh" >/dev/null 2>&1; then
+  if ! SULFAT_PERSIST_DIR="$PERSIST_DIR" sh "$APP/server-pool.sh" >/dev/null 2>&1; then
     echo '{"error":"Источник удалён, но общий пул не удалось пересобрать. Проверь server-pool.log."}'
     exit 0
   fi
