@@ -21,10 +21,19 @@ function withCachedPing(data){
  const cached=subscriptionPreviewData?.items||subscriptionPreviewData?.Items||[];
  const live=data?.items||data?.Items||[];
  if(!cached.length||!live.length)return data;
- const delays=new Map();
- cached.forEach(group=>(group.items||group.Items||[]).forEach(item=>{const tag=item.tag||item.Tag,delay=item.urlTestDelay??item.url_test_delay;if(tag&&Number(delay)>0)delays.set(tag,Number(delay));}));
+ const measurements=new Map();
+ cached.forEach(group=>(group.items||group.Items||[]).forEach(item=>{
+  const tag=item.tag||item.Tag,delay=Number(item.urlTestDelay??item.url_test_delay??0);
+  if(tag&&delay>0)measurements.set(tag,{delay,type:item.latencyType||'TCP'});
+ }));
  const key=Array.isArray(data.items)?'items':'Items';
- return {...data,[key]:live.map(group=>{const listKey=Array.isArray(group.items)?'items':'Items';return {...group,[listKey]:(group.items||group.Items||[]).map(item=>{const tag=item.tag||item.Tag;return delays.has(tag)?{...item,urlTestDelay:delays.get(tag),latencyType:(cached.find(g=>(g.items||g.Items||[]).some(x=>(x.tag||x.Tag)===tag))?.items||[]).find(x=>(x.tag||x.Tag)===tag)?.latencyType||'TCP'}:item;})};})};
+ return {...data,[key]:live.map(group=>{
+  const listKey=Array.isArray(group.items)?'items':'Items';
+  return {...group,[listKey]:(group.items||group.Items||[]).map(item=>{
+   const cachedValue=measurements.get(item.tag||item.Tag);
+   return cachedValue?{...item,urlTestDelay:cachedValue.delay,latencyType:cachedValue.type}:item;
+  })};
+ })};
 }
 async function refreshSubscriptionPreview(){
  const root=$('servers'),generation=++subscriptionPreviewGeneration;
