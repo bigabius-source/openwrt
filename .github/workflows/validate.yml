@@ -46,7 +46,8 @@ jobs:
           grep -Fq 'Core URL Test' www/cgi-bin/subscription-preview
           grep -Fq 'urltest' www/app.js
           grep -Fq 'connectionMode' www/app.js
-          grep -Fq 'experimental' www/app.js
+          grep -Fq 'url-test-interval' www/app.js
+          grep -Fq 'balancer-strategy' www/app.js
           grep -Fq 'connection-policy' www/cgi-bin/connection-mode
           grep -Fq 'cgi-bin/connection-mode' install.sh
           grep -Fq 'renderSubscriptionItems' www/app.js
