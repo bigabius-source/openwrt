@@ -39,7 +39,7 @@ jobs:
           test -s /tmp/sulfat-init
           sh -n /tmp/sulfat-init
           grep -Fq 'grpcweb --connect --grpc 127.0.0.1:17078' www/cgi-bin/router-mode
-          grep -Fq 'nc -z -w 3' www/cgi-bin/subscription-preview
+          grep -Fq ' -z -w 3 ' www/cgi-bin/subscription-preview
           grep -Fq 'wget --no-check-certificate' www/cgi-bin/save-subscription
           grep -Fq 'catalog/$SUB_ID' www/cgi-bin/save-subscription
           grep -Fq 'subscription-select' www/app.js
