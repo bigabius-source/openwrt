@@ -33,6 +33,8 @@ jobs:
           sh -n www/cgi-bin/delete-subscription
           sh -n www/cgi-bin/panel-settings
           sh -n www/cgi-bin/connection-mode
+          sh -n www/cgi-bin/system-update
+          sh -n www/cgi-bin/remove-sulfat
           sh -n tests/cgi-smoke.sh
           ! grep -q 'sleep 20' www/cgi-bin/start
           ! grep -q 'AUTH_USER=sulfat' install.sh
@@ -57,6 +59,9 @@ jobs:
           grep -Fq 'catalog/$SUB_ID' www/cgi-bin/save-subscription
           grep -Fq 'subscription-select' www/app.js
           grep -Fq 'data-delete-sub' www/app.js
+          grep -Fq 'system-update' install.sh
+          grep -Fq 'remove-sulfat' install.sh
+          ! grep -q 'uci.*network' www/cgi-bin/remove-sulfat
           ! grep -q 'cksum' install.sh www/cgi-bin/save-subscription www/cgi-bin/subscription-list
       - name: Verify persistent subscription catalog migration
         run: |
