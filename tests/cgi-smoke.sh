@@ -7,6 +7,12 @@ mkdir -p "$APP/work"
 cat > "$APP/hiddify-core" <<'EOF'
 #!/bin/sh
 case " $* " in
+  *" grpcweb "*)
+    sleep 20 &
+    child=$!
+    trap 'kill "$child" 2>/dev/null || true; wait "$child" 2>/dev/null || true; exit 0' TERM INT
+    wait "$child"
+    ;;
   *" parse "*)
     printf '%s\n' "$@" > /tmp/sulfat-router/parse-args.txt
     parse_input="$2"
@@ -69,6 +75,11 @@ case "$args" in
 esac
 EOF
 chmod 0755 "$APP/fakebin/wget"
+cat > "$APP/fakebin/netstat" <<'EOF'
+#!/bin/sh
+echo 'tcp 0 0 127.0.0.1:17078 0.0.0.0:* LISTEN'
+EOF
+chmod 0755 "$APP/fakebin/netstat"
 cat > "$APP/fakebin/sleep" <<'EOF'
 #!/bin/sh
 # Keep production's 20-second wait in the code, but don't waste CI time waiting.
@@ -158,6 +169,8 @@ grep -q -- '--post-data={"groupTag":"select","outboundTag":"Node"}' "$APP/wget-a
 printf 'action=1' | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 CONTENT_LENGTH=8 sh "$ROOT/www/cgi-bin/stop" > /tmp/sulfat-stop-response.txt
 grep -q '"ok":true' /tmp/sulfat-stop-response.txt
 [ ! -e "$APP/core.pid" ]
+BRIDGE_PID="$(cat "$APP/grpcweb.pid" 2>/dev/null || true)"
+case "$BRIDGE_PID" in ''|*[!0-9]*) ;; *) kill "$BRIDGE_PID" 2>/dev/null || true;; esac
 grep -q "SIGINT requested" "$APP/stop-api.log"
 sh "$ROOT/www/cgi-bin/router-check" | sed '1,3d' > /tmp/sulfat-router-check.json
 python3 - <<'PY'
