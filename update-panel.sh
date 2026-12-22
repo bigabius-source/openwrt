@@ -18,6 +18,7 @@ wget -q -O "$STAGE/cgi-bin/panel-settings" "$RAW/www/cgi-bin/panel-settings" || 
 wget -q -O "$STAGE/cgi-bin/start" "$RAW/www/cgi-bin/start" || { echo "Download failed: start"; exit 1; }
 [ -s "$STAGE/cgi-bin/start" ] || { echo "Empty file: start"; exit 1; }
 grep -q "sleep 20" "$STAGE/cgi-bin/start" || { echo "Updated start script is missing the 20-second subscription wait"; exit 1; }
+grep -q "grpcweb can retain a failed connection if it was started before Core" "$STAGE/cgi-bin/start" || { echo "Updated start script is missing the Core API bridge reconnect fix"; exit 1; }
 chmod 0644 "$STAGE/index.html" "$STAGE/style.css" "$STAGE/app.js" "$STAGE/diagnostics.js"
 chmod 0755 "$STAGE/cgi-bin/panel-settings" "$STAGE/cgi-bin/start"
 for file in index.html style.css app.js diagnostics.js; do mv "$STAGE/$file" "$APP/www/$file"; done
