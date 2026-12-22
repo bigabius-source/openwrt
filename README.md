@@ -21,7 +21,7 @@ Sulfat Router is an independent web application for managing proxy connectivity 
 
 Sulfat uses the **official [Hiddify Core](https://github.com/hiddify/hiddify-core)** as its proxy engine. The application and its interface are developed independently.
 
-> **Project status:** experimental. The proxy panel and Core integration are under active development. Transparent router mode has not yet completed end-to-end validation on the target OpenWrt device. Do not treat this build as a production-ready, guaranteed LAN-wide VPN gateway.
+> **Project status:** experimental. The proxy panel and Core integration are under active development. Transparent router mode has been tested on the target OpenWrt device. Do not treat this build as a production-ready, guaranteed LAN-wide VPN gateway.
 
 ## What it aims to provide
 
