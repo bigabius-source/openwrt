@@ -151,11 +151,19 @@ if [ -s "$APP/core.pid" ]; then
   esac
 fi
 
-if [ -s "$APP/subscription-source.txt" ]; then
-  CONFIG_ARG="http://127.0.0.1:18089/cgi-bin/subscription"
-else
-  CONFIG_ARG="$APP/subscription.txt"
+if ! sh "$APP/server-pool.sh" >> "$APP/router-mode.log" 2>&1; then
+  json_error "Не удалось собрать общий пул серверов."
+  exit 0
 fi
+if ! jq -e '.outbounds|length>0' "$APP/server-pool.json" >/dev/null 2>&1; then
+  json_error "В сохранённых подписках нет серверов для подключения."
+  exit 0
+fi
+if ! "$APP/hiddify-core" build -c "$APP/server-pool.json" -d "$APP/settings.json" -o "$APP/config-router-check.json" >> "$APP/router-mode.log" 2>&1; then
+  json_error "Hiddify Core не принял общий пул серверов. Прозрачный режим не запущен."
+  exit 0
+fi
+CONFIG_ARG="$APP/server-pool.json"
 # Record existing TUN interfaces so the firewall rules attach only to the new Core interface.
 : > "$APP/tun.before"
 for entry in /sys/class/net/*/tun_flags; do
