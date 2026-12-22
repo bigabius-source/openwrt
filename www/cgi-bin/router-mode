@@ -81,10 +81,9 @@ disable_router() {
 if [ "$action" = disable ]; then
   disable_router
   mkdir -p /etc/sulfat
-  rm -f /etc/sulfat/router-mode.enabled
   printf 'disabled\\n' > /etc/sulfat/router-mode.disabled
   chmod 0600 /etc/sulfat/router-mode.disabled
-  echo '{"ok":true,"router_mode":false,"persistent":false}'
+  echo '{"ok":true,"router_mode":false,"persistent_mode":true,"temporarily_disabled":true}'
   exit 0
 fi
 mkdir -p /etc/sulfat
