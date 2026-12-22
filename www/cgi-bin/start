@@ -183,7 +183,14 @@ case "$subscription" in http://*|https://*) ;; *) rm -f "$PERSIST_DIR"/subscript
 for f in subscription.txt settings.json subscription-parsed.json subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
   if [ -s "$APP/$f" ]; then cp "$APP/$f" "$PERSIST_DIR/$f.tmp" && mv "$PERSIST_DIR/$f.tmp" "$PERSIST_DIR/$f" || { echo '{"error":"Не удалось сохранить профиль на постоянный диск."}'; exit 0; }; fi
 done
-chmod 0600 "$PERSIST_DIR"/* 2>/dev/null || true
+for stored in "$PERSIST_DIR"/*; do [ ! -f "$stored" ] || chmod 0600 "$stored"; done
+if [ -d "$PERSIST_DIR/catalog" ]; then
+  chmod 0700 "$PERSIST_DIR/catalog"
+  for catalog_entry in "$PERSIST_DIR"/catalog/*; do
+    [ ! -d "$catalog_entry" ] || chmod 0700 "$catalog_entry"
+    for stored in "$catalog_entry"/*; do [ ! -f "$stored" ] || chmod 0600 "$stored"; done
+  done
+fi
 
 if [ "$OLD_RUNNING" -eq 1 ]; then
   wget -qO- -T 5 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop >/dev/null 2>&1 || true
