@@ -6,8 +6,10 @@ printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store
 len="${CONTENT_LENGTH:-0}"; case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный запрос"}'; exit 0;; esac
 body="$(dd bs=1 count="$len" 2>/dev/null)"
 case "$body" in action=1\&id=*) id="${body#action=1\&id=}";; action=1) id="";; *) echo '{"error":"Некорректный запрос"}'; exit 0;; esac
-[ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Нет маркера защищённого действия"}'; exit 0; }
-[ -n "${HTTP_ORIGIN:-}" ] && [ "$HTTP_ORIGIN" = "http://${HTTP_HOST:-}" ] || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }
+# The explicit action=1 field is the request marker. Some OpenWrt/uhttpd builds
+# do not expose custom X-* headers to CGI, even when the browser sends them.
+# Keep the strict same-origin check as the CSRF protection.
+case "${HTTP_ORIGIN:-}" in "http://${HTTP_HOST:-}"|"https://${HTTP_HOST:-}") ;; *) echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0;; esac
 case "$id" in ''|*[!0-9]*) [ -z "$id" ] || { echo '{"error":"Некорректный идентификатор подписки."}'; exit 0; };; esac
 active="$(cat "$PERSIST_DIR/active-id.txt" 2>/dev/null || true)"
 if [ -z "$id" ]; then
