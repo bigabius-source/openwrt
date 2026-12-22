@@ -26,6 +26,7 @@ jobs:
           sh -n www/cgi-bin/router-check
           sh -n www/cgi-bin/router-mode
           sh -n www/cgi-bin/subscription-info
+          sh -n www/cgi-bin/subscription-preview
           sh -n www/cgi-bin/panel-settings
           sh -n tests/cgi-smoke.sh
           ! grep -q 'sleep 20' www/cgi-bin/start
