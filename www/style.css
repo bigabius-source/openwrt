@@ -140,3 +140,25 @@ pre{max-height:460px;overflow:auto;margin:17px 0 0;padding:15px;border:1px solid
 .connection-pill.degraded i{background:var(--amber);box-shadow:0 0 10px #e7b66d88}
 
 .connection-pill.offline i{background:var(--red);box-shadow:0 0 10px #e58d9188}
+
+/* Main-screen one-tap connection control */
+.slogan{font-weight:700;letter-spacing:.02em;color:var(--text);margin-top:8px}
+.quick-connect-wrap{display:flex;justify-content:center;align-items:center;padding:24px 0 30px}
+.quick-connect{appearance:none;border:0;background:transparent;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:12px;cursor:pointer;font:inherit;font-weight:700}
+.quick-connect-ring{width:132px;height:132px;border-radius:50%;display:grid;place-items:center;border:2px solid rgba(176,145,255,.65);background:radial-gradient(circle at 35% 25%,rgba(176,145,255,.2),rgba(15,17,28,.96) 68%);box-shadow:0 0 0 8px rgba(176,145,255,.06),0 0 34px rgba(153,119,255,.2);transition:transform .2s,box-shadow .2s,border-color .2s}
+.quick-connect:hover .quick-connect-ring{transform:scale(1.035);box-shadow:0 0 0 10px rgba(176,145,255,.08),0 0 44px rgba(153,119,255,.3)}
+.quick-connect-logo{width:92px;height:92px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(255,255,255,.13);background:linear-gradient(145deg,#29223e,#151521);color:#c9b3ff;font-size:58px;font-weight:800;line-height:1;text-shadow:0 0 22px rgba(176,145,255,.38)}
+.quick-connect.connected .quick-connect-ring{border-color:rgba(89,218,164,.8);box-shadow:0 0 0 8px rgba(89,218,164,.07),0 0 36px rgba(89,218,164,.2)}
+.quick-connect.connected .quick-connect-logo{color:#8be5bd}
+.quick-connect:disabled{opacity:.6;cursor:wait}
+.subscription-list-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:20px 0 10px}
+.subscription-list-heading h3{font-size:15px;margin:0}
+.subscription-list{display:grid;gap:8px}
+.subscription-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:13px;background:rgba(255,255,255,.025)}
+.subscription-entry.active{border-color:rgba(157,128,236,.65);background:rgba(157,128,236,.07)}
+.subscription-entry-info{min-width:0;display:flex;flex-direction:column;gap:4px}
+.subscription-entry-info b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.subscription-entry-info small{color:var(--muted)}
+.subscription-entry-actions{display:flex;gap:8px;flex-shrink:0}
+.subscription-entry-actions button{white-space:nowrap}
+@media(max-width:640px){.quick-connect-ring{width:116px;height:116px}.quick-connect-logo{width:80px;height:80px;font-size:50px}.subscription-entry{align-items:flex-start;flex-direction:column}.subscription-entry-actions{width:100%}.subscription-entry-actions button{flex:1}.subscription-list-heading{align-items:flex-start;flex-direction:column}}
