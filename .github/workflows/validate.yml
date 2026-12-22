@@ -35,6 +35,9 @@ jobs:
           sh -n www/cgi-bin/connection-mode
           sh -n www/cgi-bin/system-update
           sh -n www/cgi-bin/remove-sulfat
+          sh -n www/cgi-bin/server-pool
+          sh -n server-pool.sh
+          sh -n tests/server-pool-smoke.sh
           sh -n tests/cgi-smoke.sh
           ! grep -q 'sleep 20' www/cgi-bin/start
           ! grep -q 'AUTH_USER=sulfat' install.sh
@@ -94,6 +97,8 @@ jobs:
           assert "second line" in status.get("logs", "")
           print("Status CGI JSON escaping verified.")
           PY
+      - name: Test shared server pool deduplication and deletion safety
+        run: sh tests/server-pool-smoke.sh
       - name: Test runtime-only router firewall helpers
         run: sh tests/router-runtime-smoke.sh
       - name: Check panel JavaScript and structure
