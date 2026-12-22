@@ -9,6 +9,8 @@ mkdir -p "$STAGE/cgi-bin"
 cleanup() { rm -rf "$STAGE"; }
 trap cleanup EXIT
 trap 'cleanup; exit 1' HUP INT TERM
+wget -q -O "$STAGE/server-pool.sh" "$RAW/server-pool.sh" || { echo "Download failed: server-pool.sh"; exit 1; }
+[ -s "$STAGE/server-pool.sh" ] || { echo "Empty file: server-pool.sh"; exit 1; }
 for file in index.html style.css app.js diagnostics.js; do
   wget -q -O "$STAGE/$file" "$RAW/www/$file" || { echo "Download failed: $file"; exit 1; }
   [ -s "$STAGE/$file" ] || { echo "Empty file: $file"; exit 1; }
@@ -26,7 +28,9 @@ done
 ! grep -q "sleep 20" "$STAGE/cgi-bin/start" || { echo "Updated start script still has the old 20-second wait"; exit 1; }
 grep -q "grpcweb can retain a failed connection if it was started before Core" "$STAGE/cgi-bin/start" || { echo "Updated start script is missing the Core API bridge reconnect fix"; exit 1; }
 chmod 0644 "$STAGE/index.html" "$STAGE/style.css" "$STAGE/app.js" "$STAGE/diagnostics.js"
+chmod 0755 "$STAGE/server-pool.sh"
 chmod 0755 "$STAGE/cgi-bin/panel-settings" "$STAGE/cgi-bin/start" "$STAGE/cgi-bin/"*
+mv "$STAGE/server-pool.sh" "$APP/server-pool.sh"
 for file in index.html style.css app.js diagnostics.js; do mv "$STAGE/$file" "$APP/www/$file"; done
 mv "$STAGE/cgi-bin/panel-settings" "$APP/www/cgi-bin/panel-settings"
 mv "$STAGE/cgi-bin/start" "$APP/www/cgi-bin/start"
