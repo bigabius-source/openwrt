@@ -184,18 +184,30 @@ STOP=10
 start() {
   [ -s /etc/sulfat/router-mode.enabled ] || return 0
   (
-    sleep 20
+    echo "[$(date)] Sulfat transparent mode boot restore started"
+    sleep 25
+    if [ ! -x /tmp/sulfat-router/hiddify-core ]; then
+      n=0
+      while [ "$n" -lt 5 ] && [ ! -x /tmp/sulfat-router/hiddify-core ]; do
+        wget -q -T 25 -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh || true
+        if [ -s /tmp/sulfat-router-install.sh ]; then sh /tmp/sulfat-router-install.sh || true; fi
+        n=$((n+1)); sleep 15
+      done
+    fi
     n=0
-    while [ ! -x /tmp/sulfat-router/hiddify-core ] && [ "$n" -lt 5 ]; do
-      wget -q -T 20 -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh || true
-      if [ -s /tmp/sulfat-router-install.sh ]; then sh /tmp/sulfat-router-install.sh && break; fi
-      n=$((n+1)); sleep 15
-    done
-    if [ -x /tmp/sulfat-router/hiddify-core ] && [ -s /etc/sulfat/router-mode.enabled ]; then
-      QUERY_STRING=action=enable REQUEST_METHOD=POST CONTENT_LENGTH=8 SULFAT_INTERNAL_ACTION=1 sh /tmp/sulfat-router/www/cgi-bin/router-mode <<'ACTION'
+    while [ "$n" -lt 5 ] && [ -s /etc/sulfat/router-mode.enabled ]; do
+      if wget -qO- -T 4 http://127.0.0.1:8088/cgi-bin/router-mode?action=status 2>/dev/null | grep -q '"router_mode":true'; then
+        echo "[$(date)] Transparent mode already restored"
+        exit 0
+      fi
+      if [ -x /tmp/sulfat-router/www/cgi-bin/router-mode ]; then
+        QUERY_STRING=action=enable REQUEST_METHOD=POST CONTENT_LENGTH=8 SULFAT_INTERNAL_ACTION=1 sh /tmp/sulfat-router/www/cgi-bin/router-mode <<'ACTION'
 action=1
 ACTION
-    fi
+      fi
+      n=$((n+1)); sleep 12
+    done
+    echo "[$(date)] ERROR: transparent mode restore failed"
   ) >> /etc/sulfat/boot.log 2>&1 &
 }
 SULFAT_INIT
