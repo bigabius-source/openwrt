@@ -220,7 +220,7 @@ $('subscriptionList').addEventListener('click',async event=>{
  }catch(e){toast(e.message)}}
  if(del){const id=del.dataset.deleteSub;if(!confirm('Удалить эту подписку? Остальные подписки останутся.'))return;
   if(pendingSavedSubscription?.id===id)pendingSavedSubscription=null;
-  try{const r=await fetch('/cgi-bin/delete-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&id='+encodeURIComponent(id),credentials:'same-origin'});const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Не удалось удалить подписку');toast(d.message||'Подписка удалена');await refreshSubscriptionList();await refreshSubscriptionPreview();const list=await (await fetch('/cgi-bin/subscription-list',{cache:'no-store'})).json();selectedSubscriptionUrl=list.items?.find(x=>x.active)?.url||'';$('subscription').value='';refresh();}catch(e){toast(e.message)}
+  try{const r=await fetch('/cgi-bin/delete-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&id='+encodeURIComponent(id),credentials:'same-origin'});const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Не удалось удалить подписку');toast(d.message||'Подписка удалена');await refreshSubscriptionList();await refreshSubscriptionPreview();const list=await (await fetch('/cgi-bin/subscription-list',{cache:'no-store'})).json();selectedSubscriptionUrl=list.items?.[0]?.url||'';$('subscription').value='';refresh();}catch(e){toast(e.message)}
  }
 });
 async function connectNow(){
