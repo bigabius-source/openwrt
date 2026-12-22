@@ -48,6 +48,7 @@ if [ -n "$next" ]; then
   cp "$next/source.txt" "$APP/subscription.txt"
   cp "$next/source.txt" "$PERSIST_DIR/subscription.txt"
   printf '%s\n' "$next_id" > "$PERSIST_DIR/active-id.txt"
+  for stored in "$PERSIST_DIR"/subscription-* "$PERSIST_DIR/subscription.txt" "$PERSIST_DIR/active-id.txt"; do [ ! -f "$stored" ] || chmod 0600 "$stored"; done
   echo '{"ok":true,"deleted":true,"next_active":true,"message":"Подписка удалена. Выбрана следующая; нажми «Подключить» для запуска."}'
 else
   rm -f "$PERSIST_DIR/active-id.txt" "$PERSIST_DIR"/subscription-source.txt "$PERSIST_DIR"/subscription-cache.txt "$PERSIST_DIR"/subscription-cache-parsed.json "$PERSIST_DIR"/subscription-cache-time.txt "$PERSIST_DIR"/subscription-prefetch* "$PERSIST_DIR"/subscription.txt "$PERSIST_DIR"/subscription-parsed.json
