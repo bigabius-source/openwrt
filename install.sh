@@ -196,7 +196,7 @@ start() {
     fi
     n=0
     while [ "$n" -lt 5 ] && [ -s /etc/sulfat/router-mode.enabled ]; do
-      if wget -qO- -T 4 http://127.0.0.1:8088/cgi-bin/router-mode?action=status 2>/dev/null | grep -q '"router_mode":true'; then
+      if QUERY_STRING=action=status sh /tmp/sulfat-router/www/cgi-bin/router-mode 2>/dev/null | grep -q '"router_mode":true'; then
         echo "[$(date)] Transparent mode already restored"
         exit 0
       fi
