@@ -275,11 +275,10 @@ if [ "$OLD_RUNNING" -eq 1 ] && [ "$OLD_CONFIG_BACKED_UP" -eq 1 ]; then
   mv "$APP/settings.previous.json" "$APP/settings.json"
   if [ -s "$APP/subscription-source.previous.txt" ]; then
     mv "$APP/subscription-source.previous.txt" "$APP/subscription-source.txt"
-    RESTORE_ARG="http://127.0.0.1:18089/cgi-bin/subscription"
   else
     rm -f "$APP/subscription-source.txt" "$APP/subscription-source.previous.txt"
-    RESTORE_ARG="$APP/subscription.txt"
   fi
+  RESTORE_ARG="http://127.0.0.1:18089/cgi-bin/server-pool"
   "$APP/hiddify-core" -D "$APP/work" run -c "$RESTORE_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 >> "$APP/core.log" 2>&1 &
   restorepid=$!
   echo "$restorepid" > "$APP/core.pid"
