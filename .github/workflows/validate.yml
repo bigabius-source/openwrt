@@ -24,6 +24,8 @@ jobs:
           sh -n www/cgi-bin/log
           sh -n www/cgi-bin/subscription
           sh -n www/cgi-bin/save-subscription
+          sh -n www/cgi-bin/save-settings
+          sh -n tests/save-settings-smoke.sh
           sh -n www/cgi-bin/router-check
           sh -n www/cgi-bin/router-mode
           sh -n www/cgi-bin/subscription-info
@@ -71,6 +73,8 @@ jobs:
           grep -Fq 'connection-policy' www/cgi-bin/connection-mode
           grep -Fq 'cgi-bin/connection-mode' install.sh
           grep -Fq 'renderSubscriptionItems' www/app.js
+          grep -Fq 'data-rule-import' www/index.html
+          grep -Fq 'importRuleList' www/app.js
           grep -Fq 'persistent_mode' www/cgi-bin/router-mode
           grep -Fq 'selectedSubscriptionUrl' www/app.js
           grep -Fq 'wget --no-check-certificate' www/cgi-bin/save-subscription
@@ -115,6 +119,8 @@ jobs:
         run: sh tests/server-pool-smoke.sh
       - name: Test runtime-only router firewall helpers
         run: sh tests/router-runtime-smoke.sh
+      - name: Test protected settings save marker
+        run: sh tests/save-settings-smoke.sh
       - name: Check panel JavaScript and structure
         run: |
           node --check www/app.js

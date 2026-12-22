@@ -214,3 +214,8 @@ pre{max-height:460px;overflow:auto;margin:17px 0 0;padding:15px;border:1px solid
 .rule-add{min-height:34px;margin-top:9px;padding:7px 11px;font-size:10px}
 .rule-empty{margin:0;padding:9px 2px;color:var(--muted);font-size:11px;line-height:1.5}
 @media(max-width:420px){.rule-entry{grid-template-columns:minmax(0,1fr) auto;gap:6px}.rule-remove{padding:7px 8px}}
+
+/* Bulk import for personal routing lists */
+.rule-bulk{display:block;width:100%;min-width:0;box-sizing:border-box;resize:vertical;padding:10px;border:1px solid #2c3648;border-radius:8px;background:#0c131d;color:var(--text);font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;margin:0 0 7px}
+.rule-bulk:focus{outline:1px solid var(--accent);border-color:var(--accent)}
+.rule-import{width:100%;margin:0 0 10px}

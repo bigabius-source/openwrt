@@ -7,13 +7,11 @@ printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store
 len="${CONTENT_LENGTH:-0}"
 case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный размер запроса."}'; exit 0;; esac
 [ "$len" -gt 0 ] && [ "$len" -le 131072 ] || { echo '{"error":"Размер настроек должен быть от 1 байта до 128 КиБ."}'; exit 0; }
-[ -n "${HTTP_ORIGIN:-}" ] && [ "$HTTP_ORIGIN" = "http://${HTTP_HOST:-}" ] || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }
-[ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Нет маркера защищённого действия."}'; exit 0; }
+[ -n "${HTTP_ORIGIN:-}" ] && { [ "$HTTP_ORIGIN" = "http://${HTTP_HOST:-}" ] || [ "$HTTP_ORIGIN" = "https://${HTTP_HOST:-}" ]; } || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }
 body="$(dd bs=1 count="$len" 2>/dev/null)"
 case "$body" in
   action=1\&settings=*) encoded="${body#action=1\&settings=}" ;;
-  settings=*) encoded="${body#settings=}" ;;
-  *) echo '{"error":"Ожидалось поле settings."}'; exit 0 ;;
+  *) echo '{"error":"Нет маркера защищённого действия или поля settings."}'; exit 0 ;;
 esac
 urldecode() {
   printf '%s' "$1" | awk '

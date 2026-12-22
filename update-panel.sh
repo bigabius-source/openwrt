@@ -2,7 +2,7 @@
 # Safe panel-only updater. Does not stop Core or replace runtime data.
 set -eu
 APP="/tmp/sulfat-router"
-RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/i18n-test"
+RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/main"
 [ -d "$APP/www/cgi-bin" ] || { echo "Sulfat runtime not found in $APP"; exit 1; }
 STAGE="$APP/.panel-update.$$"
 mkdir -p "$STAGE/cgi-bin"
