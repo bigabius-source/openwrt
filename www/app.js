@@ -74,7 +74,10 @@ async function refresh(){
 function lines(id){return $(id).value.split(/[\r\n,]+/).map(x=>x.trim()).filter(Boolean)}
 function selectedDns(selectId,customId){return $(selectId).value==='custom'?$(customId).value.trim():$(selectId).value}
 function makeSettings(){
- const remote=selectedDns('remoteDns','remoteDnsCustom'),direct=selectedDns('directDns','directDnsCustom');
+ const remote=selectedDns('remoteDns','remoteDnsCustom');
+ let direct=selectedDns('directDns','directDnsCustom');
+ // 1.1.1.1 was the old panel default; migrate that default to the router's system resolver.
+ if(direct==='1.1.1.1')direct='local';
  if(!remote||!direct)throw new Error('Укажи оба DNS-сервера');
  const proxyDomains=lines('proxyDomains'),proxyIps=lines('proxyIps'),directDomains=lines('directDomains'),directIps=lines('directIps');
  for(const [label,items] of [['Домены прокси',proxyDomains],['IP прокси',proxyIps],['Домены direct',directDomains],['IP direct',directIps]])if(items.some(x=>/\s/.test(x)))throw new Error(label+': одна запись на строку, без пробелов');
@@ -183,7 +186,7 @@ async function restorePanelSettings(){
    else{select.value='custom';custom.value=value;custom.hidden=false;}
   };
   setDns('remoteDns','remoteDnsCustom',settings['remote-dns-address']);
-  setDns('directDns','directDnsCustom',settings['direct-dns-address']);
+  setDns('directDns','directDnsCustom',settings['direct-dns-address']==='1.1.1.1'?'local':settings['direct-dns-address']);
   const rules=settings['route-rule']?.rules||[];
   const proxy=rules.find(rule=>rule.name==='Sulfat — вручную через прокси');
   const direct=rules.find(rule=>rule.name==='Sulfat — вручную напрямую');
