@@ -17,6 +17,9 @@ jobs:
           set -eu
           curl -fL --retry 3 -o /tmp/hiddify-core.tar.gz \
             https://github.com/hiddify/hiddify-core/releases/download/v6.1.1/hiddify-core-linux-amd64-musl.tar.gz
+          CORE_SHA256_EXPECTED="$(sed -n 's/^CORE_SHA256="\([0-9a-f]*\)"/\1/p' install.sh)"
+          test -n "$CORE_SHA256_EXPECTED"
+          echo "$CORE_SHA256_EXPECTED  /tmp/hiddify-core.tar.gz" | sha256sum -c -
           tar -tzf /tmp/hiddify-core.tar.gz
           mkdir -p /tmp/hiddify-core
           tar -xzf /tmp/hiddify-core.tar.gz -C /tmp/hiddify-core
