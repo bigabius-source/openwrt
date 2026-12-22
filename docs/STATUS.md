@@ -1,0 +1,33 @@
+# Project status
+
+Sulfat Router is an active experimental project. The goal is to provide a small, self-hosted OpenWrt panel around Hiddify Core.
+
+## Current target
+
+| Area | Current state |
+|---|---|
+| OpenWrt | 25.12+ |
+| Architecture | x86_64 only |
+| Proxy engine | Hiddify Core v6.1.1 |
+| Panel and CGI runtime | Downloaded to `/tmp/sulfat-router` |
+| Subscription catalog | Persistent subscription data is stored under `/etc/sulfat/subscriptions` |
+| DNS and split-routing controls | Implemented in the panel; behavior still needs device-level validation |
+| Transparent router mode | Experimental; not yet fully validated end to end |
+| Other architectures | Not currently supported |
+
+## Important limitations
+
+- The current installer targets OpenWrt 25.12+ on x86_64. Do not assume it works on older releases, other architectures or vendor firmware.
+- Transparent routing must be treated as experimental until firewall4/nftables behavior, DNS, IPv4/IPv6, management access and recovery after stop/crash/reboot have all been verified on supported devices.
+- The panel currently uses HTTP Basic Authentication over HTTP on the LAN. This does not encrypt traffic. Do not expose its port to the public internet or use it on an untrusted network.
+- The installer and runtime are under active development. Back up the router and keep SSH access available during testing.
+- A successful CI run validates automated checks, not every real-world router/network combination.
+
+## Before calling a release stable
+
+1. Validate install, update, uninstall and reboot recovery on a clean OpenWrt 25.12.x x86_64 device.
+2. Verify proxy-only operation independently from transparent routing.
+3. Verify DNS behavior, RU direct routing, manual rules and fallback routing.
+4. Test firewall reload, Core crash, stop/start and rollback paths.
+5. Verify that SSH and LuCI remain reachable throughout.
+6. Publish a tagged release with checksums, tested device details and known limitations.
