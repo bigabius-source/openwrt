@@ -122,6 +122,22 @@ chmod 0755 "$APP_DIR" "$APP_DIR/www" "$APP_DIR/www/cgi-bin"
 chmod 0644 "$APP_DIR/www/index.html" "$APP_DIR/www/style.css" "$APP_DIR/www/app.js" "$APP_DIR/www/diagnostics.js"
 router_state=0
 if [ -s "$APP_DIR/router.mode" ] || [ -s "$APP_DIR/router.tun" ] || [ -s "$APP_DIR/router-watchdog.pid" ]; then router_state=1; fi
+# If the old transparent mode is genuinely running, carry that choice into the persistent boot flag.
+if [ "$(cat "$APP_DIR/router.mode" 2>/dev/null || true)" = enabled ]; then
+  old_core_pid="$(cat "$APP_DIR/core.pid" 2>/dev/null || true)"
+  old_watch_pid="$(cat "$APP_DIR/router-watchdog.pid" 2>/dev/null || true)"
+  case "$old_core_pid:$old_watch_pid" in *[!0-9:]*|:*) old_core_pid=""; old_watch_pid="";; esac
+  if [ -n "$old_core_pid" ] && [ -n "$old_watch_pid" ] &&
+     kill -0 "$old_core_pid" 2>/dev/null && kill -0 "$old_watch_pid" 2>/dev/null &&
+     [ -r "/proc/$old_core_pid/cmdline" ] && tr '\000' ' ' < "/proc/$old_core_pid/cmdline" | grep -Fq "$APP_DIR/hiddify-core" &&
+     tr '\000' ' ' < "/proc/$old_core_pid/cmdline" | grep -Fq -- "--router" &&
+     [ -r "/proc/$old_watch_pid/cmdline" ] && tr '\000' ' ' < "/proc/$old_watch_pid/cmdline" | grep -Fq "$APP_DIR/router-runtime.sh watch"; then
+    mkdir -p /etc/sulfat
+    printf 'enabled\n' > /etc/sulfat/router-mode.enabled
+    chmod 0600 /etc/sulfat/router-mode.enabled
+    say "Обнаружен работающий прозрачный режим; сохраняю его для автозапуска."
+  fi
+fi
 if [ -s "$APP_DIR/router-watchdog.pid" ]; then
   old_watchdog="$(cat "$APP_DIR/router-watchdog.pid" 2>/dev/null || true)"
   case "$old_watchdog" in ''|*[!0-9]*) ;; *) if [ -r "/proc/$old_watchdog/cmdline" ] && tr '\000' ' ' < "/proc/$old_watchdog/cmdline" | grep -Fq "$APP_DIR/router-runtime.sh watch"; then kill "$old_watchdog" 2>/dev/null || true; fi;; esac
