@@ -59,6 +59,13 @@ fi
 # Persistent subscription storage lives on the router overlay, not in volatile /tmp.
 mkdir -p "$PERSIST_DIR"
 chmod 0700 /etc/sulfat "$PERSIST_DIR"
+if [ -d "$PERSIST_DIR/catalog" ]; then
+  chmod 0700 "$PERSIST_DIR/catalog"
+  for catalog_entry in "$PERSIST_DIR"/catalog/*; do
+    [ ! -d "$catalog_entry" ] || chmod 0700 "$catalog_entry"
+    for stored in "$catalog_entry"/*; do [ ! -f "$stored" ] || chmod 0600 "$stored"; done
+  done
+fi
 # Migrate the legacy single saved subscription into the multi-subscription catalog.
 catalog_has_entries=0
 for existing in "$PERSIST_DIR"/catalog/*; do [ -s "$existing/source.txt" ] && { catalog_has_entries=1; break; }; done
