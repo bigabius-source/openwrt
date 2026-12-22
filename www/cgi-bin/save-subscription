@@ -50,6 +50,19 @@ fi
 # subscription must never overwrite the currently active profile.
 PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
 mkdir -p "$PERSIST_DIR/catalog" || { rm -f "$TMP" "$PARSED"; echo '{"error":"Не удалось создать каталог подписок."}'; exit 0; }
+has_entries=0
+for existing in "$PERSIST_DIR"/catalog/*; do [ -s "$existing/source.txt" ] && { has_entries=1; break; }; done
+if [ "$has_entries" -eq 0 ] && [ -s "$PERSIST_DIR/subscription-source.txt" ]; then
+ legacy_id="$(cat "$PERSIST_DIR/subscription-source.txt" | cksum | awk '{print $1}')"
+ mkdir -p "$PERSIST_DIR/catalog/$legacy_id"
+ cp "$PERSIST_DIR/subscription-source.txt" "$PERSIST_DIR/catalog/$legacy_id/source.txt"
+ [ ! -s "$PERSIST_DIR/subscription-cache.txt" ] || cp "$PERSIST_DIR/subscription-cache.txt" "$PERSIST_DIR/catalog/$legacy_id/cache.txt"
+ [ ! -s "$PERSIST_DIR/subscription-cache-parsed.json" ] || cp "$PERSIST_DIR/subscription-cache-parsed.json" "$PERSIST_DIR/catalog/$legacy_id/parsed.json"
+ [ ! -s "$PERSIST_DIR/subscription-cache-time.txt" ] || cp "$PERSIST_DIR/subscription-cache-time.txt" "$PERSIST_DIR/catalog/$legacy_id/time.txt"
+ printf '%s\\n' "$legacy_id" > "$PERSIST_DIR/active-id.txt"
+ chmod 0700 "$PERSIST_DIR/catalog" "$PERSIST_DIR/catalog/$legacy_id"
+ chmod 0600 "$PERSIST_DIR/catalog/$legacy_id"/*
+fi
 SUB_ID="$(printf '%s' "$subscription" | cksum | awk '{print $1}')"
 CATALOG="$PERSIST_DIR/catalog/$SUB_ID"
 mkdir -p "$CATALOG" || { rm -f "$TMP" "$PARSED"; echo '{"error":"Не удалось создать запись подписки."}'; exit 0; }
