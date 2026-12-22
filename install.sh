@@ -6,8 +6,8 @@ trap '' HUP
 APP_DIR="/tmp/sulfat-router"
 PERSIST_DIR="/etc/sulfat/subscriptions"
 CORE_VERSION="v6.1.1"
-CORE_URL_PRIMARY="https://github.com/hiddify/hiddify-core/releases/download/v6.1.1/hiddify-core-linux-amd64-musl.tar.gz"
-CORE_URL_FALLBACK="https://api.github.com/repos/bigabius-source/openwrt/releases/assets/914538586"
+CORE_URL_PRIMARY="https://api.github.com/repos/bigabius-source/openwrt/releases/assets/919665924"
+CORE_URL_FALLBACK=""
 CORE_SHA256="51ebaf9f7bd3b7dbaf67f23fb4f027228f8ea25d6a8d230efbb09d21ea25f7fb"
 REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/main"
 REPO_CDN="https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@main"
@@ -121,15 +121,13 @@ if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -s /etc/sulfat/router-mo
   say "Постоянный прозрачный режим включён по умолчанию; отключение через панель сохранит выбор."
 fi
 # Stage and validate every required download BEFORE stopping or removing a working installation.
-# Try the upstream release first, then the pinned Sulfat mirror asset. Both must match the same SHA-256.
-say "Проверяю загрузку Hiddify Core до изменения текущей установки…"
+# Use the tested Sulfat-owned Release asset through GitHub API; uclient-fetch follows its redirect.
+say "Загружаю Hiddify Core из зеркала Sulfat через GitHub API…"
 mkdir -p "$STAGE_DIR/core" "$STAGE_DIR/www/cgi-bin"
-if ! wget -q -O "$STAGE_DIR/core.tar.gz" "$CORE_URL_PRIMARY" || [ ! -s "$STAGE_DIR/core.tar.gz" ] || [ "$(sha256sum "$STAGE_DIR/core.tar.gz" | awk '{print $1}')" != "$CORE_SHA256" ]; then
+if ! wget -q --header="Accept: application/octet-stream" -O "$STAGE_DIR/core.tar.gz" "$CORE_URL_PRIMARY" || [ ! -s "$STAGE_DIR/core.tar.gz" ]; then
   rm -f "$STAGE_DIR/core.tar.gz"
-  say "Основной адрес Core недоступен или не прошёл проверку; пробую резервный адрес…"
-  wget -q --header="Accept: application/octet-stream" -O "$STAGE_DIR/core.tar.gz" "$CORE_URL_FALLBACK" || rm -f "$STAGE_DIR/core.tar.gz"
 fi
-[ -s "$STAGE_DIR/core.tar.gz" ] || die "Не удалось скачать Hiddify Core ни с основного, ни с резервного адреса. Текущая установка не изменена."
+[ -s "$STAGE_DIR/core.tar.gz" ] || die "Не удалось скачать Hiddify Core из зеркала Sulfat через GitHub API. Текущая установка не изменена."
 CORE_ACTUAL_SHA256="$(sha256sum "$STAGE_DIR/core.tar.gz" | awk '{print $1}')"
 [ "$CORE_ACTUAL_SHA256" = "$CORE_SHA256" ] || die "SHA-256 Core не совпадает. Текущая установка не изменена."
 tar -tzf "$STAGE_DIR/core.tar.gz" >/dev/null 2>&1 || die "Архив Core повреждён. Текущая установка не изменена."
