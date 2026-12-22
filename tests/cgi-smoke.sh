@@ -110,6 +110,8 @@ cat /tmp/sulfat-start-response.txt
 [ -s "$APP/subscription-parsed.json" ]
 [ -s "$SULFAT_PERSIST_DIR/subscription-source.txt" ]
 [ -s "$SULFAT_PERSIST_DIR/subscription-cache-parsed.json" ]
+[ -x "$SULFAT_PERSIST_DIR/catalog" ]
+[ -x "$SULFAT_PERSIST_DIR/catalog/$POOL_ID" ]
 [ ! -e "$APP/parse-args.txt" ]
 grep -q '"tag":"sample"' "$APP/subscription-parsed.json"
 grep -q 'vless://relay-test' "$APP/subscription-cache.txt"
@@ -138,9 +140,6 @@ FAIL_SETTINGS='{"remote-dns-address":"https://1.1.1.1/dns-query","direct-dns-add
 FAIL_PAYLOAD="$(FAIL_SETTINGS="$FAIL_SETTINGS" EXPECTED="$EXPECTED" python3 -c 'import base64,os,urllib.parse; print(urllib.parse.urlencode({"subscription":os.environ["EXPECTED"],"settings":os.environ["FAIL_SETTINGS"]}))')"
 printf '%s' "$FAIL_PAYLOAD" | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$FAIL_PAYLOAD" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-run-failure-response.txt
 cat /tmp/sulfat-run-failure-response.txt
-cat "$APP/validate.log" 2>/dev/null || true
-cat "$APP/server-pool.json" 2>/dev/null || true
-ls -la "$SULFAT_PERSIST_DIR/catalog" "$SULFAT_PERSIST_DIR/catalog/"* 2>&1 || true
 grep -q 'Предыдущее подключение восстановлено' /tmp/sulfat-run-failure-response.txt
 [ "$(cat "$APP/settings.json")" = "$OLD_SETTINGS" ]
 [ "$(cat "$APP/subscription-source.txt")" = "$OLD_SOURCE" ]
