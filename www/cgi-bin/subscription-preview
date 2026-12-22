@@ -9,7 +9,7 @@ command -v jsonfilter >/dev/null 2>&1 || { printf '{"items":[],"message":"Не �
 count="$(jsonfilter -i "$PROFILE" -e '@.outbounds[*].tag' 2>/dev/null | wc -l | tr -d ' ')"
 case "$count" in ''|*[!0-9]*) count=0;; esac
 [ "$count" -le 30 ] || count=30
-escape_json(){ printf '%s' "$1" | tr -d '\000-\010\013\014\016-\037\177' | sed 's/\\/\\\\/g; s/"/\\"/g; s/\r//g; s/\n/ /g'; }
+escape_json(){ printf '%s' "$1" | tr -d '\000-\011\013-\037\177' | sed 's/\\/\\\\/g; s/"/\\"/g; s/\r//g; s/\n/ /g'; }
 mkdir -p "$PERSIST_DIR" 2>/dev/null || true
 PING_CACHE="$PERSIST_DIR/subscription-ping-cache.txt"
 PING_TMP="$(mktemp "$APP/subscription-ping-cache.tmp.XXXXXX" 2>/dev/null || printf '%s' "$APP/subscription-ping-cache.tmp.$(date +%s)")"
