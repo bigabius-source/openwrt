@@ -138,6 +138,15 @@ case "$subscription" in
     ;;
 esac
 
+# Keep the last validated connection input and parsed profile on persistent storage.
+PERSIST_DIR="/etc/sulfat/subscriptions"
+mkdir -p "$PERSIST_DIR" || { echo '{"error":"Не удалось создать постоянное хранилище профиля."}'; exit 0; }
+chmod 0700 /etc/sulfat "$PERSIST_DIR" 2>/dev/null || true
+for f in subscription.txt settings.json subscription-parsed.json subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
+  if [ -s "$APP/$f" ]; then cp "$APP/$f" "$PERSIST_DIR/$f.tmp" && mv "$PERSIST_DIR/$f.tmp" "$PERSIST_DIR/$f" || { echo '{"error":"Не удалось сохранить профиль на постоянный диск."}'; exit 0; }; fi
+done
+chmod 0600 "$PERSIST_DIR"/* 2>/dev/null || true
+
 if [ "$OLD_RUNNING" -eq 1 ]; then
   wget -qO- -T 5 --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:18088/api/stop >/dev/null 2>&1 || true
   oldpid="$(cat "$APP/core.pid")"
