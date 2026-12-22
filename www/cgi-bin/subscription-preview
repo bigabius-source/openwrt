@@ -25,47 +25,14 @@ while [ "$i" -lt "$count" ]; do
  case "$type" in direct|block|dns|selector|urltest|url-test|'') i=$((i+1)); continue;; esac
  case "$host" in ''|null) i=$((i+1)); continue;; esac
  case "$port" in ''|*[!0-9]*) i=$((i+1)); continue;; esac
- key="$(printf '%s|%s|%s' "$tag" "$host" "$port" | cksum | awk '{print $1}')"
- delay="$(awk -v k="$key" '$1==k {v=$2} END{if(v!="")print v}' "$PING_TMP" 2>/dev/null)"
- case "$delay" in ''|*[!0-9]*) delay=0;; esac
- if [ "${QUERY_STRING:-}" = "ping=1" ]; then
-  delay=65000
-  ping_type="нет ответа"
-  if command -v ping >/dev/null 2>&1; then
-    ping_out="$(ping -c 1 -W 2 "$host" 2>/dev/null)"
-    ping_ms="$(printf '%s\\n' "$ping_out" | sed -n 's/.*time[=<]\\([0-9.][0-9.]*\\)[[:space:]]*ms.*/\\1/p' | head -n 1)"
-    if [ -n "$ping_ms" ]; then
-      delay="$(awk -v v="$ping_ms" 'BEGIN{d=int(v+0.5);if(d<1)d=1;print d}')"
-      ping_type="ICMP"
-    fi
-  fi
-  if [ "$delay" -ge 65000 ]; then
-    nc_cmd=""
-    if command -v nc >/dev/null 2>&1; then nc_cmd="nc"
-    elif command -v busybox >/dev/null 2>&1; then busybox nc --help >/dev/null 2>&1 && nc_cmd="busybox nc"; fi
-    if [ -n "$nc_cmd" ]; then
-      before="$(awk '{print $1}' /proc/uptime 2>/dev/null)"
-      if $nc_cmd -z -w 3 "$host" "$port" </dev/null >/dev/null 2>&1; then
-        after="$(awk '{print $1}' /proc/uptime 2>/dev/null)"
-        delay="$(awk -v a="$before" -v b="$after" 'BEGIN{d=(b-a)*1000;if(d<1)d=1;printf "%d",d}')"
-        ping_type="TCP connect"
-      fi
-    fi
-  fi
-  awk -v k="$key" '$1!=k' "$PING_TMP" > "$PING_TMP.next" 2>/dev/null && mv "$PING_TMP.next" "$PING_TMP"
-  printf '%s %s %s\n' "$key" "$delay" "$ping_type" >> "$PING_TMP"
- fi
- [ "$first" -eq 1 ] || printf ','; first=0
- ping_type="$(awk -v k="$key" '$1==k {v=$3} END{if(v!="")print v}' "$PING_TMP" 2>/dev/null)"
-[ -n "$ping_type" ] || ping_type="TCP connect"
-printf '{"tag":"%s","tagDisplay":"%s","server":"%s","server_port":%s,"type":"%s","latencyType":"%s","urlTestDelay":%s}' "$(escape_json "$tag")" "$(escape_json "$tag")" "$(escape_json "$host")" "$port" "$(escape_json "$type")" "$(escape_json "$ping_type")" "$delay"
+ # Before Core starts there is no meaningful per-proxy latency.
+ # Never substitute ICMP or TCP-connect timing for a Core URL-test result.
+ delay=0
+ ping_type="Core URL Test"
+ [ "$first" -eq 1 ] || printf ','
+ first=0
+ printf '{"tag":"%s","tagDisplay":"%s","server":"%s","server_port":%s,"type":"%s","latencyType":"%s","urlTestDelay":0}' "$(escape_json "$tag")" "$(escape_json "$tag")" "$(escape_json "$host")" "$port" "$(escape_json "$type")" "$ping_type"
  i=$((i+1))
 done
-if [ "${QUERY_STRING:-}" = "ping=1" ]; then
-  mv "$PING_TMP" "$PING_CACHE"
-  chmod 0600 "$PING_CACHE" 2>/dev/null || true
-  cp "$PING_CACHE" "$APP/subscription-ping-cache.txt" 2>/dev/null || true
-else
-  rm -f "$PING_TMP" "$PING_TMP.next"
-fi
+rm -f "$PING_TMP" "$PING_TMP.next"
 printf ']}]}\n'
