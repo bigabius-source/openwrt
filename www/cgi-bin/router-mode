@@ -155,7 +155,7 @@ if ! SULFAT_PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}" sh "$
   json_error "Не удалось собрать общий пул серверов."
   exit 0
 fi
-if ! jq -e '.outbounds|length>0' "$APP/server-pool.json" >/dev/null 2>&1; then
+if ! jq -e '((.outbounds // [])|length)>0 or ((.endpoints // [])|length)>0' "$APP/server-pool.json" >/dev/null 2>&1; then
   json_error "В сохранённых подписках нет серверов для подключения."
   exit 0
 fi
