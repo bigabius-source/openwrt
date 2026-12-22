@@ -363,7 +363,6 @@ async function watchSulfatUpdate(){
    controller=new AbortController();
    timer=setTimeout(()=>controller.abort(),4000);
    const response=await fetch('/cgi-bin/update-status?ts='+Date.now(),{credentials:'same-origin',cache:'no-store',signal:controller.signal});
-   clearTimeout(timer);
    if(response.ok){
     failures=0;
     const state=await response.json();
@@ -389,7 +388,7 @@ async function watchSulfatUpdate(){
   }catch(error){failures++;}
   finally{if(timer)clearTimeout(timer);}
   if(failures>=3&&!manualPromptShown){
-   showManualReload('Панель перезапускается или временно недоступна. Обновление может продолжаться. Когда роутер снова ответит, нажми «Обновить страницу».');
+   showManualReload('Панель перезапускается. Дождись, когда роутер снова ответит, затем нажми «Обновить страницу». Не нажимай раньше завершения установки.');
   }else if(Date.now()-started>90000&&!manualPromptShown){
    showManualReload('Обновление затянулось, автоматическое подтверждение не получено. Проверь, что роутер доступен, затем нажми «Обновить страницу».');
   }
