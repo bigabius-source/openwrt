@@ -32,4 +32,12 @@ APP="$APP" SULFAT_PERSIST_DIR="$PERSIST" sh "$ROOT/server-pool.sh"
 jq -e '.outbounds|length==2' "$APP/server-pool.json" >/dev/null
 jq -e '[.items[0].items[]|select(.server=="shared.example")][0].sources==["two.example"]' "$APP/server-pool-index.json" >/dev/null
 jq -e '[.items[0].items[].server]|index("only-a.example")==null and index("only-b.example")!=null' "$APP/server-pool-index.json" >/dev/null
-echo "Shared pool deduplication and source-safe deletion passed."
+
+# The Core-facing local endpoint must advertise automatic subscription refresh.
+cp "$ROOT/server-pool.sh" "$APP/server-pool.sh"
+chmod 0755 "$APP/server-pool.sh"
+date +%s > "$PERSIST/catalog/bbbbbbbbbbbbbbbb/time.txt"
+APP="$APP" SULFAT_PERSIST_DIR="$PERSIST" sh "$ROOT/www/cgi-bin/server-pool" > "$TMP/pool-response.txt"
+grep -Fq 'Profile-Update-Interval: 8' "$TMP/pool-response.txt"
+sed '1,4d' "$TMP/pool-response.txt" | jq -e '.outbounds|length==2' >/dev/null
+echo "Shared pool deduplication, source-safe deletion and 8-hour refresh endpoint passed."
