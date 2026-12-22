@@ -10,15 +10,30 @@ if [ -s "$PIDFILE" ]; then
     ''|*[!0-9]*) pid="";;
   esac
 fi
-if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && [ -r "/proc/$pid/cmdline" ]; then
-  cmd="$(tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null)"
-  case "$cmd" in
-    *hiddify-core*run*) running=true;;
-  esac
+is_core_run() {
+  p="$1"
+  [ -r "/proc/$p/cmdline" ] || return 1
+  cmd="$(tr '\000' ' ' < "/proc/$p/cmdline" 2>/dev/null)"
+  case "$cmd" in *"$APP/hiddify-core"*' run '*) return 0;; *"$APP/hiddify-core"*' srun '*) return 0;; *) return 1;; esac
+}
+if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && is_core_run "$pid"; then
+  running=true
+else
+  for proc in /proc/[0-9]*/cmdline; do
+    [ -r "$proc" ] || continue
+    candidate="${proc#/proc/}"; candidate="${candidate%/cmdline}"
+    [ "$candidate" = "$$" ] && continue
+    if is_core_run "$candidate"; then
+      pid="$candidate"
+      printf '%s\n' "$pid" > "$PIDFILE"
+      running=true
+      break
+    fi
+  done
 fi
 logs=""
 [ -f "$LOG" ] && logs="$(tail -n 35 "$LOG" 2>/dev/null)"
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 printf '{"running":%s,"message":"%s","logs":' "$running" "$( [ "$running" = true ] && echo 'Процесс Hiddify Core run активен' || echo 'Основной процесс Hiddify Core не запущен' )"
-printf '%s' "$logs" | sed 's/\\/\\\\/g; s/"/\\"/g; :a;N;$!ba;s/\n/\\n/g' | awk 'BEGIN{printf "\""}{printf "%s",$0}END{printf "\""}'
+printf '%s' "$logs" | tr -d '\000-\010\013\014\016-\037\177' | sed 's/\\/\\\\/g; s/"/\\"/g; :a;N;$!ba;s/\n/\\n/g' | awk 'BEGIN{printf "\\""}{printf "%s",$0}END{printf "\\""}'
 printf '}\n'
