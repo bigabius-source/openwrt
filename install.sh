@@ -145,7 +145,7 @@ download_repo_file "licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$STAGE_DIR/LICEN
 for f in index.html style.css app.js diagnostics.js; do
   download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Текущая установка не изменена."
 done
-for f in cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool; do
+for f in cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool; do
   download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Текущая установка не изменена."
 done
 for f in server-pool.sh router-runtime.sh log-cap.sh; do
@@ -195,7 +195,7 @@ if [ -s "$APP_DIR/subscription-source.txt" ]; then
   say "Ссылка подписки и проверенный кэш восстановлены после чистой установки."
 fi
 say "Устанавливаю предварительно загруженные и проверенные файлы панели…"
-for f in index.html style.css app.js diagnostics.js cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool; do
+for f in index.html style.css app.js diagnostics.js cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool; do
   cp "$STAGE_DIR/www/$f" "$APP_DIR/www/$f"
 done
 cp "$STAGE_DIR/server-pool.sh" "$APP_DIR/server-pool.sh"
