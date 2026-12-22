@@ -20,20 +20,17 @@ case "$cached_at" in ''|*[!0-9]*) cached_at=0;; esac
 if [ -s "$CACHE" ]; then
   age=$((now-cached_at))
   if [ "$age" -ge 28800 ]; then
-    (
-      tmp="$APP/subscription-cache.refresh.$$"
-      if wget -qO "$tmp" -T 60 --header="User-Agent: $USER_AGENT" "$url" && [ -s "$tmp" ]; then
-        if "$APP/hiddify-core" parse "$tmp" -o "$APP/subscription-cache-parsed.refresh.$$" >/dev/null 2>&1; then
-          mv "$tmp" "$CACHE"
-          mv "$APP/subscription-cache-parsed.refresh.$$" "$APP/subscription-cache-parsed.json"
-          date +%s > "$APP/subscription-cache-time.txt"
-        else
-          rm -f "$tmp" "$APP/subscription-cache-parsed.refresh.$$"
-        fi
-      else
-        rm -f "$tmp"
-      fi
-    ) </dev/null >/dev/null 2>&1 &
+    tmp="$APP/subscription-cache.refresh.$"
+    parsed="$APP/subscription-cache-parsed.refresh.$"
+    # Refresh on the scheduled profile request; never discard the last good cache.
+    if wget -qO "$tmp" -T 60 --header="User-Agent: $USER_AGENT" "$url" && [ -s "$tmp" ] &&
+       "$APP/hiddify-core" parse "$tmp" -o "$parsed" >/dev/null 2>&1 && [ -s "$parsed" ]; then
+      mv "$tmp" "$CACHE"
+      mv "$parsed" "$APP/subscription-cache-parsed.json"
+      date +%s > "$APP/subscription-cache-time.txt"
+    else
+      rm -f "$tmp" "$parsed"
+    fi
   fi
   printf 'Content-Type: text/plain; charset=utf-8\r\nProfile-Update-Interval: 8\r\nCache-Control: no-store\r\n\r\n'
   cat "$CACHE"
