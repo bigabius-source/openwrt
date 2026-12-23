@@ -65,6 +65,23 @@ command -v wget >/dev/null 2>&1 || die "Не найден wget."
 command -v tar >/dev/null 2>&1 || die "Не найден tar."
 HTTPD_KIND=""
 if command -v httpd >/dev/null 2>&1; then HTTPD_KIND=busybox; elif command -v uhttpd >/dev/null 2>&1; then HTTPD_KIND=uhttpd; else die "Не найден веб-сервер."; fi
+if ! command -v uhttpd >/dev/null 2>&1; then
+  command -v apk >/dev/null 2>&1 || die "Не найден APK для установки uhttpd."
+  apk update >/dev/null 2>&1 || die "Не удалось обновить список пакетов для установки uhttpd."
+  apk add uhttpd >/dev/null 2>&1 || die "Не удалось установить uhttpd для защищённой панели."
+fi
+command -v ubus >/dev/null 2>&1 || die "Не найден ubus — проверка учётной записи OpenWrt невозможна."
+ubus list 2>/dev/null | grep -qx session || die "Не найден rpcd session API. Убедись, что rpcd запущен."
+if ! command -v px5g >/dev/null 2>&1; then
+  command -v apk >/dev/null 2>&1 || die "Не найден APK для установки генератора HTTPS-сертификата."
+  apk update >/dev/null 2>&1 || die "Не удалось обновить список пакетов для установки генератора HTTPS-сертификата."
+  apk add px5g-wolfssl >/dev/null 2>&1 || die "Не удалось установить px5g-wolfssl для HTTPS панели."
+fi
+if [ ! -e /lib/libustream-ssl.so ] && [ ! -e /usr/lib/libustream-ssl.so ]; then
+  apk update >/dev/null 2>&1 || die "Не удалось обновить список пакетов для TLS provider."
+  apk add libustream-wolfssl20201210 >/dev/null 2>&1 || die "Не удалось установить libustream-wolfssl20201210 для HTTPS панели."
+fi
+[ -e /lib/libustream-ssl.so ] || [ -e /usr/lib/libustream-ssl.so ] || die "В uhttpd не найден TLS provider (libustream-ssl). HTTPS-панель не может быть запущена."
 [ -r /proc/sys/kernel/random/uuid ] || die "Не доступен генератор UUID."
 command -v uci >/dev/null 2>&1 || die "Не найдена uci."
 command -v sha256sum >/dev/null 2>&1 || die "Не найдена sha256sum."
@@ -76,6 +93,32 @@ fi
 # Persistent subscription storage lives on the router overlay, not in volatile /tmp.
 mkdir -p "$PERSIST_DIR"
 chmod 0700 /etc/sulfat "$PERSIST_DIR"
+LAN_IP="$(uci -q get network.lan.ipaddr 2>/dev/null || true)"
+[ -n "$LAN_IP" ] || die "Не удалось определить LAN IP через UCI."
+case "$LAN_IP" in *[!0-9.]*|'') die "Некорректный LAN IPv4.";; esac
+PANEL_CERT="$PERSIST_DIR/panel.crt"
+PANEL_KEY="$PERSIST_DIR/panel.key"
+if [ ! -s "$PANEL_CERT" ] || [ ! -s "$PANEL_KEY" ]; then
+  say "Создаю отдельный HTTPS-сертификат Sulfat…"
+  if ! px5g selfsigned -der -days 1825 -newkey rsa:2048 -keyout "$PANEL_KEY.new" -out "$PANEL_CERT.new" -subj "/C=ZZ/O=Sulfat/CN=$LAN_IP" -addext extendedKeyUsage=serverAuth -addext subjectAltName=IP:"$LAN_IP" >/dev/null 2>&1; then
+    rm -f "$PANEL_KEY.new" "$PANEL_CERT.new"
+    px5g selfsigned -der -days 1825 -newkey rsa:2048 -keyout "$PANEL_KEY.new" -out "$PANEL_CERT.new" -subj "/C=ZZ/O=Sulfat/CN=$LAN_IP" >/dev/null 2>&1 || die "Не удалось создать HTTPS-сертификат. Текущие настройки роутера не изменены."
+  fi
+  mv "$PANEL_KEY.new" "$PANEL_KEY"
+  mv "$PANEL_CERT.new" "$PANEL_CERT"
+  chmod 0600 "$PANEL_KEY"
+  chmod 0644 "$PANEL_CERT"
+fi
+[ -s "$PANEL_CERT" ] && [ -s "$PANEL_KEY" ] || die "HTTPS-сертификат Sulfat не найден."
+TLS_PROBE_PORT="$(awk 'BEGIN { srand(); printf "%d", 19000 + int(rand() * 1000) }')"
+uhttpd -s "127.0.0.1:$TLS_PROBE_PORT" -C "$PANEL_CERT" -K "$PANEL_KEY" -h /tmp -f </dev/null >/dev/null 2>&1 &
+TLS_PROBE_PID=$!
+sleep 1
+if ! kill -0 "$TLS_PROBE_PID" 2>/dev/null; then
+  die "uhttpd не смог запустить тестовый HTTPS listener. Текущая установка Sulfat не остановлена."
+fi
+kill "$TLS_PROBE_PID" 2>/dev/null || true
+wait "$TLS_PROBE_PID" 2>/dev/null || true
 if [ -d "$PERSIST_DIR/catalog" ]; then
   chmod 0700 "$PERSIST_DIR/catalog"
   for catalog_entry in "$PERSIST_DIR"/catalog/*; do
@@ -143,11 +186,14 @@ cp "$CORE_BIN" "$STAGE_DIR/hiddify-core"; chmod 0755 "$STAGE_DIR/hiddify-core"
 rm -rf "$STAGE_DIR/core" "$STAGE_DIR/core.tar.gz"
 say "Загружаю и проверяю файлы панели до остановки текущей установки…"
 download_repo_file "licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$STAGE_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" || die "Не удалось загрузить лицензию Core с обоих адресов. Текущая установка не изменена."
-for f in index.html style.css app.js diagnostics.js i18n.js i18n.css; do
+for f in index.html style.css app.js auth.js diagnostics.js i18n.js i18n.css; do
   download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Текущая установка не изменена."
 done
-for f in cgi-bin/language cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool; do
+for f in cgi-bin/language cgi-bin/auth-status cgi-bin/auth-login cgi-bin/auth-logout cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool cgi-bin/refresh-subscription; do
   download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Текущая установка не изменена."
+done
+for f in auth-lib.sh auth-guard.sh; do
+  download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Текущая установка не изменена."
 done
 for f in server-pool.sh router-runtime.sh log-cap.sh; do
   download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Текущая установка не изменена."
@@ -196,9 +242,12 @@ if [ -s "$APP_DIR/subscription-source.txt" ]; then
   say "Ссылка подписки и проверенный кэш восстановлены после чистой установки."
 fi
 say "Устанавливаю предварительно загруженные и проверенные файлы панели…"
-for f in index.html style.css app.js diagnostics.js i18n.js i18n.css cgi-bin/language cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool; do
+for f in index.html style.css app.js auth.js diagnostics.js i18n.js i18n.css cgi-bin/language cgi-bin/auth-status cgi-bin/auth-login cgi-bin/auth-logout cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool cgi-bin/refresh-subscription; do
   cp "$STAGE_DIR/www/$f" "$APP_DIR/www/$f"
 done
+cp "$STAGE_DIR/auth-lib.sh" "$APP_DIR/auth-lib.sh"
+cp "$STAGE_DIR/auth-guard.sh" "$APP_DIR/auth-guard.sh"
+chmod 0600 "$APP_DIR/auth-lib.sh" "$APP_DIR/auth-guard.sh"
 cp "$STAGE_DIR/server-pool.sh" "$APP_DIR/server-pool.sh"
 cp "$STAGE_DIR/router-runtime.sh" "$APP_DIR/router-runtime.sh"
 cp "$STAGE_DIR/log-cap.sh" "$APP_DIR/log-cap.sh"
@@ -206,7 +255,7 @@ chmod 0755 "$APP_DIR/router-runtime.sh" "$APP_DIR/log-cap.sh" "$APP_DIR/server-p
 say "Собираю общий пул серверов из сохранённых подписок…"
 SULFAT_PERSIST_DIR="$PERSIST_DIR" sh "$APP_DIR/server-pool.sh" >/dev/null 2>&1 || say "Общий пул будет собран при открытии вкладки серверов."
 chmod 0755 "$APP_DIR" "$APP_DIR/www" "$APP_DIR/www/cgi-bin"
-chmod 0644 "$APP_DIR/www/index.html" "$APP_DIR/www/style.css" "$APP_DIR/www/app.js" "$APP_DIR/www/diagnostics.js" "$APP_DIR/www/i18n.js" "$APP_DIR/www/i18n.css"
+chmod 0644 "$APP_DIR/www/index.html" "$APP_DIR/www/style.css" "$APP_DIR/www/app.js" "$APP_DIR/www/auth.js" "$APP_DIR/www/diagnostics.js" "$APP_DIR/www/i18n.js" "$APP_DIR/www/i18n.css"
 router_state=0
 if [ -s "$APP_DIR/router.mode" ] || [ -s "$APP_DIR/router.tun" ] || [ -s "$APP_DIR/router-watchdog.pid" ]; then router_state=1; fi
 # If the old transparent mode is genuinely running, carry that choice into the persistent boot flag.
@@ -250,19 +299,20 @@ fi
 if [ "$HTTPD_KIND" = busybox ]; then httpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -f </dev/null >/dev/null 2>&1 & else uhttpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -x /cgi-bin -f </dev/null >/dev/null 2>&1 & fi
 echo $! > "$APP_DIR/subscription-httpd.pid"; sleep 1
 kill -0 "$(cat "$APP_DIR/subscription-httpd.pid")" 2>/dev/null || die "Не запустился локальный сервер подписки."
-LAN_IP="$(uci -q get network.lan.ipaddr 2>/dev/null || true)"
-[ -n "$LAN_IP" ] || die "Не удалось определить LAN IP через UCI."
-case "$LAN_IP" in *[!0-9.]*|'') die "Некорректный LAN IPv4.";; esac
 "$APP_DIR/hiddify-core" grpcweb --connect --grpc 127.0.0.1:17078 --listen 127.0.0.1:18088 --workdir "$APP_DIR/work" </dev/null >> "$APP_DIR/grpcweb.log" 2>&1 &
 echo $! > "$APP_DIR/grpcweb.pid"; sleep 2
 wget -q -O /dev/null http://127.0.0.1:18088/api/status || die "Локальный Core API не запустился; открой «Диагностика» в панели или файл grpcweb.log."
-if [ "$HTTPD_KIND" = busybox ]; then httpd -p "$LAN_IP:8088" -r "Sulfat Router" -h "$APP_DIR/www" -f </dev/null >/dev/null 2>&1 & else uhttpd -p "$LAN_IP:8088" -r "Sulfat Router" -h "$APP_DIR/www" -x /cgi-bin -f </dev/null >/dev/null 2>&1 & fi
+uhttpd -s "$LAN_IP:8088" -C "$PANEL_CERT" -K "$PANEL_KEY" -r "Sulfat Router" -h "$APP_DIR/www" -x /cgi-bin -f </dev/null >/dev/null 2>&1 &
 echo $! > "$APP_DIR/httpd.pid"; sleep 1
-kill -0 "$(cat "$APP_DIR/httpd.pid")" 2>/dev/null || die "Веб-сервер не запустился."
-say "Веб-сервер: $HTTPD_KIND"
+kill -0 "$(cat "$APP_DIR/httpd.pid")" 2>/dev/null || die "Не запустился HTTPS-сервер панели. Проверь поддержку TLS в uhttpd и журнал процесса."
+if ! wget --no-check-certificate -q -O "$APP_DIR/auth-status-check.json" "https://$LAN_IP:8088/cgi-bin/auth-status" || ! grep -q '"authenticated":false' "$APP_DIR/auth-status-check.json"; then
+  die "HTTPS-панель не прошла проверку входа. Текущая маршрутизация и настройки роутера не изменены."
+fi
+rm -f "$APP_DIR/auth-status-check.json"
+say "Локальный сервер подписки: $HTTPD_KIND; основная панель: uhttpd HTTPS"
 "$APP_DIR/log-cap.sh" >/dev/null 2>&1 &
 echo $! > "$APP_DIR/log-cap.pid"
-say "Панель без логина и пароля доступна только на LAN-IP: http://$LAN_IP:8088"
+say "Панель Sulfat защищена учётной записью root и доступна по HTTPS: https://$LAN_IP:8088"
 say "Сетевые настройки, firewall, LAN IP и WireGuard не изменялись."
 # Install a boot hook. It restores transparent mode whenever its persistent marker exists.
 mkdir -p /etc/init.d
@@ -278,7 +328,7 @@ start() {
     if [ ! -x /tmp/sulfat-router/hiddify-core ] || [ ! -x /tmp/sulfat-router/www/cgi-bin/status ]; then
       n=0
       while [ "$n" -lt 5 ] && { [ ! -x /tmp/sulfat-router/hiddify-core ] || [ ! -x /tmp/sulfat-router/www/cgi-bin/status ]; }; do
-        wget -q -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/i18n-test/install.sh || wget -q -O /tmp/sulfat-router-install.sh https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@i18n-test/install.sh || true
+        wget -q -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh || wget -q -O /tmp/sulfat-router-install.sh https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@main/install.sh || true
         if [ -s /tmp/sulfat-router-install.sh ]; then sh /tmp/sulfat-router-install.sh || true; fi
         n=$((n+1)); sleep 15
       done

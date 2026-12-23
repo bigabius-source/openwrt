@@ -10,6 +10,7 @@ Sulfat Router is an active experimental project. The goal is to provide a small,
 | Architecture | x86_64 only |
 | Proxy engine | Hiddify Core v6.1.1 |
 | Panel and CGI runtime | Downloaded to `/tmp/sulfat-router`; boot service retries through raw GitHub/jsDelivr |
+| Panel authentication | OpenWrt `rpcd` root session, server-side CGI guard, HTTPS-only LAN listener on port 8088 |
 | Subscription catalog | Persistent subscription data is stored under `/etc/sulfat/subscriptions` |
 | DNS and split-routing controls | Implemented in the panel; behavior still needs device-level validation |
 | Transparent router mode | Experimental; not yet fully validated end to end |
@@ -19,7 +20,7 @@ Sulfat Router is an active experimental project. The goal is to provide a small,
 
 - The current installer targets OpenWrt 25.12+ on x86_64. Do not assume it works on older releases, other architectures or vendor firmware.
 - Transparent routing must be treated as experimental until firewall4/nftables behavior, DNS, IPv4/IPv6, management access and recovery after stop/crash/reboot have all been verified on supported devices.
-- The panel currently has no login/password and uses unencrypted HTTP on the LAN. Anyone with LAN access may reach it. Do not expose its port to the public internet or use it on an untrusted network.
+- The panel uses a root-only OpenWrt `rpcd` session login, server-side protection for browser-facing CGI endpoints, and HTTPS on the LAN listener. Its certificate is self-signed and requires browser trust confirmation. Never expose port 8088 to the public internet.
 - The installer and runtime are under active development. Back up the router and keep SSH access available during testing.
 - The installer stages and validates all required downloads before replacing the active runtime. Core download uses the official release plus a pinned Sulfat mirror fallback; repository files use raw GitHub plus jsDelivr. These routes improve compatibility but do not guarantee reachability on every provider or filtered network.
 - A successful CI run validates automated checks, not every real-world router/network combination.

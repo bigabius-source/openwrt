@@ -1,0 +1,11 @@
+#!/bin/sh
+APP=/tmp/sulfat-router
+. "$APP/auth-lib.sh"
+sid="$(sulfat_session_id)"
+case "$sid" in
+  ????????????????????????????????)
+    case "$sid" in *[!0-9a-fA-F]*) ;; *) ubus call session destroy "{\"ubus_rpc_session\":\"$sid\"}" >/dev/null 2>&1 || true;; esac
+    ;;
+esac
+printf 'Set-Cookie: sulfat_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0\r\n'
+printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n{"ok":true}\n'

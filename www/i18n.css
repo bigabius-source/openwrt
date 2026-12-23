@@ -27,3 +27,6 @@ html[dir="rtl"] .rule-entry input{text-align:right}
   html[dir="rtl"] .workspace{margin-right:0}
   html[dir="rtl"] .sidebar{inset:auto}
 }
+
+/* The language picker shares a fixed-gap group with the logout control. */
+.topbar-actions #languagePicker{margin-inline-start:0}

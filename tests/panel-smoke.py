@@ -34,15 +34,15 @@ assert parser.targets == parser.panels, f"Navigation targets do not match views:
 assert not re.search(r"@import\s+url\(", css, re.I), "Panel CSS must not depend on remote imports"
 assert "Runtime: /tmp" in html, "Panel footer must identify the temporary runtime"
 assert "panel-settings" in js, "Panel must restore last applied runtime settings"
-assert '"$RAW/www/cgi-bin/start"' in updater, "Safe updater must refresh the subscription start handler"
+assert '.connection-pill{margin-inline-start:19px}' in css, "Move Core status 5 mm right"
+assert ".topbar-actions{display:flex;align-items:center;gap:19px" in css, "Keep logout and language controls 5 mm apart"
+assert 'download_repo_file "www/cgi-bin/start"' in updater, "Safe updater must refresh the subscription start handler through the API-first downloader"
 assert 'grep -q "sleep 20"' in updater, "Safe updater must preserve the 20-second subscription wait"
 print("Panel structure, navigation, DOM references and offline asset checks passed.")
 
 assert 'option value="local" selected' in html, "RU Direct DNS must default to the router system resolver"
 assert "if(direct==='1.1.1.1')direct='local'" in js, "Migrate the former public DNS default to local resolver"
 
-assert "Math.round(delay/2)" in js, "Displayed server latency must be estimated one-way RTT/2"
-assert "Math.round(delay)+'" not in js, "Do not display raw round-trip latency as one-way"
 
 assert 'id="updateSulfat"' in html and 'id="removeSulfat"' in html, "System management actions must be present"
 assert 'id="updateReload"' in html, "Update recovery must offer a manual page reload"

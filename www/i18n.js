@@ -31,6 +31,11 @@ Object.assign(dict.zh,{"https://… или vless://…":"https://… 或 vless:/
 Object.assign(dict.en,{"Обновить":"Refresh","Обновление…":"Refreshing…","Обновить эту подписку сейчас?":"Refresh this subscription now?","Не удалось обновить подписку":"Could not refresh subscription","Подписка обновлена. VLESS: ":"Subscription refreshed. VLESS: "," HTTP: ":" HTTP: "});
 Object.assign(dict.fa,{"Обновить":"به‌روزرسانی","Обновление…":"در حال به‌روزرسانی…","Обновить эту подписку сейчас?":"این اشتراک اکنون به‌روزرسانی شود؟","Не удалось обновить подписку":"به‌روزرسانی اشتراک ناموفق بود","Подписка обновлена. VLESS: ":"اشتراک به‌روزرسانی شد. VLESS: "," HTTP: ":" HTTP: "});
 Object.assign(dict.zh,{"Обновить":"更新","Обновление…":"正在更新…","Обновить эту подписку сейчас?":"现在更新此订阅？","Не удалось обновить подписку":"无法更新订阅","Подписка обновлена. VLESS: ":"订阅已更新。VLESS: "," HTTP: ":" HTTP: "});
+
+Object.assign(dict.en,{"Вход в Sulfat":"Sign in to Sulfat","Для доступа к панели войдите с учётной записью OpenWrt.":"Sign in with your OpenWrt account to access the panel.","Логин":"Username","Пароль роутера":"Router password","Войти":"Sign in","Выйти":"Log out","Сеанс истёк. Войдите снова.":"Your session expired. Please sign in again.","Не удалось проверить сессию. Проверьте соединение с роутером.":"Could not verify the session. Check the router connection.","Неверный логин или пароль.":"Incorrect username or password.","Слишком много попыток. Подожди пять минут.":"Too many attempts. Wait five minutes.","Не удалось выполнить вход.":"Sign-in failed.","Не удалось создать сессию.":"Could not create a session."});
+Object.assign(dict.fa,{"Вход в Sulfat":"ورود به Sulfat","Для доступа к панели войдите с учётной записью OpenWrt.":"برای دسترسی به پنل با حساب OpenWrt وارد شوید.","Логин":"نام کاربری","Пароль роутера":"گذرواژه روتر","Войти":"ورود","Выйти":"خروج","Сеанс истёк. Войдите снова.":"نشست منقضی شد. دوباره وارد شوید.","Не удалось проверить сессию. Проверьте соединение с роутером.":"بررسی نشست انجام نشد. اتصال روتر را بررسی کنید.","Неверный логин или пароль.":"نام کاربری یا گذرواژه نادرست است.","Слишком много попыток. Подожди пять минут.":"تلاش‌های زیادی انجام شد. پنج دقیقه صبر کنید.","Не удалось выполнить вход.":"ورود ناموفق بود.","Не удалось создать сессию.":"ایجاد نشست ناموفق بود."});
+Object.assign(dict.zh,{"Вход в Sulfat":"登录 Sulfat","Для доступа к панели войдите с учётной записью OpenWrt.":"请使用 OpenWrt 账户登录以访问控制面板。","Логин":"用户名","Пароль роутера":"路由器密码","Войти":"登录","Выйти":"退出","Сеанс истёк. Войдите снова.":"会话已过期，请重新登录。","Не удалось проверить сессию. Проверьте соединение с роутером.":"无法验证会话，请检查路由器连接。","Неверный логин или пароль.":"用户名或密码错误。","Слишком много попыток. Подожди пять минут.":"尝试次数过多，请等待五分钟。","Не удалось выполнить вход.":"登录失败。","Не удалось создать сессию.":"无法创建会话。"});
+
 const names={en:'English',ru:'Русский',fa:'فارسی',zh:'中文'};
 let lang='en';
 const translate=s=>{const count=String(s).match(/^(\d+) серверов$/);if(count)return lang==='en'?count[1]+' servers':lang==='fa'?count[1]+' سرور':lang==='zh'?count[1]+' 个服务器':s;const exact=dict[lang]?.[s];if(exact)return exact;const keys=Object.keys(dict[lang]||{}).filter(k=>k.length>8&&s.startsWith(k)).sort((a,b)=>b.length-a.length);return keys.length?dict[lang][keys[0]]+s.slice(keys[0].length):s;};
@@ -48,14 +53,14 @@ function apply(){
  document.documentElement.dir=lang==='fa'?'rtl':'ltr';
  document.body.classList.toggle('rtl',lang==='fa');
  walk(document.body);
- const sel=document.getElementById('languageSelect');if(sel)sel.value=lang;
+ const sel=document.getElementById('languageSelect');if(sel)sel.value=lang;const authSel=document.getElementById('authLanguageSelect');if(authSel)authSel.value=lang;
 }
 async function load(){
  try{const r=await fetch('/cgi-bin/language',{cache:'no-store'});const j=await r.json();if(names[j.language])lang=j.language;}catch(_){}
  apply();
 }
 document.addEventListener('change',async e=>{
- if(e.target?.id!=='languageSelect')return;
+ if(!['languageSelect','authLanguageSelect'].includes(e.target?.id))return;
  const next=e.target.value;if(!names[next])return;
  e.target.disabled=true;
  try{const r=await fetch('/cgi-bin/language',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({language:next})});const j=await r.json();if(!r.ok||j.error)throw new Error(j.error||'save failed');lang=next;location.reload();}
