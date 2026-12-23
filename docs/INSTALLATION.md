@@ -32,8 +32,6 @@ The installer reads the current LAN IPv4 address from UCI and starts the Sulfat 
 
 The public panel listener is HTTPS-only and bound to the router's LAN IPv4 address on port `8088`. All browser-facing CGI endpoints require a valid `rpcd` session for `root`. The login and session are checked server-side; hiding the page in JavaScript is not the security boundary. The subscription relay and Core API remain bound to loopback. The self-signed certificate encrypts traffic but is not automatically trusted by browsers. Never forward port 8088 to the internet or expose it through a public reverse proxy.
 
-
-
 The local Core control endpoints are intended to remain bound to loopback. Do not change them to listen on all interfaces.
 
 ## Updating
