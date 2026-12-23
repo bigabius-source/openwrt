@@ -251,7 +251,7 @@ function renderSubscriptionItems(items){
  selectedSubscriptionUrl=items[0]?.url||selectedSubscriptionUrl||'';
  $('subscription').value='';
  if(!items.length){root.innerHTML='<p class="muted">Пока нет сохранённых подписок. Добавь первую ссылку выше.</p>';return}
- root.innerHTML=items.map(item=>'<div class="subscription-entry"><div class="subscription-entry-info"><b>'+esc(item.name||'Подписка')+'</b><small>Источник общего пула · '+esc(item.id)+'</small></div><div class="subscription-entry-actions"><button class="button button-danger-quiet" data-delete-sub="'+esc(item.id)+'">Удалить</button></div></div>').join('');
+ root.innerHTML=items.map(item=>'<div class="subscription-entry"><div class="subscription-entry-info"><b>'+esc(item.name||'Подписка')+'</b><small>Источник общего пула · '+esc(item.id)+'</small></div><div class="subscription-entry-actions"><button class="button button-quiet" data-refresh-sub="'+esc(item.id)+'">Обновить</button><button class="button button-danger-quiet" data-delete-sub="'+esc(item.id)+'">Удалить</button></div></div>').join('');
 }
 async function refreshSubscriptionList(){
  const root=$('subscriptionList');if(!root)return;
@@ -269,6 +269,24 @@ async function refreshSubscriptionList(){
 }
 $('saveSubscription').onclick=async()=>{try{await saveSubscriptionValue($('subscription').value)}catch(e){toast(e.message)}};
 $('subscriptionList').addEventListener('click',async event=>{
+ const refreshButton=event.target.closest('[data-refresh-sub]');
+ if(refreshButton){
+  const id=refreshButton.dataset.refreshSub;
+  if(!confirm('Обновить эту подписку сейчас?'))return;
+  refreshButton.disabled=true;
+  const originalText=refreshButton.textContent;
+  refreshButton.textContent='Обновление…';
+  try{
+   const r=await fetch('/cgi-bin/refresh-subscription',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&id='+encodeURIComponent(id),credentials:'same-origin'});
+   const d=await r.json();
+   if(!r.ok||d.error)throw new Error(d.error||'Не удалось обновить подписку');
+   toast(d.message||('Подписка обновлена. VLESS: '+(d.vless??'—')+', HTTP: '+(d.http_vless??'—')));
+   await refreshSubscriptionList();
+   await refreshSubscriptionPreview();
+   await refresh();
+  }catch(error){toast(error.message);refreshButton.disabled=false;refreshButton.textContent=originalText;}
+  return;
+ }
  const del=event.target.closest('[data-delete-sub]');
  if(!del)return;
  const id=del.dataset.deleteSub;
