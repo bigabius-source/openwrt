@@ -71,7 +71,7 @@ See [current implementation and limitations](docs/STATUS.md) for platform requir
 
 **Supported target:** OpenWrt 25.12 or newer, x86_64.
 
-**Web panel:** after installation, open `https://<router-address>:8088` in a browser. Replace `<router-address>` with the router's LAN IP address or hostname. Sign in as `root` with the router's actual OpenWrt password. The installer creates a self-signed HTTPS certificate, so the browser will show a certificate warning until you trust that certificate.
+**Web panel:** after installation, open `https://<router-address>:8088` in a browser. Replace `<router-address>` with the router's LAN IP address or hostname. Sign in as `root` with the router's actual OpenWrt password. A configured root password is required; passwordless login is not supported. The installer creates a self-signed HTTPS certificate, so the browser will show a certificate warning until you trust that certificate.
 
 Connect to the router over SSH and run as root:
 
