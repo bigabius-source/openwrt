@@ -2,7 +2,7 @@ name: Sulfat panel authentication test
 
 on:
   push:
-    branches: [main, test/panel-auth, test/panel-auth-ui-ping]
+    branches: [main, merge/panel-auth-main, test/panel-auth, test/panel-auth-ui-ping]
   workflow_dispatch:
 
 jobs:
