@@ -1,0 +1,77 @@
+#!/bin/sh
+APP="${APP:-/tmp/sulfat-router}"
+PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
+printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+[ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется POST-запрос."}'; exit 0; }
+len="${CONTENT_LENGTH:-0}"
+case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный запрос"}'; exit 0;; esac
+[ "$len" -gt 0 ] && [ "$len" -le 256 ] || { echo '{"error":"Некорректный размер запроса"}'; exit 0; }
+body="$(dd bs=1 count="$len" 2>/dev/null)"
+case "$body" in action=1\&id=*) id="${body#action=1\&id=}";; *) echo '{"error":"Некорректный запрос"}'; exit 0;; esac
+case "${HTTP_ORIGIN:-}" in "http://${HTTP_HOST:-}"|"https://${HTTP_HOST:-}") ;; *) echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0;; esac
+case "$id" in *[!0-9a-fA-F]*) echo '{"error":"Некорректный идентификатор подписки."}'; exit 0;; esac
+[ "${#id}" -eq 16 ] || { echo '{"error":"Некорректный идентификатор подписки."}'; exit 0; }
+[ ! -s "$APP/router.mode" ] || { echo '{"error":"Сначала выключи прозрачную маршрутизацию, затем обновляй подписки."}'; exit 0; }
+dir="$PERSIST_DIR/catalog/$id"
+[ -s "$dir/source.txt" ] || { echo '{"error":"Подписка не найдена."}'; exit 0; }
+[ -x "$APP/hiddify-core" ] || { echo '{"error":"Hiddify Core не найден."}'; exit 0; }
+command -v jq >/dev/null 2>&1 || { echo '{"error":"Для проверки подписки требуется jq."}'; exit 0; }
+LOCK="$APP/subscription-refresh-$id.lock"
+if ! mkdir "$LOCK" 2>/dev/null; then echo '{"error":"Эта подписка уже обновляется. Подожди завершения."}'; exit 0; fi
+trap 'rm -rf "$LOCK"; rm -f "$tmp" "$parsed"' EXIT HUP INT TERM
+url="$(cat "$dir/source.txt")"
+case "$url" in http://*|https://*) ;; *) echo '{"error":"Сохранённая ссылка имеет неверный формат."}'; exit 0;; esac
+download_url="${url%%#*}"
+tmp="$APP/subscription-refresh-$id.$$"
+parsed="$APP/subscription-refresh-$id.$$.json"
+USER_AGENT='HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box'
+if ! wget -q -T 60 -O "$tmp" --header="User-Agent: $USER_AGENT" "$download_url"; then
+ rest="${download_url#*://}"; authority="${rest%%/*}"; host="${authority%%:*}"
+ case "$host" in ''|*[!0-9.]*) echo '{"error":"Не удалось загрузить подписку. Старые данные сохранены."}'; exit 0;; esac
+ dots="$(printf '%s' "$host" | tr -cd '.' | wc -c | tr -d ' ')"
+ if [ "$dots" != 3 ] || ! wget --no-check-certificate -q -T 60 -O "$tmp" --header="User-Agent: $USER_AGENT" "$download_url"; then
+  echo '{"error":"Не удалось загрузить подписку. Старые данные сохранены."}'; exit 0
+ fi
+fi
+[ -s "$tmp" ] || { echo '{"error":"Сервер вернул пустой ответ. Старые данные сохранены."}'; exit 0; }
+if ! "$APP/hiddify-core" parse "$tmp" -o "$parsed" >/dev/null 2>&1 ||
+   ! jq -e 'type=="object" and ((.outbounds|type)=="array" or (.endpoints|type)=="array")' "$parsed" >/dev/null 2>&1; then
+ echo '{"error":"Hiddify Core не смог разобрать подписку. Старые данные сохранены."}'; exit 0
+fi
+vless="$(jq '[.outbounds[]? | select(.type=="vless")]|length' "$parsed")"
+http_vless="$(jq '[.outbounds[]? | select(.type=="vless" and .transport.type=="http")]|length' "$parsed")"
+cp "$dir/cache.txt" "$LOCK/cache.old" 2>/dev/null || true
+cp "$dir/parsed.json" "$LOCK/parsed.old" 2>/dev/null || true
+cp "$dir/time.txt" "$LOCK/time.old" 2>/dev/null || true
+mv "$tmp" "$dir/cache.txt.new" && mv "$dir/cache.txt.new" "$dir/cache.txt" || { echo '{"error":"Не удалось записать кэш. Старые данные сохранены."}'; exit 0; }
+mv "$parsed" "$dir/parsed.json.new" && mv "$dir/parsed.json.new" "$dir/parsed.json" || {
+ [ ! -f "$LOCK/cache.old" ] || cp "$LOCK/cache.old" "$dir/cache.txt"
+ echo '{"error":"Не удалось сохранить результат разбора. Старые данные восстановлены."}'; exit 0;
+}
+date +%s > "$dir/time.txt.new" && mv "$dir/time.txt.new" "$dir/time.txt"
+chmod 0600 "$dir"/*
+active="$(cat "$PERSIST_DIR/active-id.txt" 2>/dev/null || true)"
+restore_previous(){
+ [ ! -f "$LOCK/cache.old" ] || cp "$LOCK/cache.old" "$dir/cache.txt"
+ [ ! -f "$LOCK/parsed.old" ] || cp "$LOCK/parsed.old" "$dir/parsed.json"
+ [ ! -f "$LOCK/time.old" ] || cp "$LOCK/time.old" "$dir/time.txt"
+ if [ "$active" = "$id" ]; then
+  for pair in "source.txt:subscription-source.txt" "cache.txt:subscription-cache.txt" "parsed.json:subscription-cache-parsed.json" "time.txt:subscription-cache-time.txt"; do
+   src="${pair%%:*}"; dst="${pair#*:}"
+   [ ! -f "$dir/$src" ] || { cp "$dir/$src" "$PERSIST_DIR/$dst.tmp" && mv "$PERSIST_DIR/$dst.tmp" "$PERSIST_DIR/$dst"; cp "$dir/$src" "$APP/$dst"; }
+  done
+ fi
+}
+if [ "$active" = "$id" ]; then
+ for pair in "source.txt:subscription-source.txt" "cache.txt:subscription-cache.txt" "parsed.json:subscription-cache-parsed.json" "time.txt:subscription-cache-time.txt"; do
+  src="${pair%%:*}"; dst="${pair#*:}"
+  cp "$dir/$src" "$PERSIST_DIR/$dst.tmp" && mv "$PERSIST_DIR/$dst.tmp" "$PERSIST_DIR/$dst"
+  [ ! -d "$APP" ] || cp "$dir/$src" "$APP/$dst"
+ done
+fi
+if ! SULFAT_PERSIST_DIR="$PERSIST_DIR" APP="$APP" sh "$APP/server-pool.sh" >> "$APP/server-pool.log" 2>&1; then
+ restore_previous
+ SULFAT_PERSIST_DIR="$PERSIST_DIR" APP="$APP" sh "$APP/server-pool.sh" >> "$APP/server-pool.log" 2>&1 || true
+ echo '{"error":"Не удалось пересобрать общий пул. Предыдущая версия подписки восстановлена."}'; exit 0
+fi
+printf '{"ok":true,"updated":true,"vless":%s,"http_vless":%s,"message":"Подписка обновлена; общий пул пересобран. Переподключи Sulfat, чтобы применить изменения."}\n' "$vless" "$http_vless"
