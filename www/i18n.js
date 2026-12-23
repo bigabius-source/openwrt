@@ -27,6 +27,10 @@ Object.assign(dict.zh,{"↻ Обновить Sulfat":"↻ 更新 Sulfat","× У�
 Object.assign(dict.en,{"https://… или vless://…":"https://… or vless://…","1.1.1.1 или https://…":"1.1.1.1 or https://…"});
 Object.assign(dict.fa,{"https://… или vless://…":"https://… یا vless://…","1.1.1.1 или https://…":"1.1.1.1 یا https://…"});
 Object.assign(dict.zh,{"https://… или vless://…":"https://… 或 vless://…","1.1.1.1 или https://…":"1.1.1.1 或 https://…"});
+
+Object.assign(dict.en,{"Обновить":"Refresh","Обновление…":"Refreshing…","Обновить эту подписку сейчас?":"Refresh this subscription now?","Не удалось обновить подписку":"Could not refresh subscription","Подписка обновлена. VLESS: ":"Subscription refreshed. VLESS: "," HTTP: ":" HTTP: "});
+Object.assign(dict.fa,{"Обновить":"به‌روزرسانی","Обновление…":"در حال به‌روزرسانی…","Обновить эту подписку сейчас?":"این اشتراک اکنون به‌روزرسانی شود؟","Не удалось обновить подписку":"به‌روزرسانی اشتراک ناموفق بود","Подписка обновлена. VLESS: ":"اشتراک به‌روزرسانی شد. VLESS: "," HTTP: ":" HTTP: "});
+Object.assign(dict.zh,{"Обновить":"更新","Обновление…":"正在更新…","Обновить эту подписку сейчас?":"现在更新此订阅？","Не удалось обновить подписку":"无法更新订阅","Подписка обновлена. VLESS: ":"订阅已更新。VLESS: "," HTTP: ":" HTTP: "});
 const names={en:'English',ru:'Русский',fa:'فارسی',zh:'中文'};
 let lang='en';
 const translate=s=>{const count=String(s).match(/^(\d+) серверов$/);if(count)return lang==='en'?count[1]+' servers':lang==='fa'?count[1]+' سرور':lang==='zh'?count[1]+' 个服务器':s;const exact=dict[lang]?.[s];if(exact)return exact;const keys=Object.keys(dict[lang]||{}).filter(k=>k.length>8&&s.startsWith(k)).sort((a,b)=>b.length-a.length);return keys.length?dict[lang][keys[0]]+s.slice(keys[0].length):s;};
