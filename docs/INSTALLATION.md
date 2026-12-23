@@ -6,7 +6,7 @@
 - x86_64 architecture.
 - Root SSH access.
 - Working access to at least one supported download route: the official GitHub release or Sulfat's pinned mirror for Core, and raw GitHub or jsDelivr for repository files. Network filters, DNS, TLS inspection and provider routing can affect these routes differently.
-- An existing web server binary supported by the installer (BusyBox `httpd` or `uhttpd`).
+- `uhttpd` with TLS support for the public panel listener. The installer may install `uhttpd`, `libustream-wolfssl20201210` and `px5g-wolfssl` if missing. BusyBox `httpd` may still be used for the private loopback subscription relay.
 
 The installer may install the small `jq` package if it is missing. It does not build or flash router firmware.
 
@@ -14,12 +14,12 @@ The installer may install the small `jq` package if it is missing. It does not b
 
 Run the one-line command from the [README](../README.md) as root. Before stopping or removing an existing runtime, the installer downloads all required files into a separate staging directory. It tries the official Hiddify v6.1.1 release first and the pinned Sulfat release asset as a fallback; both must match the same pinned SHA-256. Repository files are fetched from raw GitHub, with jsDelivr as a fallback. The archive checksum and tar structure are checked before the active runtime is touched. If any required download or validation fails, installation exits and leaves the previous runtime in place.
 
-The installer reads the current LAN IPv4 address from UCI to print the panel address. It is designed not to change the LAN address or rewrite network/firewall UCI settings. Review the script before running it if you need to audit every action.
+The installer reads the current LAN IPv4 address from UCI and starts the Sulfat panel on `https://<router-LAN-address>:8088`. It creates a self-signed certificate under `/etc/sulfat/subscriptions/` and protects the login session with an `HttpOnly`, `Secure`, `SameSite=Strict` cookie. The login uses the OpenWrt `rpcd` session API and accepts only `root`; Sulfat does not store the router password. The browser will show a trust warning for the self-signed certificate until you accept or install it as trusted. The installer does not rewrite the router’s existing LuCI/uhttpd configuration or change the LAN address/network/firewall UCI settings.
 
 ## Runtime and persistence
 
 - Application binaries, panel files, working data and logs are staged under `/tmp/sulfat-router`.
-- Saved subscription catalog data is stored under `/etc/sulfat/subscriptions`.
+- Saved subscription catalog data and the Sulfat HTTPS certificate/private key are stored under `/etc/sulfat/subscriptions`; the private key is mode `0600` and the directory is mode `0700`.
 - The runtime directory in `/tmp` is volatile and is cleared on reboot.
 - The enabled `sulfat-router` boot service automatically attempts to restore the panel and Hiddify Core after reboot, even if transparent routing was disabled. It tries raw GitHub and then jsDelivr for the installer; the installer has its own Core and repository-file fallbacks. If all configured routes are unavailable, restoration waits for a later retry or manual recovery.
 - Saved subscription data and the transparent-mode preference are stored persistently under `/etc/sulfat`.
@@ -30,7 +30,7 @@ The installer reads the current LAN IPv4 address from UCI to print the panel add
 
 ## Network exposure
 
-The current panel listens on the router's LAN address over HTTP and **does not require a login or password**. Anyone who can reach that LAN address and port can access the panel. HTTP also does not encrypt panel traffic. Do not forward its port from the internet, expose it through a public reverse proxy, or use it on an untrusted Wi-Fi/network. Restrict access at the network boundary until panel authentication and HTTPS are implemented.
+The public panel listener is HTTPS-only and bound to the router's LAN IPv4 address on port `8088`. All browser-facing CGI endpoints require a valid `rpcd` session for `root`. The login and session are checked server-side; hiding the page in JavaScript is not the security boundary. The subscription relay and Core API remain bound to loopback. The self-signed certificate encrypts traffic but is not automatically trusted by browsers. Never forward port 8088 to the internet or expose it through a public reverse proxy.
 
 The local Core control endpoints are intended to remain bound to loopback. Do not change them to listen on all interfaces.
 

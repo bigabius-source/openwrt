@@ -1,5 +1,7 @@
 #!/bin/sh
 set -eu
+# These smoke tests invoke CGI locally; emulate the loopback peer used by the private relay.
+export REMOTE_ADDR=127.0.0.1
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 APP=/tmp/sulfat-router
 PERSIST_DIR="$(mktemp -d)"

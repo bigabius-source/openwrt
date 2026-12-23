@@ -227,3 +227,11 @@ pre{max-height:460px;overflow:auto;margin:17px 0 0;padding:15px;border:1px solid
 .server-name,.server-meta{display:block;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.45}
 .server-name{overflow:visible;text-overflow:clip;font-size:11px;font-weight:650}
 .server-meta{flex:none;font-size:10px;color:var(--muted)}
+
+
+/* Topbar alignment: move Core status 5 mm right and keep account controls together. */
+.connection-pill{margin-inline-start:19px}
+.topbar-actions{display:flex;align-items:center;gap:19px;flex:none}
+@media(max-width:760px){.connection-pill{margin-inline-start:0}.topbar-actions{gap:10px}}
+@media(max-width:420px){.topbar-actions{gap:8px}}
+

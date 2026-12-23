@@ -1,4 +1,5 @@
 #!/bin/sh
+if [ -n "${REQUEST_METHOD:-}" ]; then case "${REMOTE_ADDR:-}" in 127.0.0.1|::1) ;; *) . /tmp/sulfat-router/auth-guard.sh;; esac; fi
 APP=/tmp/sulfat-router
 PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
 POLICY="/etc/sulfat/connection-policy"

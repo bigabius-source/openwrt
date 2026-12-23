@@ -71,7 +71,7 @@ See [current implementation and limitations](docs/STATUS.md) for platform requir
 
 **Supported target:** OpenWrt 25.12 or newer, x86_64.
 
-**Web panel:** after installation, open `http://<router-address>:8088` in a browser. Replace `<router-address>` with the router's LAN IP address or hostname.
+**Web panel:** after installation, open `https://<router-address>:8088` in a browser. Replace `<router-address>` with the router's LAN IP address or hostname. Sign in as `root` with the router's actual OpenWrt password. The installer creates a self-signed HTTPS certificate, so the browser will show a certificate warning until you trust that certificate.
 
 Connect to the router over SSH and run as root:
 
@@ -87,7 +87,7 @@ To update the panel/runtime using the dedicated updater:
 wget -O /tmp/sulfat-router-update-panel.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/update-panel.sh && sh /tmp/sulfat-router-update-panel.sh
 ```
 
-Read [Installation and safety notes](docs/INSTALLATION.md) before installing. **The current panel has no login/password and uses unencrypted HTTP**, so anyone with access to the LAN may reach it. Keep it on a trusted, isolated LAN and never expose port 8088 to the internet. Keep SSH access available while testing. The installer is designed not to change the LAN address or rewrite network/firewall UCI settings, but you should still keep a router backup.
+Read [Installation and safety notes](docs/INSTALLATION.md) before installing. The panel uses a login gate backed by OpenWrt's `rpcd` session API: only `root` is accepted, and the password is checked against the router's real account. The password is not saved by Sulfat. The panel uses HTTPS on port 8088 and protects all browser-facing CGI endpoints; the private Core relay remains bound to loopback. The self-signed certificate encrypts the connection but requires a one-time browser trust exception. Never expose port 8088 to the internet. Keep SSH access available while testing and keep a router backup.
 
 ## Screenshots
 

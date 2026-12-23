@@ -1,0 +1,76 @@
+name: Sulfat panel authentication test
+
+on:
+  push:
+    branches: [main, merge/panel-auth-main, test/panel-auth, test/panel-auth-ui-ping]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    env:
+      REMOTE_ADDR: 127.0.0.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell syntax
+        run: |
+          set -eu
+          sh -n install.sh
+          sh -n update-panel.sh
+          sh -n auth-lib.sh
+          sh -n auth-guard.sh
+          for f in www/cgi-bin/*; do sh -n "$f"; done
+          sh -n server-pool.sh
+          sh -n router-runtime.sh
+          sh -n log-cap.sh
+          awk '/^cat > \/etc\/init.d\/sulfat-router <<.SULFAT_INIT.$/ {copy=1; next} copy && /^SULFAT_INIT$/ {exit} copy {print}' install.sh > /tmp/sulfat-init
+          test -s /tmp/sulfat-init
+          sh -n /tmp/sulfat-init
+      - name: Check JavaScript syntax
+        run: |
+          node --check www/auth.js
+          node --check www/app.js
+          node --check www/i18n.js
+          node --check www/diagnostics.js
+      - name: Verify authentication coverage
+        run: |
+          set -eu
+          for f in api status start stop log diagnostics subscription subscription-info subscription-preview delete-subscription save-subscription subscription-list subscription-select save-settings panel-settings connection-mode router-check router-mode system-update update-status remove-sulfat server-pool refresh-subscription; do
+            grep -Fq '. /tmp/sulfat-router/auth-guard.sh' "www/cgi-bin/$f"
+          done
+          grep -Fq 'ubus call session login' www/cgi-bin/auth-login
+          grep -Fq 'ubus call session get' auth-lib.sh
+          grep -Fq 'ubus call session destroy' www/cgi-bin/auth-logout
+          grep -Fq 'HttpOnly; Secure; SameSite=Strict' www/cgi-bin/auth-login
+          grep -Fq 'subjectAltName=IP:' install.sh
+          grep -Fq 'uhttpd -s "$LAN_IP:8088"' install.sh
+          grep -Fq 'https://$LAN_IP:8088' install.sh
+          grep -Fq 'REPO_BRANCH="main"' install.sh
+          grep -Fq 'topbar-actions' www/index.html
+          grep -Fq 'gap:19px' www/style.css
+          grep -Fq 'auth-guard.sh' install.sh
+          grep -Fq 'auth.js' install.sh
+          grep -Fq 'authLanguageSelect' www/i18n.js
+          grep -Fq 'Object.assign(dict.fa' www/i18n.js
+          grep -Fq 'Object.assign(dict.zh' www/i18n.js
+      - name: Check installer stages before replacing the running panel
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path('install.sh').read_text()
+          stage=s.index('Stage and validate every required download')
+          stop=s.index('Останавливаю предыдущую установку Sulfat')
+          remove=s.index('rm -rf "$APP_DIR"', stop)
+          cert=s.index('PANEL_CERT="$PERSIST_DIR/panel.crt"')
+          assert cert < stage < stop < remove
+          assert 'Текущая установка не изменена' in s[stage:stop]
+          print('Installer ordering verified.')
+          PY
+      - name: Run existing router and panel smoke tests
+        run: |
+          sh tests/server-pool-smoke.sh
+          sh tests/router-runtime-smoke.sh
+          sh tests/save-settings-smoke.sh
+          sh tests/cgi-smoke.sh
+          sh tests/process-lifecycle-smoke.sh
+          python3 tests/panel-smoke.py

@@ -7,10 +7,53 @@
   <meta name="theme-color" content="#0b0e14">
   <title>Sulfat Router</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/style.css?v=20261222-panel22">
+  <link rel="stylesheet" href="/style.css?v=20261223-panel23">
   <link rel="stylesheet" href="/i18n.css?v=i18n1">
+  <style>
+    body.auth-pending .app-shell,body.auth-required .app-shell{display:none!important}
+    .auth-gate{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 0%,#25243d 0%,#10121b 48%,#090b11 100%);color:#f4f2ff;font-family:inherit}
+    .auth-gate[hidden]{display:none!important}
+    .auth-card{width:min(100%,410px);padding:32px;border:1px solid rgba(183,163,255,.2);border-radius:22px;background:rgba(18,20,31,.96);box-shadow:0 24px 80px #0008}
+    .auth-brand{display:flex;align-items:center;gap:12px;margin-bottom:24px}
+    .auth-brand-mark{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:#b5a0ff;color:#151322;font-size:25px;font-weight:800}
+    .auth-brand small{display:block;color:#aaa5c0;letter-spacing:.16em;font-size:10px;margin-top:3px}
+    .auth-card h1{font-size:25px;margin:0 0 8px}
+    .auth-card>p{color:#aaa8ba;line-height:1.5;margin:0 0 24px}
+    .auth-field{display:grid;gap:8px;margin:16px 0;color:#d8d5e4;font-size:13px}
+    .auth-field input{width:100%;box-sizing:border-box;padding:13px 14px;border:1px solid #39364c;border-radius:11px;background:#0d0f18;color:#fff;font:inherit;outline:none}
+    .auth-field input:focus{border-color:#b5a0ff;box-shadow:0 0 0 3px #b5a0ff22}
+    .auth-actions{display:flex;gap:12px;align-items:center;margin-top:22px}
+    .auth-submit{flex:1;border:0;border-radius:11px;padding:13px;background:#b5a0ff;color:#151322;font-weight:700;font-size:14px;cursor:pointer}
+    .auth-submit:disabled{opacity:.6;cursor:wait}
+    .auth-language{max-width:125px;padding:11px 8px;border:1px solid #39364c;border-radius:10px;background:#0d0f18;color:#eee}
+    .auth-error{margin:14px 0 0;color:#ff9caa;font-size:13px;line-height:1.4}
+    #logoutButton{white-space:nowrap}
+    @media(max-width:520px){.auth-card{padding:25px 21px}.auth-actions{align-items:stretch;flex-direction:column}.auth-language{max-width:none}}
+  </style>
 </head>
-<body>
+<body class="auth-pending">
+  <div id="authGate" class="auth-gate" hidden>
+    <section class="auth-card" aria-labelledby="authTitle">
+      <div class="auth-brand"><span class="auth-brand-mark">S</span><span><b>Sulfat Router</b><small>ROUTER CONTROL</small></span></div>
+      <h1 id="authTitle">Вход в Sulfat</h1>
+      <p>Для доступа к панели войдите с учётной записью OpenWrt.</p>
+      <form id="authForm">
+        <label class="auth-field">Логин
+          <input id="authUsername" value="root" autocomplete="username" readonly>
+        </label>
+        <label class="auth-field">Пароль роутера
+          <input id="authPassword" type="password" autocomplete="current-password" required>
+        </label>
+        <div class="auth-actions">
+          <button class="auth-submit" type="submit">Войти</button>
+          <select id="authLanguageSelect" class="auth-language" aria-label="Язык интерфейса">
+            <option value="en">English</option><option value="ru">Русский</option><option value="fa">فارسی</option><option value="zh">中文</option>
+          </select>
+        </div>
+        <p id="authError" class="auth-error" role="alert" hidden></p>
+      </form>
+    </section>
+  </div>
   <div class="app-shell">
     <aside class="sidebar">
       <button class="brand" type="button" data-view-target="overview" aria-label="Sulfat — на главную">
@@ -44,7 +87,7 @@
         <div class="mobile-brand"><span class="brand-mark">S</span><b>Sulfat</b></div>
         <div class="breadcrumb">SULFAT <span>/</span> <b id="currentSection">Обзор</b></div>
         <div class="connection-pill" id="connectionPill"><i id="dot"></i><span id="state">Проверка состояния</span></div>
-        <div id="languagePicker"><label for="languageSelect">Язык</label><select id="languageSelect" aria-label="Язык интерфейса"><option value="en">English</option><option value="ru">Русский</option><option value="fa">فارسی</option><option value="zh">中文</option></select></div>
+        <div class="topbar-actions"><button class="button button-quiet" id="logoutButton" type="button">Выйти</button><div id="languagePicker"><label for="languageSelect">Язык</label><select id="languageSelect" aria-label="Язык интерфейса"><option value="en">English</option><option value="ru">Русский</option><option value="fa">فارسی</option><option value="zh">中文</option></select></div></div>
       </header>
 
       <main class="main-content">
@@ -145,6 +188,7 @@
     </div>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
+  <script src="/auth.js?v=1"></script>
   <script src="/app.js?v=20261222-panel21"></script>
   <script src="/diagnostics.js?v=20261222-panel6"></script>
   <script src="/i18n.js?v=i18n1"></script>
