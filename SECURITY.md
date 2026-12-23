@@ -11,6 +11,6 @@ Open a private GitHub security advisory for this repository if private vulnerabi
 
 ## Deployment precautions
 
-Sulfat is experimental. The current panel uses HTTP on the LAN and currently has no login/password. Anyone who can reach the panel port can access it, and HTTP does not encrypt traffic. Never expose the panel port to the public internet. Use only on a trusted, isolated LAN until authentication and HTTPS are implemented. Keep Core control endpoints on loopback, protect router SSH access, and redact subscription URLs and authentication data from diagnostic output.
+Sulfat is experimental. The panel uses HTTPS on the LAN and requires a login as `root` with the router's actual OpenWrt password; passwordless login is not supported. Browser-facing CGI endpoints validate the `rpcd` session server-side, while the private Core relay remains bound to loopback. The installer creates a self-signed certificate, which browsers will warn about until it is trusted. Never expose or forward the panel port to the public internet. Keep router SSH access protected, and redact subscription URLs and authentication data from diagnostic output.
 
 Please allow maintainers reasonable time to investigate and prepare a fix before public disclosure.
