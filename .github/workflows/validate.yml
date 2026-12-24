@@ -24,6 +24,9 @@ jobs:
           sh -n psiphon-failover.sh
           sh -n tests/connection-watch-smoke.sh
           sh -n www/cgi-bin/status
+          sh -n www/cgi-bin/auth-login
+          sh -n www/cgi-bin/auth-logout
+          sh -n www/cgi-bin/language
           sh -n www/cgi-bin/api
           sh -n www/cgi-bin/start
           sh -n www/cgi-bin/stop
