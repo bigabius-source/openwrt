@@ -20,6 +20,8 @@ ACTION
   case "$pid" in ''|*[!0-9]*) continue;; esac
   if [ -r "/proc/$pid/cmdline" ]; then cmd="$(tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)"; case "$cmd" in *"$needle"*) kill "$pid" 2>/dev/null || true;; esac; fi
  done
+ rm -f /usr/share/luci/menu.d/luci-app-sulfat.json /www/luci-static/resources/view/sulfat/redirect.js
+ rmdir /www/luci-static/resources/view/sulfat 2>/dev/null || true
  /etc/init.d/sulfat-router disable >/dev/null 2>&1 || true
  rm -f /etc/init.d/sulfat-router /etc/rc.d/S99sulfat-router /etc/rc.d/K10sulfat-router
  rm -rf "$APP" /etc/sulfat /tmp/sulfat-router-update.sh /tmp/.sulfat-reinstall-preserve
