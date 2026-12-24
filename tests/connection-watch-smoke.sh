@@ -13,10 +13,15 @@ cat > "$TMP/no-selector.json" <<'JSON'
 {"proxies":{"items":[{"tag":"lowest","selected":"backup-fast"}]}}
 JSON
 unknown="$(sh "$ROOT/connection-watch.sh" inspect "$TMP/no-selector.json" manual-healthy)"
+backup="$(sh "$ROOT/connection-watch.sh" inspect-lowest "$TMP/status.json")"
 [ "$healthy" = 143 ]
 [ "$dead" = 65000 ]
 [ "$missing" = -1 ]
 [ "$unknown" = -2 ]
+[ "$backup" = backup-fast ]
+grep -Fq 'STATE="/etc/sulfat/connection-failover.state"' "$ROOT/connection-watch.sh"
+grep -Fq 'preserve' "$ROOT/connection-watch.sh"
+grep -Fq 'force' "$ROOT/connection-watch.sh"
 grep -Fq 'api_select lowest' "$ROOT/connection-watch.sh"
 grep -Fq 'api_select "$OUTBOUND"' "$ROOT/connection-watch.sh"
 grep -Fq 'api/urltest' "$ROOT/connection-watch.sh"
