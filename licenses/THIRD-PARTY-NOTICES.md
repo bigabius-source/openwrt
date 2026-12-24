@@ -20,7 +20,7 @@ Sulfat Router is a separate project and is not the Hiddify project. Hiddify Core
 - Exact upstream source commit: `a3384a551c6243de67ae4d710ac4b4e80e4101b5`
 - License: GNU General Public License, version 3.0 (GPL-3.0)
 - License text: `LICENSE-PSIPHON-TUNNEL-CORE-GPL-3.0.txt`
-- Corresponding source archive: `psiphon-tunnel-core-a3384a551c6243de67ae4d710ac4b4e80e4101b5-source.tar.gz`, published with the Sulfat Hiddify Core v6.2.1 mirror release and listed in `SHA256SUMS`.
+- Corresponding source archive: [immutable upstream archive at the exact source commit](https://codeload.github.com/Psiphon-Labs/psiphon-tunnel-core/tar.gz/a3384a551c6243de67ae4d710ac4b4e80e4101b5). The Sulfat mirror workflow is configured to publish a copy, the license text and a SHA-256 entry with the [Hiddify Core v6.2.1 mirror release](https://github.com/bigabius-source/openwrt/releases/tag/hiddify-core-v6.2.1) when run.
 
 Sulfat does not distribute a separate Psiphon executable; this is a dependency embedded in the Hiddify Core binary. The software license does not grant independent rights to use the hosted Psiphon network. See [Psiphon component and service-term notes](../docs/PSIPHON.md) and the [Psiphon Terms of Service](https://psiphon.ca/en/license). Psiphon is an independent project; Sulfat is not affiliated with or endorsed by Psiphon.
 
