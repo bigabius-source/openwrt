@@ -108,6 +108,7 @@ PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" ensure tun0
 PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" ensure tun0
 [ "$(wc -l < "$APP/nft-state" | tr -d ' ')" = 3 ]
 printf 'foreign accept comment "external" # handle 999\n' >> "$APP/nft-state"
+printf '%s\n' tun0 > "$APP/router.tun"
 printf ' chain input { accept comment "external" }\n' >> "$APP/sing-box-table"
 PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" cleanup tun0
 [ "$(wc -l < "$APP/nft-state" | tr -d ' ')" = 1 ]
