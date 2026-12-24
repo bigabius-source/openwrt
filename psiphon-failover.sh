@@ -8,6 +8,7 @@ PIDFILE="$APP/psiphon-failover.pid"
 LOG="$APP/psiphon-failover.log"
 API="http://127.0.0.1:18088"
 INTERVAL=60
+RECOVERY_INTERVAL=300
 BAD_LIMIT=3
 GOOD_LIMIT=2
 COOLDOWN=300
@@ -41,7 +42,7 @@ pool_buildable(){
   [ -s "$APP/psiphon-recovery-check.json" ]
 }
 healthy_subscription_servers(){
-  wget -qO "$APP/psiphon-failover-urltest.tmp" -T 20 --header='Content-Type: application/json' --post-data='{"tag":"select"}' "$API/api/urltest" 2>/dev/null || return 2
+  wget -qO "$APP/psiphon-failover-urltest.tmp" -T 60 --header='Content-Type: application/json' --post-data='{"tag":"select"}' "$API/api/urltest" 2>/dev/null || return 2
   grep -q '"error"' "$APP/psiphon-failover-urltest.tmp" && { rm -f "$APP/psiphon-failover-urltest.tmp"; return 2; }
   rm -f "$APP/psiphon-failover-urltest.tmp"
   sleep 8
@@ -124,7 +125,7 @@ watch_loop(){
           log "Subscription pool is still empty or invalid; staying on standalone Psiphon"
         fi
       fi
-      next_check=$((now+INTERVAL))
+      if [ "$mode" = standalone ]; then next_check=$((now+RECOVERY_INTERVAL)); else next_check=$((now+INTERVAL)); fi
     fi
     sleep 5
   done
