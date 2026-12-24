@@ -348,6 +348,8 @@ async function connectNow(){
   const isRunning=$('quickConnect').dataset.running==='true';
   const persistent=$('routerModeToggle').dataset.persistent==='true';
   const routerEnabled=$('routerModeToggle').dataset.enabled==='true';
+  const selectedMode=$('psiphonMode')?.value||'off';
+  if(selectedMode==='standalone'&&persistent){toast('Для самостоятельного Psiphon сначала отключи прозрачный режим роутера.');return}
   // The actual Core process takes priority over the persistent transparent-mode preference.
   // A Core started from the subscription page must remain stoppable from the main dashboard.
   if(isRunning){
@@ -362,7 +364,7 @@ async function connectNow(){
    toast(action==='enable'?'Прозрачное подключение Sulfat активно':'Sulfat полностью отключён');
    await refresh();return;
   }
-  const mode=$('psiphonMode')?.value||'off';
+  const mode=selectedMode;
   const settings=JSON.stringify(makeSettings());
   if(mode==='standalone'){
    const saved=await fetch('/cgi-bin/save-settings',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&settings='+encodeURIComponent(settings),credentials:'same-origin'});
