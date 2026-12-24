@@ -15,6 +15,7 @@ jobs:
         run: |
           sh -n install.sh
           sh -n update-panel.sh
+          sh -n tests/origin-guard-smoke.sh
           sh -n router-runtime.sh
           sh -n log-cap.sh
           sh -n www/cgi-bin/status
@@ -126,6 +127,7 @@ jobs:
           node --check www/app.js
           python3 tests/panel-smoke.py
       - name: Exercise CGI subscription launch
-        run: sh tests/cgi-smoke.sh
+        run: sh tests/origin-guard-smoke.sh
+          sh tests/cgi-smoke.sh
       - name: Check Core process lifecycle and clean reinstall
         run: sh tests/process-lifecycle-smoke.sh
