@@ -6,8 +6,6 @@ trap '' HUP
 APP_DIR="/tmp/sulfat-router"
 PERSIST_DIR="/etc/sulfat/subscriptions"
 CORE_VERSION="v6.1.1"
-CORE_URL_PRIMARY="https://api.github.com/repos/bigabius-source/openwrt/releases/assets/919665924"
-CORE_URL_FALLBACK=""
 CORE_SHA256="51ebaf9f7bd3b7dbaf67f23fb4f027228f8ea25d6a8d230efbb09d21ea25f7fb"
 REPO_BRANCH="${SULFAT_REPO_BRANCH:-main}"
 case "$REPO_BRANCH" in ""|*[!A-Za-z0-9._/-]*) echo "Некорректное имя ветки репозитория." >&2; exit 1 ;; esac
@@ -171,10 +169,66 @@ if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -s /etc/sulfat/router-mo
   chmod 0600 /etc/sulfat/router-mode.enabled
   say "Постоянный прозрачный режим включён по умолчанию; отключение через панель сохранит выбор."
 fi
-# A reinstall is a full runtime reset. Stop only Sulfat-owned processes and
-# remove only the temporary application directory; never touch UCI/network config.
+# Download the Sulfat-owned Core mirror as small raw Git files. This avoids
+# GitHub Release Asset redirects, which some OpenWrt fetch clients cannot follow.
+CORE_MIRROR_BRANCH="core-mirror-v6.1.1"
+CORE_MIRROR_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/$CORE_MIRROR_BRANCH/core"
+CORE_MIRROR_CDN="https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@$CORE_MIRROR_BRANCH/core"
+say "Загружаю манифест зеркала Hiddify Core Sulfat…"
+mkdir -p "$STAGE_DIR/core" "$STAGE_DIR/www/cgi-bin"
+if ! wget -q -O "$STAGE_DIR/core/manifest" "$CORE_MIRROR_RAW/manifest" || [ ! -s "$STAGE_DIR/core/manifest" ]; then
+  rm -f "$STAGE_DIR/core/manifest"
+  wget -q -O "$STAGE_DIR/core/manifest" "$CORE_MIRROR_CDN/manifest" || true
+fi
+[ -s "$STAGE_DIR/core/manifest" ] || die "Не удалось получить манифест собственного зеркала Core. Старая установка Sulfat не затронута."
+CORE_PARTS="$(sed -n 's/^parts=//p' "$STAGE_DIR/core/manifest" | head -n 1)"
+CORE_MIRROR_SHA256="$(sed -n 's/^sha256=//p' "$STAGE_DIR/core/manifest" | head -n 1)"
+case "$CORE_PARTS" in ''|*[!0-9]*) die "Некорректное число частей в манифесте Core. Старая установка Sulfat не затронута." ;; esac
+[ "$CORE_PARTS" -ge 1 ] && [ "$CORE_PARTS" -le 64 ] || die "Недопустимое число частей Core. Старая установка Sulfat не затронута."
+[ "$CORE_MIRROR_SHA256" = "$CORE_SHA256" ] || die "SHA-256 в манифесте зеркала не совпадает с закреплённой версией. Старая установка Sulfat не затронута."
+: > "$STAGE_DIR/core.tar.gz"
+part_index=0
+while [ "$part_index" -lt "$CORE_PARTS" ]; do
+  part_name="$(printf 'part-%03d' "$part_index")"
+  part_path="$STAGE_DIR/core/$part_name"
+  if ! wget -q -O "$part_path" "$CORE_MIRROR_RAW/$part_name" || [ ! -s "$part_path" ]; then
+    rm -f "$part_path"
+    if ! wget -q -O "$part_path" "$CORE_MIRROR_CDN/$part_name" || [ ! -s "$part_path" ]; then
+      die "Не удалось скачать часть $part_name собственного зеркала Core. Старая установка Sulfat не затронута."
+    fi
+  fi
+  cat "$part_path" >> "$STAGE_DIR/core.tar.gz"
+  rm -f "$part_path"
+  part_index=$((part_index + 1))
+done
+CORE_ACTUAL_SHA256="$(sha256sum "$STAGE_DIR/core.tar.gz" | awk '{print $1}')"
+[ "$CORE_ACTUAL_SHA256" = "$CORE_SHA256" ] || die "SHA-256 Core не совпадает. Старая установка Sulfat не затронута."
+tar -tzf "$STAGE_DIR/core.tar.gz" >/dev/null 2>&1 || die "Архив Core повреждён. Старая установка Sulfat не затронута."
+tar -xzf "$STAGE_DIR/core.tar.gz" -C "$STAGE_DIR/core"
+CORE_BIN="$(find "$STAGE_DIR/core" -type f -name hiddify-core | head -n 1)"
+[ -n "$CORE_BIN" ] || die "В архиве Core не найден hiddify-core. Старая установка Sulfat не затронута."
+mv "$CORE_BIN" "$STAGE_DIR/hiddify-core"; chmod 0755 "$STAGE_DIR/hiddify-core"
+rm -rf "$STAGE_DIR/core" "$STAGE_DIR/core.tar.gz"
+
+say "Загружаю и проверяю файлы панели…";
+download_repo_file "licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$STAGE_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" || die "Не удалось загрузить лицензию Core с обоих адресов. Текущая установка Sulfat не затронута."
+for f in index.html style.css app.js auth.js diagnostics.js i18n.js i18n.css; do
+  download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
+done
+for f in cgi-bin/language cgi-bin/auth-status cgi-bin/auth-login cgi-bin/auth-logout cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool cgi-bin/refresh-subscription; do
+  download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
+done
+for f in auth-lib.sh auth-guard.sh; do
+  download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
+done
+for f in server-pool.sh router-runtime.sh log-cap.sh; do
+  download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Текущая установка Sulfat не затронута."
+done
+
+# All replacement payloads are now downloaded and verified. Only now stop the
+# current runtime; a failed network transfer above leaves the old panel running.
 if [ -d "$APP_DIR" ]; then
-  say "Останавливаю предыдущую установку Sulfat…"
+  say "Останавливаю предыдущую установку Sulfat после проверки новой версии…"
   old_tun="$(cat "$APP_DIR/router.tun" 2>/dev/null || true)"
   stop_managed "$APP_DIR/router-watchdog.pid" "$APP_DIR/router-runtime.sh"
   stop_managed "$APP_DIR/core.pid" "$APP_DIR/hiddify-core"
@@ -189,37 +243,6 @@ if [ -d "$APP_DIR" ]; then
   stop_matching "$APP_DIR/www"
   rm -rf "$APP_DIR"
 fi
-# Release the old runtime from tmpfs before downloading the replacement. Persistent data stays in /etc/sulfat.
-# The old runtime has already been stopped and removed. Download into the freed tmpfs space.
-# Use the tested Sulfat-owned Release asset through GitHub API; uclient-fetch follows its redirect.
-say "Загружаю Hiddify Core из зеркала Sulfat через GitHub API…"
-mkdir -p "$STAGE_DIR/core" "$STAGE_DIR/www/cgi-bin"
-if ! wget -q --header="Accept: application/octet-stream" -O "$STAGE_DIR/core.tar.gz" "$CORE_URL_PRIMARY" || [ ! -s "$STAGE_DIR/core.tar.gz" ]; then
-  rm -f "$STAGE_DIR/core.tar.gz"
-fi
-[ -s "$STAGE_DIR/core.tar.gz" ] || die "Не удалось скачать Hiddify Core из зеркала Sulfat через GitHub API. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
-CORE_ACTUAL_SHA256="$(sha256sum "$STAGE_DIR/core.tar.gz" | awk '{print $1}')"
-[ "$CORE_ACTUAL_SHA256" = "$CORE_SHA256" ] || die "SHA-256 Core не совпадает. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
-tar -tzf "$STAGE_DIR/core.tar.gz" >/dev/null 2>&1 || die "Архив Core повреждён. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
-tar -xzf "$STAGE_DIR/core.tar.gz" -C "$STAGE_DIR/core"
-CORE_BIN="$(find "$STAGE_DIR/core" -type f -name hiddify-core | head -n 1)"
-[ -n "$CORE_BIN" ] || die "В архиве Core не найден hiddify-core. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
-mv "$CORE_BIN" "$STAGE_DIR/hiddify-core"; chmod 0755 "$STAGE_DIR/hiddify-core"
-rm -rf "$STAGE_DIR/core" "$STAGE_DIR/core.tar.gz"
-say "Загружаю и проверяю файлы панели…"
-download_repo_file "licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$STAGE_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" || die "Не удалось загрузить лицензию Core с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
-for f in index.html style.css app.js auth.js diagnostics.js i18n.js i18n.css; do
-  download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
-done
-for f in cgi-bin/language cgi-bin/auth-status cgi-bin/auth-login cgi-bin/auth-logout cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool cgi-bin/refresh-subscription; do
-  download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
-done
-for f in auth-lib.sh auth-guard.sh; do
-  download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
-done
-for f in server-pool.sh router-runtime.sh log-cap.sh; do
-  download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
-done
 say "Подготавливаю проверенный runtime в /tmp…"
 mkdir -p "$APP_DIR/www/cgi-bin" "$APP_DIR/work" "$APP_DIR/data"; cd "$APP_DIR"
 mv "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"
