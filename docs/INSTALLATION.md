@@ -36,7 +36,9 @@ The local Core control endpoints are intended to remain bound to loopback. Do no
 
 ## Updating
 
-Use the dedicated `update-panel.sh` script for a panel refresh intended to preserve a running Core process and temporary state. The full installer performs a runtime reset and should not be treated as a harmless in-place panel refresh.
+Use the dedicated `update-panel.sh` script for a panel refresh intended to preserve a running Core process and temporary state. The updater stages and validates the new files before switching the panel; allow approximately **5 minutes** for the operation. Keep the panel page open, do not power off the router, and wait for its completion message before reloading. The full installer performs a runtime reset and should not be treated as a harmless in-place panel refresh.
+
+After installation or a panel update, LuCI exposes a **Services → Sulfat** shortcut that opens the HTTPS panel on port `8088`. This is only a navigation entry; it does not add firewall rules or alter network configuration.
 
 ## Recovery
 

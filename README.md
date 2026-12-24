@@ -87,7 +87,7 @@ See [current implementation and limitations](docs/STATUS.md) for platform requir
 
 **Supported target:** OpenWrt 25.12 or newer, x86_64.
 
-**Web panel:** after installation, open `https://<router-address>:8088` in a browser. Replace `<router-address>` with the router's LAN IP address or hostname. Sign in as `root` with the router's actual OpenWrt password. A configured root password is required; passwordless login is not supported. The installer creates a self-signed HTTPS certificate, so the browser will show a certificate warning until you trust that certificate.
+**Web panel:** after installation, open `https://<router-address>:8088` in a browser, or use **LuCI → Services → Sulfat**. The LuCI shortcut opens the same HTTPS panel; it does not change router networking. Replace `<router-address>` with the router's LAN IP address or hostname. Sign in as `root` with the router's actual OpenWrt password. A configured root password is required; passwordless login is not supported. The installer creates a self-signed HTTPS certificate, so the browser will show a certificate warning until you trust that certificate.
 
 Connect to the router over SSH and run as root:
 
@@ -97,7 +97,7 @@ wget -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius
 
 The installer downloads Hiddify Core from the Sulfat-owned split mirror branch (`core-mirror-v6.1.1`) using raw GitHub with a jsDelivr fallback, verifies the pinned SHA-256 checksum and archive structure, and stages the Core and panel files before replacing the active runtime. It fetches panel files only from this repository, trying the GitHub Contents API first, then raw GitHub and jsDelivr mirrors of the same Sulfat repository. It does not contact Hiddify during installation or normal operation. The RU Direct geosite and geoip rule sets are vendored in this repository, pinned by SHA-256, and served from an immutable Sulfat commit; the router does not download them from Hiddify Geo. The optional Core-mirroring workflow contacts upstream only when maintainers intentionally refresh the bundled Core release. If staging fails, the existing panel is left in place. Because `/tmp` is cleared on reboot, the enabled boot service downloads the installer, panel and Core again from Sulfat-owned sources; at least one reachable GitHub delivery route is required during installation and boot. Saved subscriptions and the transparent-mode preference are kept under `/etc/sulfat`; the panel itself is not stored permanently.
 
-To update the panel/runtime using the dedicated updater:
+To update the panel/runtime using the dedicated updater. The update is staged before the panel files are switched; allow approximately **5 minutes**. Keep the page open, do not power off the router, and wait for the completion message:
 
 ```sh
 wget -O /tmp/sulfat-router-update-panel.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/update-panel.sh && sh /tmp/sulfat-router-update-panel.sh

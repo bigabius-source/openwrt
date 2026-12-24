@@ -188,7 +188,7 @@ printf '%s\n' "$CORE_VERSION_OUTPUT" | grep -Eq 'hiddify-core version v?6\.1\.1'
 
 say "Загружаю и проверяю файлы панели…";
 download_repo_file "licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$STAGE_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" || die "Не удалось загрузить лицензию Core с обоих адресов. Текущая установка Sulfat не затронута."
-for f in index.html style.css app.js auth.js diagnostics.js i18n.js i18n.css; do
+for f in index.html style.css app.js auth.js diagnostics.js i18n.js i18n.css favicon.svg; do
   download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Текущая установка Sulfat не затронута; повтори запуск после восстановления доступа к GitHub."
 done
 for f in cgi-bin/language cgi-bin/auth-status cgi-bin/auth-login cgi-bin/auth-logout cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool cgi-bin/refresh-subscription; do
@@ -312,7 +312,7 @@ if [ -s "$APP_DIR/subscription-source.txt" ]; then
   say "Ссылка подписки и проверенный кэш восстановлены после чистой установки."
 fi
 say "Устанавливаю предварительно загруженные и проверенные файлы панели…"
-for f in index.html style.css app.js auth.js diagnostics.js i18n.js i18n.css cgi-bin/language cgi-bin/auth-status cgi-bin/auth-login cgi-bin/auth-logout cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool cgi-bin/refresh-subscription; do
+for f in index.html style.css app.js auth.js diagnostics.js i18n.js i18n.css favicon.svg cgi-bin/language cgi-bin/auth-status cgi-bin/auth-login cgi-bin/auth-logout cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool cgi-bin/refresh-subscription; do
   cp "$STAGE_DIR/www/$f" "$APP_DIR/www/$f"
 done
 cp "$STAGE_DIR/auth-lib.sh" "$APP_DIR/auth-lib.sh"
@@ -326,7 +326,7 @@ chmod 0755 "$APP_DIR/router-runtime.sh" "$APP_DIR/log-cap.sh" "$APP_DIR/server-p
 say "Собираю общий пул серверов из сохранённых подписок…"
 SULFAT_PERSIST_DIR="$PERSIST_DIR" sh "$APP_DIR/server-pool.sh" >/dev/null 2>&1 || say "Общий пул будет собран при открытии вкладки серверов."
 chmod 0755 "$APP_DIR" "$APP_DIR/www" "$APP_DIR/www/cgi-bin"
-chmod 0644 "$APP_DIR/www/index.html" "$APP_DIR/www/style.css" "$APP_DIR/www/app.js" "$APP_DIR/www/auth.js" "$APP_DIR/www/diagnostics.js" "$APP_DIR/www/i18n.js" "$APP_DIR/www/i18n.css"
+chmod 0644 "$APP_DIR/www/index.html" "$APP_DIR/www/style.css" "$APP_DIR/www/app.js" "$APP_DIR/www/auth.js" "$APP_DIR/www/diagnostics.js" "$APP_DIR/www/i18n.js" "$APP_DIR/www/i18n.css" "$APP_DIR/www/favicon.svg"
 router_state=0
 if [ -s "$APP_DIR/router.mode" ] || [ -s "$APP_DIR/router.tun" ] || [ -s "$APP_DIR/router-watchdog.pid" ]; then router_state=1; fi
 # If the old transparent mode is genuinely running, carry that choice into the persistent boot flag.
@@ -461,3 +461,8 @@ say "Прозрачный режим закреплён как основной.
 if [ -d "$BACKUP_DIR" ]; then rm -rf "$BACKUP_DIR"; fi
 REPLACEMENT_ACTIVE=0
 say "Новая установка Sulfat прошла проверки; резервная копия предыдущего runtime больше не нужна."
+if download_repo_file "luci-shortcut.sh" "$STAGE_DIR/luci-shortcut.sh"; then
+  if sh -n "$STAGE_DIR/luci-shortcut.sh" && sh "$STAGE_DIR/luci-shortcut.sh"; then say "Добавлен пункт LuCI → Services → Sulfat."; else say "Не удалось создать пункт LuCI → Services → Sulfat; панель доступна по HTTPS."; fi
+else
+  say "Не удалось загрузить LuCI shortcut; панель доступна по HTTPS."
+fi
