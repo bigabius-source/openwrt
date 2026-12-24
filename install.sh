@@ -5,8 +5,8 @@ umask 077
 trap '' HUP
 APP_DIR="/tmp/sulfat-router"
 PERSIST_DIR="/etc/sulfat/subscriptions"
-CORE_VERSION="v6.1.1"
-CORE_SHA256="51ebaf9f7bd3b7dbaf67f23fb4f027228f8ea25d6a8d230efbb09d21ea25f7fb"
+CORE_VERSION="v6.2.1"
+CORE_SHA256="81252178a934671db5be1dfd47545f644621ce25904921db2dd1b3de9f7e1c0d"
 REPO_BRANCH="${SULFAT_REPO_BRANCH:-main}"
 case "$REPO_BRANCH" in ""|*[!A-Za-z0-9._/-]*) echo "Некорректное имя ветки репозитория." >&2; exit 1 ;; esac
 REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/$REPO_BRANCH"
@@ -140,7 +140,7 @@ if ! command -v jq >/dev/null 2>&1; then
 fi
 # Download the Sulfat-owned Core mirror as small raw Git files. This avoids
 # GitHub Release Asset redirects, which some OpenWrt fetch clients cannot follow.
-CORE_MIRROR_BRANCH="core-mirror-v6.1.1"
+CORE_MIRROR_BRANCH="core-mirror-v6.2.1"
 CORE_MIRROR_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/$CORE_MIRROR_BRANCH/core"
 CORE_MIRROR_CDN="https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@$CORE_MIRROR_BRANCH/core"
 say "Загружаю манифест зеркала Hiddify Core Sulfat…"
@@ -182,7 +182,7 @@ mv "$CORE_BIN" "$STAGE_DIR/hiddify-core"; chmod 0755 "$STAGE_DIR/hiddify-core"
 rm -rf "$STAGE_DIR/core" "$STAGE_DIR/core.tar.gz"
 say "Проверяю бинарник Core и синтаксис загруженных скриптов…"
 CORE_VERSION_OUTPUT="$("$STAGE_DIR/hiddify-core" version 2>&1)" || die "Загруженный Core не запускается. Старая установка Sulfat не затронута."
-printf '%s\n' "$CORE_VERSION_OUTPUT" | grep -Eq 'hiddify-core version v?6\.1\.1' || die "Версия бинарника Core не соответствует $CORE_VERSION. Старая установка Sulfat не затронута."
+printf '%s\n' "$CORE_VERSION_OUTPUT" | grep -Eq 'hiddify-core version v?6\.2\.1' || die "Версия бинарника Core не соответствует $CORE_VERSION. Старая установка Sulfat не затронута."
 "$STAGE_DIR/hiddify-core" run --help >/dev/null 2>&1 || die "Core не поддерживает команду run. Старая установка Sulfat не затронута."
 "$STAGE_DIR/hiddify-core" grpcweb --help >/dev/null 2>&1 || die "Core не поддерживает команду grpcweb. Старая установка Sulfat не затронута."
 

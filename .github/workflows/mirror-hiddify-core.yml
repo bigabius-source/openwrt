@@ -1,79 +1,45 @@
-name: Mirror Hiddify Core
+name: Publish Hiddify Core 6.2.1 mirror
 
 on:
   push:
-    branches: [main, fix/core-mirror-staging-main]
+    branches: [main]
     paths:
       - '.github/workflows/mirror-hiddify-core.yml'
-      - 'licenses/THIRD-PARTY-NOTICES.md'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  mirror:
+  publish-mirror:
     runs-on: ubuntu-latest
     steps:
-      - name: Download mirrored binary and license; source archive when available
-        id: download
+      - uses: actions/checkout@v4
+      - name: Download and verify upstream Core and matching source
+        run: |
+          set -euo pipefail
+          mkdir -p publish/core
+          curl -fL --retry 3 -o /tmp/core.tar.gz https://github.com/hiddify/hiddify-core/releases/download/v6.2.1/hiddify-core-linux-amd64-musl.tar.gz
+          echo "81252178a934671db5be1dfd47545f644621ce25904921db2dd1b3de9f7e1c0d  /tmp/core.tar.gz" | sha256sum -c -
+          tar -tzf /tmp/core.tar.gz > /tmp/core-files.txt
+          grep -q 'hiddify-core' /tmp/core-files.txt
+          split -b 8m -d -a 3 /tmp/core.tar.gz publish/core/part-
+          curl -fL --retry 3 -o publish/core/hiddify-core-v6.2.1-source.tar.gz https://codeload.github.com/hiddify/hiddify-core/tar.gz/refs/tags/v6.2.1
+          tar -tzf publish/core/hiddify-core-v6.2.1-source.tar.gz >/dev/null
+          cp licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt publish/core/LICENSE-HIDDIFY-CORE-GPL-3.0.txt
+          (cd publish/core && sha256sum part-* hiddify-core-v6.2.1-source.tar.gz LICENSE-HIDDIFY-CORE-GPL-3.0.txt > SHA256SUMS)
+          parts="$(find publish/core -maxdepth 1 -type f -name 'part-*' | wc -l | tr -d ' ')"
+          printf 'version=v6.2.1\nparts=%s\nsha256=81252178a934671db5be1dfd47545f644621ce25904921db2dd1b3de9f7e1c0d\nsource=hiddify-core-v6.2.1-source.tar.gz\n' "$parts" > publish/core/manifest
+      - name: Publish stable Sulfat-owned mirror
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p dist
-          gh release download hiddify-core-v6.1.1 --repo "$GITHUB_REPOSITORY" --pattern 'hiddify-core-linux-amd64-musl.tar.gz' --dir dist
-          gh release download hiddify-core-v6.1.1 --repo "$GITHUB_REPOSITORY" --pattern 'LICENSE-HIDDIFY-CORE-GPL-3.0.txt' --dir dist
-          if gh release download hiddify-core-v6.1.1 --repo "$GITHUB_REPOSITORY" --pattern 'hiddify-core-v6.1.1-source.tar.gz' --dir dist; then
-            echo "source_available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "source_available=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Matching Hiddify Core v6.1.1 source archive is missing; release assets will not be overwritten."
-          fi
-          test -s dist/hiddify-core-linux-amd64-musl.tar.gz
-          test -s dist/LICENSE-HIDDIFY-CORE-GPL-3.0.txt
-          cd dist
-          sha256sum hiddify-core-linux-amd64-musl.tar.gz > SHA256SUMS
-          cat SHA256SUMS
-      - name: Publish CDN-friendly split mirror branch
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mkdir -p core-publish/core
-          split -b 8m -d -a 3 dist/hiddify-core-linux-amd64-musl.tar.gz core-publish/core/part-
-          part_count="$(find core-publish/core -maxdepth 1 -type f -name 'part-*' | wc -l | tr -d ' ')"
-          core_sha="$(sha256sum dist/hiddify-core-linux-amd64-musl.tar.gz | awk '{print $1}')"
-          printf 'version=v6.1.1\nparts=%s\nsha256=%s\n' "$part_count" "$core_sha" > core-publish/core/manifest
-          cd core-publish
-          git init -b core-mirror-v6.1.1
+          cd publish
+          git init -b core-mirror-v6.2.1
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add core
-          git commit -m "Publish split Hiddify Core v6.1.1 mirror"
-          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git push --force origin HEAD:refs/heads/core-mirror-v6.1.1
-      - name: Refresh release assets without deleting unrelated files
-        if: steps.download.outputs.source_available == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          for asset in \
-            dist/hiddify-core-linux-amd64-musl.tar.gz \
-            dist/LICENSE-HIDDIFY-CORE-GPL-3.0.txt \
-            dist/hiddify-core-v6.1.1-source.tar.gz \
-            dist/SHA256SUMS; do
-            attempt=1
-            until gh release upload hiddify-core-v6.1.1 "$asset" --repo "$GITHUB_REPOSITORY" --clobber; do
-              if [ "$attempt" -ge 3 ]; then
-                echo "Failed to upload $asset after $attempt attempts." >&2
-                exit 1
-              fi
-              sleep $((attempt * 5))
-              attempt=$((attempt + 1))
-            done
-          done
-      - name: Leave release assets untouched while source archive is unavailable
-        if: steps.download.outputs.source_available != 'true'
-        run: echo "Skipped release replacement; restore the exact v6.1.1 source archive first."
+          git commit -m "Publish Hiddify Core v6.2.1 mirror"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --force origin HEAD:refs/heads/core-mirror-v6.2.1

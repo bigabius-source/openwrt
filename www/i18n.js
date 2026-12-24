@@ -60,6 +60,18 @@ Object.assign(dict.zh,{
 'Защита включена: Sulfat проверяет выбранный сервер раз в минуту, при отказе переключается на минимальный пинг и возвращается после восстановления.':'保护已启用：Sulfat 每分钟检测选定服务器；发生故障时自动切换到延迟最低的服务器，并在主服务器恢复后切回。',
 'Основной сервер ·':'主服务器 ·','Резерв используется ·':'正在使用备用服务器 ·'
 });
+Object.assign(dict.en,{
+'Резервный обход блокировок':'Fallback censorship bypass',
+'Psiphon используется как транспорт до выбранного сервера Sulfat, а не вместо него.':'Psiphon is the transport to your selected Sulfat server, not a replacement for it.',
+'Режим Psiphon':'Psiphon mode',
+'Выключен (по умолчанию)':'Off (default)',
+'Включить Psiphon':'Enable Psiphon',
+'Регион выхода Psiphon':'Psiphon exit region',
+'Автоматически':'Automatic',
+'Psiphon — TCP-транспорт. При включении некоторые UDP-зависимые протоколы могут не работать. После сохранения отключи и снова подключи Core, чтобы применить настройку.':'Psiphon is TCP-only. Some UDP-dependent protocols may not work while it is enabled. Save, then disconnect and reconnect Core to apply.',
+'Сохранить настройки Psiphon':'Save Psiphon settings',
+'Настройки Psiphon сохранены.':'Psiphon settings saved.'
+});
 const names={en:'English',ru:'Русский',fa:'فارسی',zh:'中文'};
 let lang='en';
 const translate=s=>{const count=String(s).match(/^(\d+) серверов$/);if(count)return lang==='en'?count[1]+' servers':lang==='fa'?count[1]+' سرور':lang==='zh'?count[1]+' 个服务器':s;const exact=dict[lang]?.[s];if(exact)return exact;const keys=Object.keys(dict[lang]||{}).filter(k=>k.length>8&&s.startsWith(k)).sort((a,b)=>b.length-a.length);return keys.length?dict[lang][keys[0]]+s.slice(keys[0].length):s;};

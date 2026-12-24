@@ -2,9 +2,9 @@ name: Hiddify Core smoke test
 
 on:
   push:
-    branches: [main]
+    branches: [main, test/hiddify-core-v6.2.1-clone]
   pull_request:
-    branches: [main]
+    branches: [main, test/hiddify-core-v6.2.1-clone]
   workflow_dispatch:
 
 jobs:
@@ -12,15 +12,36 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Verify vendored RU rule-set checksums
-        run: (cd assets/rules && sha256sum -c SHA256SUMS)
-      - name: Download Sulfat-mirrored Hiddify Core release
+      - name: Validate production panel and router startup syntax
         run: |
           set -eu
-          curl -fL --retry 3 -o /tmp/hiddify-core.tar.gz \
-            https://github.com/bigabius-source/openwrt/releases/download/hiddify-core-v6.1.1/hiddify-core-linux-amd64-musl.tar.gz
-          CORE_SHA256_EXPECTED="$(sed -n 's/^CORE_SHA256="\([0-9a-f]*\)"/\1/p' install.sh)"
-          test -n "$CORE_SHA256_EXPECTED"
+          sh -n www/cgi-bin/start
+          sh -n www/cgi-bin/router-mode
+          python3 tests/panel-smoke.py
+          node --check www/app.js
+          node --check www/i18n.js
+      - name: Verify vendored RU rule-set checksums
+        run: (cd assets/rules && sha256sum -c SHA256SUMS)
+      - name: Download Core from stable Sulfat-owned mirror
+        run: |
+          set -eu
+          MIRROR_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/core-mirror-v6.2.1/core"
+          curl -fL --retry 3 -o /tmp/core-manifest "$MIRROR_RAW/manifest"
+          CORE_VERSION_EXPECTED="$(sed -n 's/^version=//p' /tmp/core-manifest)"
+          CORE_SHA256_EXPECTED="$(sed -n 's/^sha256=//p' /tmp/core-manifest)"
+          CORE_PARTS="$(sed -n 's/^parts=//p' /tmp/core-manifest)"
+          test "$CORE_VERSION_EXPECTED" = "v6.2.1"
+          test "$CORE_SHA256_EXPECTED" = "$(sed -n 's/^CORE_SHA256="\([0-9a-f]*\)"/\1/p' install.sh)"
+          test "$CORE_PARTS" -ge 1
+          : > /tmp/hiddify-core.tar.gz
+          i=0
+          while [ "$i" -lt "$CORE_PARTS" ]; do
+            part_name="$(printf 'part-%03d' "$i")"
+            curl -fL --retry 3 -o "/tmp/$part_name" "$MIRROR_RAW/$part_name"
+            cat "/tmp/$part_name" >> /tmp/hiddify-core.tar.gz
+            rm -f "/tmp/$part_name"
+            i=$((i + 1))
+          done
           echo "$CORE_SHA256_EXPECTED  /tmp/hiddify-core.tar.gz" | sha256sum -c -
           tar -tzf /tmp/hiddify-core.tar.gz
           mkdir -p /tmp/hiddify-core
@@ -34,7 +55,7 @@ jobs:
           set -eu
           CORE="$(cat /tmp/hiddify-core-path)"
           "$CORE" version | tee /tmp/core-version.txt
-          grep -Eq 'hiddify-core version v?6\.1\.1' /tmp/core-version.txt
+          grep -Eq 'hiddify-core version v?6\.2\.1' /tmp/core-version.txt
           "$CORE" run --help >/tmp/run-help.txt 2>&1
           "$CORE" grpcweb --help >/tmp/grpcweb-help.txt 2>&1
           grep -q -- '--router' /tmp/run-help.txt
@@ -144,6 +165,40 @@ jobs:
           assert any("192.168.0.0/16" in r.get("ip_cidr", []) and r.get("outbound")=="direct §hide§" for r in rules), "LAN bypass rule missing"
           assert any("lan" in r.get("domain_suffix", []) and r.get("outbound")=="direct §hide§" for r in rules), "local DNS suffix rule missing"
           print("DNS, RU routing, five-minute monitoring, lowest-delay and round-robin balancers verified.")
+          PY
+      - name: Verify standalone Psiphon builds without any subscription
+        run: |
+          set -eu
+          CORE="$(cat /tmp/hiddify-core-path)"
+          cat > /tmp/psiphon-standalone-input.json <<'EOF'
+          {"outbounds":[{"type":"psiphon","tag":"Psiphon"}],"endpoints":[]}
+          EOF
+          jq '. + {"sulfat-psiphon-mode":"standalone","sulfat-psiphon-region":"AUTO"}' /tmp/sulfat-settings.json > /tmp/psiphon-standalone-settings.json
+          "$CORE" build -c /tmp/psiphon-standalone-input.json -d /tmp/psiphon-standalone-settings.json -o /tmp/psiphon-standalone-built.json
+          python3 - <<'PY'
+          import json
+          c=json.load(open("/tmp/psiphon-standalone-built.json"))
+          out=c.get("outbounds", [])
+          p=[x for x in out if x.get("type")=="psiphon" and x.get("tag")=="Psiphon"]
+          assert len(p)==1, f"standalone Psiphon outbound missing or duplicated: {p}"
+          select=next((x for x in out if x.get("type")=="selector" and x.get("tag")=="select"), None)
+          assert select and "Psiphon" in select.get("outbounds", []), f"Psiphon is not selectable: {select}"
+          print("Core 6.2.1 built standalone Psiphon and placed it in the main selector without a subscription.")
+          PY
+      - name: Verify Psiphon unblocker chain is built by Core 6.2.1
+        run: |
+          set -eu
+          CORE="$(cat /tmp/hiddify-core-path)"
+          jq '. + {"chain-status":"unblocker","unblocker":{"mode":"psiphon","psiphon":{"region":"AUTO","protocol-mode":"auto"}}}' /tmp/sulfat-settings.json > /tmp/sulfat-psiphon-settings.json
+          "$CORE" build -c /tmp/sample-parsed.json -d /tmp/sulfat-psiphon-settings.json -o /tmp/sulfat-psiphon-built.json
+          python3 - <<'PY'
+          import json
+          c=json.load(open("/tmp/sulfat-psiphon-built.json"))
+          out=c.get("outbounds", [])
+          ps=[x for x in out if x.get("type")=="psiphon"]
+          assert ps, "Psiphon outbound was not generated from unblocker settings"
+          assert any(x.get("tag") for x in ps), f"Psiphon outbound has no tag: {ps}"
+          print("Core 6.2.1 generated the Psiphon unblocker outbound.")
           PY
       - name: Verify Hiddify Core accepts the deduplicated multi-subscription pool
         run: |

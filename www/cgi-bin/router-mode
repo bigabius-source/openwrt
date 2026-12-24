@@ -91,7 +91,21 @@ mkdir -p /etc/sulfat
 rm -f /etc/sulfat/router-mode.disabled
 
 [ -x "$APP/hiddify-core" ] || { json_error "Hiddify Core не найден. Повторно запусти install.sh."; exit 0; }
-[ -s "$APP/settings.json" ] && [ -s "$APP/subscription.txt" ] || { json_error "Сначала добавь подписку и запусти Core в обычном режиме."; exit 0; }
+[ -s "$APP/settings.json" ] || { json_error "Сначала сохрани настройки DNS и маршрутов."; exit 0; }
+PSIPHON_STANDALONE=0
+if jq -e '.["sulfat-psiphon-mode"]=="standalone"' "$APP/settings.json" >/dev/null 2>&1; then
+  PSIPHON_STANDALONE=1
+  region="$(jq -r '.["sulfat-psiphon-region"] // "AUTO"' "$APP/settings.json")"
+  case "$region" in AUTO) region="";; [A-Z][A-Z]) ;; *) json_error "Некорректный регион Psiphon."; exit 0;; esac
+  umask 077
+  if [ -n "$region" ]; then
+    jq -n --arg region "$region" '{outbounds:[{type:"psiphon",tag:"Psiphon",egress_region:$region}],endpoints:[]}' > "$APP/psiphon-standalone-input.json"
+  else
+    printf '%s\n' '{"outbounds":[{"type":"psiphon","tag":"Psiphon"}],"endpoints":[]}' > "$APP/psiphon-standalone-input.json"
+  fi
+else
+  [ -s "$APP/subscription.txt" ] || { json_error "Сначала добавь подписку или выбери самостоятельный Psiphon."; exit 0; }
+fi
 [ -c /dev/net/tun ] || { json_error "Нет /dev/net/tun. Прозрачный режим не запущен."; exit 0; }
 command -v nft >/dev/null 2>&1 || { json_error "Не найдена команда nft."; exit 0; }
 command -v ip >/dev/null 2>&1 || { json_error "Не найдена команда ip."; exit 0; }
@@ -152,19 +166,37 @@ if [ -s "$APP/core.pid" ]; then
   esac
 fi
 
-if ! SULFAT_PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}" sh "$APP/server-pool.sh" >> "$APP/router-mode.log" 2>&1; then
-  json_error "Не удалось собрать общий пул серверов."
-  exit 0
+if [ "$PSIPHON_STANDALONE" -eq 1 ]; then
+  # Standalone Psiphon uses the exact same Core settings (DNS + route rules)
+  # and the same transparent TUN runtime as subscription mode.
+  if ! "$APP/hiddify-core" build -c "$APP/psiphon-standalone-input.json" -d "$APP/settings.json" -o "$APP/config-router-check.json" >> "$APP/router-mode.log" 2>&1; then
+    json_error "Core не смог собрать Psiphon с текущими DNS и правилами маршрутизации."
+    exit 0
+  fi
+  if ! jq -e '[.outbounds[]? | select(.type=="psiphon" and .tag=="Psiphon")] | length == 1' "$APP/config-router-check.json" >/dev/null 2>&1; then
+    json_error "В проверочной конфигурации отсутствует Psiphon outbound."
+    exit 0
+  fi
+  if ! jq -e '[.outbounds[]? | select(.type=="selector" and ((.outbounds // []) | index("Psiphon")))] | length > 0' "$APP/config-router-check.json" >/dev/null 2>&1; then
+    json_error "Core не включил Psiphon в основной селектор. Прозрачный режим не запущен."
+    exit 0
+  fi
+  CONFIG_ARG="$APP/psiphon-standalone-input.json"
+else
+  if ! SULFAT_PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}" sh "$APP/server-pool.sh" >> "$APP/router-mode.log" 2>&1; then
+    json_error "Не удалось собрать общий пул серверов."
+    exit 0
+  fi
+  if ! jq -e '((.outbounds // [])|length)>0 or ((.endpoints // [])|length)>0' "$APP/server-pool.json" >/dev/null 2>&1; then
+    json_error "В сохранённых подписках нет серверов для подключения."
+    exit 0
+  fi
+  if ! "$APP/hiddify-core" build -c "$APP/server-pool.json" -d "$APP/settings.json" -o "$APP/config-router-check.json" >> "$APP/router-mode.log" 2>&1; then
+    json_error "Hiddify Core не принял общий пул серверов. Прозрачный режим не запущен."
+    exit 0
+  fi
+  CONFIG_ARG="http://127.0.0.1:18089/cgi-bin/server-pool"
 fi
-if ! jq -e '((.outbounds // [])|length)>0 or ((.endpoints // [])|length)>0' "$APP/server-pool.json" >/dev/null 2>&1; then
-  json_error "В сохранённых подписках нет серверов для подключения."
-  exit 0
-fi
-if ! "$APP/hiddify-core" build -c "$APP/server-pool.json" -d "$APP/settings.json" -o "$APP/config-router-check.json" >> "$APP/router-mode.log" 2>&1; then
-  json_error "Hiddify Core не принял общий пул серверов. Прозрачный режим не запущен."
-  exit 0
-fi
-CONFIG_ARG="http://127.0.0.1:18089/cgi-bin/server-pool"
 # Record existing TUN interfaces so the firewall rules attach only to the new Core interface.
 : > "$APP/tun.before"
 for entry in /sys/class/net/*/tun_flags; do

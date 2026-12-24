@@ -41,4 +41,18 @@ assert "Источник общего пула" in js, "Subscriptions must be pr
 assert "Серверы, которые есть в других подписках, останутся в общем пуле" in js, "Deletion confirmation must explain shared-node preservation"
 assert "connectionFailoverStatus" in html and "failover_active" in js, "Manual failover state must be visible in the panel"
 assert "fallback-active" in js and ".server-option.fallback-active" in css, "Active fallback server must be visually distinct"
-print("Panel management, DNS, subscription and manual failover UI smoke checks passed.")
+assert 'id="psiphonMode"' in html and 'option value="off" selected' in html, "Psiphon must be disabled by default"
+assert 'id="psiphonRegion"' in html and 'id="savePsiphonSettings"' in html, "Psiphon region and save controls must be present"
+assert "settings['chain-status']='unblocker'" in js and "settings.unblocker={mode:'psiphon',psiphon:{region,'protocol-mode':'auto'}}" in js, "Psiphon settings must use Core 6.2.1 nested chain schema"
+assert "settings['chain-status']==='unblocker'&&unblocker.mode==='psiphon'" in js, "Psiphon mode must restore from saved settings"
+assert "Psiphon включён, но Core не создал Psiphon outbound" in (root / "www/cgi-bin/start").read_text(encoding="utf-8"), "Start must validate Psiphon outbound before replacing a live Core"
+assert 'option value="standalone"' in html and "settings['sulfat-psiphon-mode']=psiphonMode" in js, "Standalone Psiphon mode must be available without a subscription"
+assert "router-mode?action=enable" in js, "Standalone Psiphon must activate the shared transparent router handler"
+assert not (root / "www/cgi-bin/start-psiphon").exists(), "Obsolete local-only Psiphon CGI must not ship in production"
+print("Panel management, DNS, subscription, failover and Psiphon UI smoke checks passed.")
+
+assert 'PSIPHON_STANDALONE=0' in (root / "www/cgi-bin/router-mode").read_text(encoding="utf-8"), "Router mode must detect standalone Psiphon without requiring a subscription"
+assert 'CONFIG_ARG="$APP/psiphon-standalone-input.json"' in (root / "www/cgi-bin/router-mode").read_text(encoding="utf-8"), "Standalone Psiphon must run through the transparent TUN config path"
+assert 'router-mode?action=enable' in js and 'start-psiphon' not in js, "Standalone Psiphon must use the shared router routing path, not an isolated local proxy"
+assert "RU — напрямую, остальной трафик — через Psiphon" in js, "Standalone Psiphon success state must describe the routing policy"
+print("Standalone Psiphon shared transparent routing checks passed.")
