@@ -34,6 +34,8 @@ for file in index.html style.css app.js auth.js diagnostics.js i18n.js i18n.css 
   [ -s "$STAGE/$file" ] || { echo "Empty file: $file"; exit 1; }
 done
 download_repo_file "www/cgi-bin/start" "$STAGE/cgi-bin/start" || { echo "Download failed: start"; exit 1; }
+download_repo_file "luci-shortcut.sh" "$STAGE/luci-shortcut.sh" || { echo "Download failed: luci-shortcut.sh"; exit 1; }
+sh -n "$STAGE/luci-shortcut.sh" || { echo "Invalid luci-shortcut.sh"; exit 1; }
 [ -s "$STAGE/cgi-bin/start" ] || { echo "Empty file: start"; exit 1; }
 sh -n "$STAGE/connection-watch.sh" || { echo "Invalid connection-watch.sh"; exit 1; }
 for file in language auth-status auth-login auth-logout api status stop log diagnostics subscription subscription-info subscription-preview delete-subscription save-subscription subscription-list subscription-select save-settings panel-settings connection-mode router-check router-mode system-update update-status remove-sulfat server-pool refresh-subscription; do
@@ -45,7 +47,7 @@ grep -Fq '. /tmp/sulfat-router/auth-guard.sh' "$STAGE/cgi-bin/start" || { echo "
 
 chmod 0644 "$STAGE/index.html" "$STAGE/style.css" "$STAGE/app.js" "$STAGE/auth.js" "$STAGE/diagnostics.js" "$STAGE/i18n.js" "$STAGE/i18n.css" "$STAGE/favicon.svg"
 chmod 0600 "$STAGE/auth-lib.sh" "$STAGE/auth-guard.sh"
-chmod 0755 "$STAGE/server-pool.sh" "$STAGE/connection-watch.sh" "$STAGE/cgi-bin/"*
+chmod 0755 "$STAGE/server-pool.sh" "$STAGE/connection-watch.sh" "$STAGE/luci-shortcut.sh" "$STAGE/cgi-bin/"*
 
 mv "$STAGE/server-pool.sh" "$APP/server-pool.sh"
 mv "$STAGE/connection-watch.sh" "$APP/connection-watch.sh"
@@ -55,9 +57,6 @@ for file in index.html style.css app.js auth.js diagnostics.js i18n.js i18n.css 
 for file in language auth-status auth-login auth-logout api status start stop log diagnostics subscription subscription-info subscription-preview delete-subscription save-subscription subscription-list subscription-select save-settings panel-settings connection-mode router-check router-mode system-update update-status remove-sulfat server-pool refresh-subscription; do
   mv "$STAGE/cgi-bin/$file" "$APP/www/cgi-bin/$file"
 done
-download_repo_file "luci-shortcut.sh" "$STAGE/luci-shortcut.sh" || { echo "Download failed: luci-shortcut.sh"; exit 1; }
-sh -n "$STAGE/luci-shortcut.sh" || { echo "Invalid luci-shortcut.sh"; exit 1; }
-chmod 0755 "$STAGE/luci-shortcut.sh"
 sh "$STAGE/luci-shortcut.sh" || { echo "Could not install LuCI Services shortcut"; exit 1; }
 core_pid="$(cat "$APP/core.pid" 2>/dev/null || true)"
 case "$core_pid" in ''|*[!0-9]*) core_pid="";; esac
