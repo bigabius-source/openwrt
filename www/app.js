@@ -365,7 +365,14 @@ async function connectNow(){
    const response=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
    const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||'Не удалось подготовить Core к прозрачному режиму');
   }
-  if(persistent&&selectedMode!=='standalone'){
+  const settings=JSON.stringify(makeSettings());
+  // Automatic failover is a transparent-router feature. Persist the selected
+  // mode/settings before router-mode reads settings.json.
+  if(persistent||selectedMode==='auto'){
+   const saved=await fetch('/cgi-bin/save-settings',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&settings='+encodeURIComponent(settings),credentials:'same-origin'});
+   const savedResult=await saved.json();if(!saved.ok||savedResult.error||!savedResult.saved)throw new Error(savedResult.error||'Не удалось сохранить настройки перед запуском');
+  }
+  if((persistent||selectedMode==='auto')&&selectedMode!=='standalone'){
    const action=routerEnabled?'disable':'enable';
    const response=await fetch('/cgi-bin/router-mode?action='+action,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
    const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||(action==='enable'?'Не удалось включить прозрачную маршрутизацию':'Не удалось отключить прозрачную маршрутизацию'));
@@ -373,7 +380,6 @@ async function connectNow(){
    await refresh();return;
   }
   const mode=selectedMode;
-  const settings=JSON.stringify(makeSettings());
   if(mode==='standalone'){
    const saved=await fetch('/cgi-bin/save-settings',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&settings='+encodeURIComponent(settings),credentials:'same-origin'});
    const savedResult=await saved.json();if(!saved.ok||savedResult.error||!savedResult.saved)throw new Error(savedResult.error||'Не удалось сохранить настройки Psiphon');
