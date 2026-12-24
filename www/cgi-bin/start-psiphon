@@ -1,0 +1,41 @@
+#!/bin/sh
+if [ -n "${REQUEST_METHOD:-}" ]; then case "${REMOTE_ADDR:-}" in 127.0.0.1|::1) ;; *) . /tmp/sulfat-router/auth-guard.sh;; esac; fi
+APP=/tmp/sulfat-router
+printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
+[ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется POST-запрос."}'; exit 0; }
+[ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Нет маркера защищённого действия."}'; exit 0; }
+case "${HTTP_ORIGIN:-}" in "http://${HTTP_HOST:-}"|"https://${HTTP_HOST:-}") ;; *) echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0;; esac
+[ ! -s "$APP/router.mode" ] || { echo '{"error":"Сначала отключи прозрачный режим."}'; exit 0; }
+[ -x "$APP/hiddify-core" ] || { echo '{"error":"Hiddify Core не найден."}'; exit 0; }
+SETTINGS="$APP/settings.json"
+[ -s "$SETTINGS" ] || { echo '{"error":"Сначала сохрани настройки Psiphon."}'; exit 0; }
+jq -e '.["sulfat-psiphon-mode"]=="standalone"' "$SETTINGS" >/dev/null 2>&1 || { echo '{"error":"Выбери режим самостоятельного Psiphon и сохрани настройки."}'; exit 0; }
+pid="$(cat "$APP/core.pid" 2>/dev/null || true)"
+case "$pid" in ''|*[!0-9]*) pid="";; esac
+if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then echo '{"error":"Core уже запущен. Сначала отключи его, затем включи самостоятельный Psiphon."}'; exit 0; fi
+region="$(jq -r '.["sulfat-psiphon-region"] // "AUTO"' "$SETTINGS")"
+case "$region" in AUTO) region="";; [A-Z][A-Z]) ;; *) echo '{"error":"Некорректный регион Psiphon."}'; exit 0;; esac
+umask 077
+if [ -n "$region" ]; then jq -n --arg region "$region" '{outbounds:[{type:"psiphon",tag:"Psiphon",egress_region:$region}],endpoints:[]}' > "$APP/psiphon-standalone-input.json"; else printf '%s\n' '{"outbounds":[{"type":"psiphon","tag":"Psiphon"}],"endpoints":[]}' > "$APP/psiphon-standalone-input.json"; fi
+if ! "$APP/hiddify-core" build -c "$APP/psiphon-standalone-input.json" -d "$SETTINGS" -o "$APP/config-psiphon-standalone.json" > "$APP/psiphon-standalone-build.log" 2>&1; then echo '{"error":"Core не смог собрать самостоятельный Psiphon. Старое подключение не тронуто; смотри psiphon-standalone-build.log."}'; exit 0; fi
+[ -s "$APP/config-psiphon-standalone.json" ] || { echo '{"error":"Core не создал конфигурацию Psiphon."}'; exit 0; }
+if ! jq -e '[.outbounds[]? | select(.type=="psiphon" and .tag=="Psiphon")] | length == 1' "$APP/config-psiphon-standalone.json" >/dev/null 2>&1; then echo '{"error":"В итоговой конфигурации нет Psiphon outbound. Core не запущен."}'; exit 0; fi
+if ! jq -e '[.outbounds[]? | select(.type=="selector" and ((.outbounds // []) | index("Psiphon")))] | length > 0' "$APP/config-psiphon-standalone.json" >/dev/null 2>&1; then echo '{"error":"Core создал Psiphon, но не включил его в селектор. Core не запущен."}'; exit 0; fi
+cd "$APP"
+"$APP/hiddify-core" -D "$APP/work" run -c "$APP/psiphon-standalone-input.json" -d "$SETTINGS" --listen 127.0.0.1:17078 </dev/null >> "$APP/core.log" 2>&1 &
+newpid=$!
+echo "$newpid" > "$APP/core.pid"
+n=0
+while [ "$n" -lt 20 ]; do netstat -lnt 2>/dev/null | grep -q '127.0.0.1:17078' && break; sleep 1; n=$((n+1)); done
+bridge_pid="$(cat "$APP/grpcweb.pid" 2>/dev/null || true)"
+case "$bridge_pid" in ''|*[!0-9]*) bridge_pid="";; esac
+if [ -n "$bridge_pid" ] && [ -r "/proc/$bridge_pid/cmdline" ]; then bridge_cmd="$(tr '\000' ' ' < "/proc/$bridge_pid/cmdline" 2>/dev/null)"; case "$bridge_cmd" in *"$APP/hiddify-core grpcweb"*) kill "$bridge_pid" 2>/dev/null || true;; esac; fi
+"$APP/hiddify-core" grpcweb --connect --grpc 127.0.0.1:17078 --listen 127.0.0.1:18088 --workdir "$APP/work" </dev/null >> "$APP/grpcweb.log" 2>&1 &
+echo $! > "$APP/grpcweb.pid"
+READY=0; n=0
+while [ "$n" -lt 15 ]; do if ! kill -0 "$newpid" 2>/dev/null; then break; fi; if wget -qO "$APP/core-api-check.tmp" -T 2 http://127.0.0.1:18088/api/status 2>/dev/null && grep -q '"coreState":"STARTED"' "$APP/core-api-check.tmp"; then READY=1; break; fi; sleep 1; n=$((n+1)); done
+rm -f "$APP/core-api-check.tmp"
+if [ "$READY" -eq 1 ]; then echo '{"ok":true,"validated":true,"api_ready":true,"mode":"psiphon-standalone"}'; exit 0; fi
+if kill -0 "$newpid" 2>/dev/null; then echo '{"ok":true,"validated":true,"api_ready":false,"process_alive":true,"message":"Psiphon Core запущен, API ещё не подтвердил готовность. Процесс оставлен работать."}'; exit 0; fi
+rm -f "$APP/core.pid"
+echo '{"error":"Самостоятельный Psiphon не запустился. Проверь psiphon-standalone-build.log и core.log."}'
