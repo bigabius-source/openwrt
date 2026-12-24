@@ -151,7 +151,7 @@ jobs:
         run: |
           set -eu
           CORE="$(cat /tmp/hiddify-core-path)"
-          jq '. + {"chain-status":"unblocker","unblocker-mode":"psiphon","unblocker-psiphon-region":"","unblocker-psiphon-protocol":"auto"}' /tmp/sulfat-settings.json > /tmp/sulfat-psiphon-settings.json
+          jq '. + {"chain-status":"unblocker","unblocker":{"mode":"psiphon","psiphon":{"region":"AUTO","protocol-mode":"auto"}}}' /tmp/sulfat-settings.json > /tmp/sulfat-psiphon-settings.json
           "$CORE" build -c /tmp/sample-parsed.json -d /tmp/sulfat-psiphon-settings.json -o /tmp/sulfat-psiphon-built.json
           python3 - <<'PY'
           import json

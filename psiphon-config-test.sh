@@ -19,7 +19,7 @@ command -v jq >/dev/null 2>&1 || die "Не найден jq."
 VERSION="$("$CORE" version 2>&1)"
 printf '%s\n' "$VERSION" | grep -Eq 'hiddify-core version v?6\.2\.1' || die "Тест рассчитан на Core 6.2.1: $VERSION"
 trap 'rm -f "$TEST_SETTINGS" "$TEST_CONFIG"' EXIT HUP INT TERM
-jq '. + {"chain-status":"unblocker","unblocker-mode":"psiphon","unblocker-psiphon-region":""}' "$SETTINGS" > "$TEST_SETTINGS" || die "Не удалось подготовить тестовые настройки."
+jq '. + {"chain-status":"unblocker","unblocker":{"mode":"psiphon","psiphon":{"region":"AUTO","protocol-mode":"auto"}}}' "$SETTINGS" > "$TEST_SETTINGS" || die "Не удалось подготовить тестовые настройки."
 say "Проверяю сборку цепочки Proxy Unblocker → Psiphon…"
 if ! "$CORE" build -c "$POOL" -d "$TEST_SETTINGS" -o "$TEST_CONFIG" > "$LOG" 2>&1; then
   cat "$LOG" >&2
