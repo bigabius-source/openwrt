@@ -193,6 +193,8 @@ if [ -d "$APP_DIR" ]; then
   stop_matching "$APP_DIR/www"
   rm -rf "$APP_DIR"
 fi
+# Remove abandoned temporary snapshots from earlier installer versions before downloading.
+rm -rf /tmp/.sulfat-reinstall-preserve
 # The old runtime has now been removed to free tmpfs space. Download the replacement only after that cleanup.
 # Stage and validate replacement files only AFTER removing the old runtime.
 # Use the tested Sulfat-owned Release asset through GitHub API; uclient-fetch follows its redirect.
