@@ -16,6 +16,12 @@ Sulfat Router is an active experimental project. The goal is to provide a small,
 | Transparent router mode | Experimental; not yet fully validated end to end |
 | Other architectures | Not currently supported |
 
+## Protocol verification status
+
+- **Project-tested:** VLESS over TCP with REALITY security and Vision flow (`xtls-rprx-vision`) has passed the Sulfat Core parse/build checks.
+- **Recognized URI inputs, not blanket compatibility claims:** VLESS, VMess, Trojan, Shadowsocks, TUIC and Hysteria 2 URI schemes are accepted by the input handler. Each URI variant still depends on the bundled Core parser and configuration builder.
+- **Not independently verified in Sulfat:** VMess, Trojan, Shadowsocks, Hysteria 2, TUIC, WireGuard, AmneziaWG, SOCKS, HTTP proxy, ShadowTLS, NaiveProxy, Mieru, Psiphon, DNSTT, MasterDNS and Soar have not each passed separate end-to-end Sulfat tests.
+
 ## Important limitations
 
 - The current installer targets OpenWrt 25.12+ on x86_64. Do not assume it works on older releases, other architectures or vendor firmware.
