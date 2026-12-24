@@ -12,10 +12,10 @@ function renderServers(data){
  const visibleGroups=sourceGroups.map(g=>({...g,items:(g.items||g.Items||[]).filter(it=>it.isVisible!==false&&it.is_visible!==false&&!isGroupType(it))})).filter(g=>(g.items||[]).length);
  if(!visibleGroups.length){root.innerHTML='<p class="muted">Реальные серверы в сохранённой подписке пока не найдены.</p>';return}
  root.innerHTML=visibleGroups.map(g=>{
-  const group=g.tag||g.Tag||'Группа',selected=g.selected||g.Selected||'',items=g.items||g.Items||[];
+  const group=g.tag||g.Tag||'Группа',selected=g.selected||g.Selected||'',manualSelection=connectionPolicy.mode==='manual'?connectionPolicy.outbound:'',items=g.items||g.Items||[];
   const visible=items;
   return '<section class="server-group"><div class="server-group-head"><strong>'+esc(group)+'</strong><div><small>'+visible.length+' серверов</small> <button class="ghost" data-test-group="'+esc(group)+'">Пинг</button></div></div><div class="server-list">'+visible.map(it=>{
-   const tag=it.tag||it.Tag||'',poolItem=poolLookup.get(tag),name=poolItem?.tagDisplay||it.tagDisplay||it.tag_display||tag,delay=it.urlTestDelay??it.url_test_delay??0,active=selected?tag===selected:!!(it.isSelected||it.is_selected),sources=(poolItem?.sources||it.sources||[]).join(' · ');
+   const tag=it.tag||it.Tag||'',poolItem=poolLookup.get(tag),name=poolItem?.tagDisplay||it.tagDisplay||it.tag_display||tag,delay=it.urlTestDelay??it.url_test_delay??0,active=manualSelection?tag===manualSelection:(selected?tag===selected:!!(it.isSelected||it.is_selected)),sources=(poolItem?.sources||it.sources||[]).join(' · ');
    const kind=it.latencyType||'Core URL Test',latency=delay>=65000?'нет ответа':(delay>0?kind+' ≈'+Math.round(delay/2)+' мс (RTT/2)':(kind==='Core URL Test'?'не измерено':'—'));
    return '<button class="server-option '+(active?'active':'')+'" data-group="'+esc(group)+'" data-outbound="'+esc(tag)+'"><span class="server-name">'+esc(name)+'</span><span class="server-meta">'+(active?'● ':'')+esc(latency)+(sources?' · '+esc(sources):'')+'</span></button>';
   }).join('')+'</div></section>';
@@ -185,6 +185,8 @@ async function restoreConnectionPolicy(){
   connectionPolicy={mode:['auto','manual','round_robin'].includes(saved.mode)?saved.mode:'auto',outbound:saved.outbound||'',interval:['1m','3m','5m','10m','15m'].includes(saved.interval)?saved.interval:'5m'};
   $('connectionMode').value=connectionPolicy.mode;
   $('pingInterval').value=connectionPolicy.interval;
+  if(subscriptionPreviewData)renderServers(subscriptionPreviewData);
+  await refresh();
  }catch(error){/* Defaults remain available if persistent settings cannot be read. */}
 }
 $('connectionMode').onchange=async()=>{
@@ -446,6 +448,9 @@ async function watchSulfatUpdate(){
     }
     if(state.state==='error'){
      offerReload();
+     const progress=$('updateProgress');if(progress)progress.classList.add('update-progress-error');
+     const progressText=$('updateProgressText');if(progressText)progressText.textContent='Обновление завершилось с ошибкой. Проверь журнал и попробуй позже.';
+     if(indicator)indicator.hidden=true;
      button.disabled=false;
      toast('Обновление завершилось с ошибкой. Можно обновить страницу и проверить журнал.');
      return;
@@ -471,6 +476,7 @@ async function runSulfatManagement(action){
   if(!response.ok||result.error)throw new Error(result.error||'Не удалось выполнить действие');
   if(!update){if(status)status.textContent=result.message||'Удаление запущено.';$('removeSulfat').disabled=true;$('updateSulfat').disabled=true;toast(result.message||'Удаление Sulfat запущено');return;}
   if(status)status.textContent='Обновление выполняется…';
+  $('updateProgressText').textContent='Обновление выполняется…';
   toast('Обновление Sulfat запущено');
   await watchSulfatUpdate();
  }catch(error){if(status)status.textContent=error.message;const progress=$('updateProgress'),indicator=$('updateRecovery');if(progress)progress.hidden=true;if(indicator)indicator.hidden=true;toast(error.message);button.disabled=false;}
