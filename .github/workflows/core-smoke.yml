@@ -12,6 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Validate isolated Core updater shell syntax
+        run: sh -n update-core-test.sh
       - name: Verify vendored RU rule-set checksums
         run: (cd assets/rules && sha256sum -c SHA256SUMS)
       - name: Download Sulfat-mirrored Hiddify Core release
