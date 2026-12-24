@@ -9,7 +9,8 @@ CORE_VERSION="v6.1.1"
 CORE_URL_PRIMARY="https://api.github.com/repos/bigabius-source/openwrt/releases/assets/919665924"
 CORE_URL_FALLBACK=""
 CORE_SHA256="51ebaf9f7bd3b7dbaf67f23fb4f027228f8ea25d6a8d230efbb09d21ea25f7fb"
-REPO_BRANCH="main"
+REPO_BRANCH="${SULFAT_REPO_BRANCH:-main}"
+case "$REPO_BRANCH" in ""|*[!A-Za-z0-9._/-]*) die "Некорректное имя ветки репозитория." ;; esac
 REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/$REPO_BRANCH"
 REPO_CDN="https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@$REPO_BRANCH"
 STAGE_DIR="/tmp/.sulfat-router-stage.$$"
@@ -303,7 +304,8 @@ echo $! > "$APP_DIR/log-cap.pid"
 say "Панель Sulfat защищена учётной записью root и доступна по HTTPS: https://$LAN_IP:8088"
 say "Сетевые настройки, firewall, LAN IP и WireGuard не изменялись."
 # Install a boot hook. It restores transparent mode whenever its persistent marker exists.
-mkdir -p /etc/init.d
+mkdir -p /etc/init.d /etc/sulfat
+printf '%s\n' "$REPO_BRANCH" > /etc/sulfat/repo-branch
 cat > /etc/init.d/sulfat-router <<'SULFAT_INIT'
 #!/bin/sh /etc/rc.common
 START=99
@@ -317,14 +319,14 @@ start() {
       n=0
       while [ "$n" -lt 5 ] && { [ ! -x /tmp/sulfat-router/hiddify-core ] || [ ! -x /tmp/sulfat-router/www/cgi-bin/status ]; }; do
         rm -f /tmp/sulfat-router-install.sh
-        if ! wget -q --header="Accept: application/vnd.github.raw" -O /tmp/sulfat-router-install.sh "https://api.github.com/repos/bigabius-source/openwrt/contents/install.sh?ref=main" || [ ! -s /tmp/sulfat-router-install.sh ]; then
+        if ! wget -q --header="Accept: application/vnd.github.raw" -O /tmp/sulfat-router-install.sh "https://api.github.com/repos/bigabius-source/openwrt/contents/install.sh?ref=__SULFAT_REPO_BRANCH__" || [ ! -s /tmp/sulfat-router-install.sh ]; then
           rm -f /tmp/sulfat-router-install.sh
-          if ! wget -q -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh || [ ! -s /tmp/sulfat-router-install.sh ]; then
+          if ! wget -q -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/__SULFAT_REPO_BRANCH__/install.sh || [ ! -s /tmp/sulfat-router-install.sh ]; then
             rm -f /tmp/sulfat-router-install.sh
-            wget -q -O /tmp/sulfat-router-install.sh https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@main/install.sh || true
+            wget -q -O /tmp/sulfat-router-install.sh https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@__SULFAT_REPO_BRANCH__/install.sh || true
           fi
         fi
-        if [ -s /tmp/sulfat-router-install.sh ]; then sh /tmp/sulfat-router-install.sh || true; else echo "[$(date)] ERROR: cannot download Sulfat installer" ; fi
+        if [ -s /tmp/sulfat-router-install.sh ]; then SULFAT_REPO_BRANCH=__SULFAT_REPO_BRANCH__ sh /tmp/sulfat-router-install.sh || true; else echo "[$(date)] ERROR: cannot download Sulfat installer" ; fi
         n=$((n+1)); sleep 15
       done
     fi
@@ -347,6 +349,7 @@ ACTION
   ) >> /etc/sulfat/boot.log 2>&1 &
 }
 SULFAT_INIT
+sed -i "s|__SULFAT_REPO_BRANCH__|$REPO_BRANCH|g" /etc/init.d/sulfat-router
 chmod 0755 /etc/init.d/sulfat-router
 /etc/init.d/sulfat-router enable >/dev/null 2>&1 || true
 if [ -s /etc/sulfat/router-mode.enabled ] && [ ! -s /etc/sulfat/router-mode.disabled ]; then
