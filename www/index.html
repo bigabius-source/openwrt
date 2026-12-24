@@ -95,7 +95,7 @@
         <section class="view active" data-view-panel="overview">
           <div class="page-heading overview-heading">
             <div><div class="eyebrow">SULFAT ROUTER</div><h1>Управление подключением</h1><p>Состояние сети и быстрые действия.</p></div>
-            <button id="quickConnect" class="quick-connect hero-connect" aria-label="Подключить Sulfat"><span class="quick-connect-ring"><span class="quick-connect-logo">S</span></span><b id="quickConnectLabel">Подключить</b></button>
+            <button id="quickConnect" class="quick-connect hero-connect" data-quick-connect type="button" aria-label="Подключить Sulfat"><span class="quick-connect-ring"><span class="quick-connect-logo">S</span></span><b id="quickConnectLabel" class="quick-connect-label">Подключить</b></button>
           </div>
           <div class="overview-grid overview-grid-compact">
             <article class="panel-card status-card">
@@ -124,7 +124,7 @@
         </section>
 
         <section class="view" data-view-panel="connection" hidden>
-          <div class="page-heading compact-heading"><div><div class="eyebrow">ПОДКЛЮЧЕНИЕ</div><h1>Подписка и запуск</h1><p>Загрузи профиль, проверь его и запусти Hiddify Core.</p></div></div>
+          <div class="page-heading compact-heading"><div><div class="eyebrow">ПОДКЛЮЧЕНИЕ</div><h1>Подписка и запуск</h1><p>Загрузи профиль, проверь его и запусти Hiddify Core.</p></div><button class="quick-connect hero-connect" data-quick-connect type="button" aria-label="Подключить Sulfat"><span class="quick-connect-ring"><span class="quick-connect-logo">S</span></span><b class="quick-connect-label">Подключить</b></button></div>
           <article class="panel-card">
             <div class="card-heading-row"><div><h2>Источник конфигурации</h2><p class="muted">Ссылка подписки или отдельная ссылка VLESS / VMess / Trojan.</p></div><span class="soft-tag">СОХРАНЕНИЕ НА ДИСКЕ</span></div>
             <label for="subscription">Ссылка подписки или конфигурации</label>
@@ -132,8 +132,6 @@
             <div class="subscription-list-heading"><h3>Сохранённые подписки</h3><span class="muted">Можно хранить несколько источников</span></div><div id="subscriptionList" class="subscription-list"><p class="muted">Загружаю список подписок…</p></div>
             <div class="button-row">
               <button class="button button-quiet" id="saveSubscription">Сохранить ссылку</button>
-              <button class="button button-primary" id="start">Загрузить подписку и запустить Core</button>
-              <button class="button button-danger-quiet" id="stop">Остановить Core</button>
             </div>
             <div class="info-strip"><span class="info-icon">i</span><p>URL-подписки обновляются автоматически каждые 8 часов. При запуске перед получением профиля выдерживается 20-секундная пауза. Новая конфигурация проверяется до замены действующего подключения.</p></div>
           </article>
@@ -149,7 +147,7 @@
         </section>
 
         <section class="view" data-view-panel="routes" hidden>
-          <div class="page-heading compact-heading"><div><div class="eyebrow">DNS И МАРШРУТИЗАЦИЯ</div><h1>Правила трафика</h1><p>Настрой DNS, российские ресурсы и собственные исключения.</p></div></div>
+          <div class="page-heading compact-heading"><div><div class="eyebrow">DNS И МАРШРУТИЗАЦИЯ</div><h1>Правила трафика</h1><p>Настрой DNS, российские ресурсы и собственные исключения.</p></div><button class="quick-connect hero-connect" data-quick-connect type="button" aria-label="Подключить Sulfat"><span class="quick-connect-ring"><span class="quick-connect-logo">S</span></span><b class="quick-connect-label">Подключить</b></button></div>
           <article class="panel-card">
             <div class="card-heading-row"><div><h2>DNS-серверы</h2><p class="muted">Отдельный DNS для прокси и прямого подключения.</p></div><span class="soft-tag">НАСТРОЙКИ CORE</span></div>
             <div class="form-grid">
@@ -159,10 +157,10 @@
           </article>
           <article class="panel-card">
             <div class="card-heading-row"><div><h2>Личные правила</h2><p class="muted">Записи по одной на строку. Поддерживаются домены, IP и CIDR.</p></div><span class="soft-tag">ПРИОРИТЕТ ПРАВИЛ</span></div>
-            <div class="route-priority"><span>1</span><div><b>Локальные сети</b><small>Всегда напрямую</small></div><em>DIRECT</em></div>
-            <div class="route-priority"><span>2</span><div><b>Ваш список прокси</b><small>Имеет приоритет над RU Direct</small></div><em>PROXY</em></div>
-            <div class="route-priority"><span>3</span><div><b>RU Direct</b><small>Российские домены и IP напрямую</small></div><em>DIRECT</em></div>
-            <div class="route-priority"><span>4</span><div><b>Ваш список Direct</b><small>Индивидуальные исключения</small></div><em>DIRECT</em></div>
+            <div class="route-priority"><div><b>Локальные сети</b><small>Всегда напрямую</small></div><em>DIRECT</em></div>
+            <div class="route-priority"><div><b>Ваш список прокси</b><small>Имеет приоритет над RU Direct</small></div><em>PROXY</em></div>
+            <div class="route-priority"><div><b>RU Direct</b><small>Российские домены и IP напрямую</small></div><em>DIRECT</em></div>
+            <div class="route-priority"><div><b>Ваш список Direct</b><small>Индивидуальные исключения</small></div><em>DIRECT</em></div>
             <div class="form-grid route-editors">
               <div class="rule-editor"><label>Всегда через Sulfat — домены</label><textarea class="rule-bulk" id="proxyDomainsBulk" rows="4" spellcheck="false" placeholder="youtube.com&#10;youtube.com&#10;Вставь весь список сразу, по одному значению на строку"></textarea><button class="button button-quiet rule-import" type="button" data-rule-import="proxyDomains">Добавить весь список</button><div class="rule-list" id="proxyDomains"></div><button class="button button-quiet rule-add" type="button" data-rule-add="proxyDomains">＋ Добавить строку</button></div>
               <div class="rule-editor"><label>Всегда через Sulfat — IP/CIDR</label><textarea class="rule-bulk" id="proxyIpsBulk" rows="4" spellcheck="false" placeholder="203.0.113.10&#10;203.0.113.10&#10;Вставь весь список сразу, по одному значению на строку"></textarea><button class="button button-quiet rule-import" type="button" data-rule-import="proxyIps">Добавить весь список</button><div class="rule-list" id="proxyIps"></div><button class="button button-quiet rule-add" type="button" data-rule-add="proxyIps">＋ Добавить строку</button></div>
@@ -175,7 +173,7 @@
         </section>
 
         <section class="view" data-view-panel="servers" hidden>
-          <div class="page-heading compact-heading"><div><div class="eyebrow">ВЫБОР МАРШРУТА</div><h1>Серверы и группы</h1><p>Выбери активный сервер или проверь задержку группы.</p></div><button class="button button-quiet" id="testAll">Проверить задержку</button></div>
+          <div class="page-heading compact-heading"><div><div class="eyebrow">ВЫБОР МАРШРУТА</div><h1>Серверы и группы</h1><p>Выбери активный сервер или проверь задержку группы.</p></div><div class="heading-actions"><button class="quick-connect hero-connect" data-quick-connect type="button" aria-label="Подключить Sulfat"><span class="quick-connect-ring"><span class="quick-connect-logo">S</span></span><b class="quick-connect-label">Подключить</b></button><button class="button button-quiet" id="testAll">Проверить задержку</button></div></div>
           <article class="panel-card">
             <div class="card-heading-row"><div><h2>Режим выбора сервера</h2><p class="muted">Настройка сохраняется на диске роутера и применяется при запуске Core.</p></div></div>
             <div class="form-grid">
@@ -189,7 +187,7 @@
         </section>
 
         <section class="view" data-view-panel="system" hidden>
-          <div class="page-heading compact-heading"><div><div class="eyebrow">СИСТЕМА</div><h1>Проверка и диагностика</h1><p>Состояние компонентов роутера и технические журналы Sulfat.</p></div><button class="button button-quiet" id="routerCheck">Проверить роутер</button></div>
+          <div class="page-heading compact-heading"><div><div class="eyebrow">СИСТЕМА</div><h1>Проверка и диагностика</h1><p>Состояние компонентов роутера и технические журналы Sulfat.</p></div><div class="heading-actions"><button class="quick-connect hero-connect" data-quick-connect type="button" aria-label="Подключить Sulfat"><span class="quick-connect-ring"><span class="quick-connect-logo">S</span></span><b class="quick-connect-label">Подключить</b></button><button class="button button-quiet" id="routerCheck">Проверить роутер</button></div></div>
           <article class="panel-card"><div class="card-heading-row"><div><h2>Готовность роутера</h2><p class="muted">Проверка только читает состояние системы и не меняет настройки OpenWrt.</p></div><span class="soft-tag">READ ONLY</span></div><div id="routerCheckResult" class="router-check-result">Проверка ещё не выполнялась.</div></article>
           <article class="panel-card"><div class="card-heading-row"><div><h2>Журнал событий</h2><div class="muted">Core, API, проверка конфигурации и маршрутизация.</div></div><button class="button button-primary" id="collectDiagnostics">Скопировать диагностику</button></div><pre id="logs">Журнал пока пуст.</pre><div class="button-row"><button class="button button-quiet" id="refreshLogs">Обновить журнал и статус</button></div>
           </article>
