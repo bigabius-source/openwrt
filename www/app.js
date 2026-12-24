@@ -233,18 +233,22 @@ function makeSettings(){
  ].filter(rule=>rule.rule_set?.length||rule.domain_suffixes?.length||rule.ip_cidrs?.length);
  const settings={'remote-dns-address':remote,'direct-dns-address':direct,'remote-dns-domain-strategy':'prefer_ipv4','direct-dns-domain-strategy':'prefer_ipv4','enable-clash-api':true,'clash-api-port':16756,'url-test-interval':Math.round(parseInt($('pingInterval')?.value||connectionPolicy.interval||'5m',10)*60),'balancer-strategy':'round-robin','route-rule':{rules}};
  const psiphonMode=$('psiphonMode')?.value||'off';
- if(psiphonMode==='psiphon'){
+ if(psiphonMode==='psiphon'||psiphonMode==='standalone'){
   const region=$('psiphonRegion')?.value||'AUTO';
   if(!/^(AUTO|[A-Z]{2})$/.test(region))throw new Error('Некорректный регион Psiphon');
-  settings['chain-status']='unblocker';
-  settings.unblocker={mode:'psiphon',psiphon:{region,'protocol-mode':'auto'}};
+  settings['sulfat-psiphon-mode']=psiphonMode;
+  settings['sulfat-psiphon-region']=region;
+  if(psiphonMode==='psiphon'){
+   settings['chain-status']='unblocker';
+   settings.unblocker={mode:'psiphon',psiphon:{region,'protocol-mode':'auto'}};
+  }
  }
  return settings;
 }
 $('remoteDns').onchange=()=>{$('remoteDnsCustom').hidden=$('remoteDns').value!=='custom'};
 $('directDns').onchange=()=>{$('directDnsCustom').hidden=$('directDns').value!=='custom'};
 function syncPsiphonControls(){
- const enabled=$('psiphonMode')?.value==='psiphon';
+ const enabled=['psiphon','standalone'].includes($('psiphonMode')?.value);
  $('psiphonRegionField').hidden=!enabled;
  $('psiphonRegion').disabled=!enabled;
 }
@@ -358,9 +362,18 @@ async function connectNow(){
    toast(action==='enable'?'Прозрачное подключение Sulfat активно':'Sulfat полностью отключён');
    await refresh();return;
   }
+  const mode=$('psiphonMode')?.value||'off';
+  const settings=JSON.stringify(makeSettings());
+  if(mode==='standalone'){
+   const saved=await fetch('/cgi-bin/save-settings',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&settings='+encodeURIComponent(settings),credentials:'same-origin'});
+   const savedResult=await saved.json();if(!saved.ok||savedResult.error||!savedResult.saved)throw new Error(savedResult.error||'Не удалось сохранить настройки Psiphon');
+   toast('Проверяю самостоятельный Psiphon без подписки…');
+   const r=await fetch('/cgi-bin/start-psiphon',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1',credentials:'same-origin'});
+   const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось запустить Psiphon');
+   toast(out.api_ready===false?'Psiphon запущен, API ещё проверяет готовность.':'Самостоятельный Psiphon запускается');setTimeout(refresh,1800);return;
+  }
   const value=$('subscription').value.trim()||selectedSubscriptionUrl;
   if(!value){toast('Сначала добавь и сохрани хотя бы одну подписку — она войдёт в общий пул');activateView('connection');return}
-  const settings=JSON.stringify(makeSettings());
   toast('Проверяю DNS и правила, затем запускаю Core…');
   const body='action=1&subscription='+encodeURIComponent(value)+'&settings='+encodeURIComponent(settings);
   const r=await fetch('/cgi-bin/start',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body,credentials:'same-origin'});
@@ -449,8 +462,8 @@ async function restorePanelSettings(){
   setDns('remoteDns','remoteDnsCustom',settings['remote-dns-address']);
   setDns('directDns','directDnsCustom',settings['direct-dns-address']==='1.1.1.1'?'local':settings['direct-dns-address']);
   const unblocker=settings.unblocker||{};
-  $('psiphonMode').value=settings['chain-status']==='unblocker'&&unblocker.mode==='psiphon'?'psiphon':'off';
-  const region=String(unblocker.psiphon?.region||'AUTO').toUpperCase();
+  $('psiphonMode').value=settings['sulfat-psiphon-mode']==='standalone'?'standalone':(settings['chain-status']==='unblocker'&&unblocker.mode==='psiphon'?'psiphon':'off');
+  const region=String(settings['sulfat-psiphon-region']||unblocker.psiphon?.region||'AUTO').toUpperCase();
   $('psiphonRegion').value=Array.from($('psiphonRegion').options).some(option=>option.value===region)?region:'AUTO';
   syncPsiphonControls();
   const savedSeconds=Number(settings['url-test-interval']);const savedMinutes=Math.round(savedSeconds/60);if([1,3,5,10,15].includes(savedMinutes))$('pingInterval').value=savedMinutes+'m';
