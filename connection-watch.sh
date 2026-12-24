@@ -1,6 +1,7 @@
 #!/bin/sh
 # Protect manual server selection with automatic lowest-latency failover.
 set -u
+trap '' HUP
 APP="${APP:-/tmp/sulfat-router}"
 POLICY="/etc/sulfat/connection-policy"
 STATE="/etc/sulfat/connection-failover.state"
@@ -165,7 +166,11 @@ start_watch() {
   previous_manual="$(sed -n 's/^manual_outbound=//p' "$STATE" 2>/dev/null | head -n 1)"
   if [ "$preserve" != force ] && [ "$previous_active" = lowest ] && [ "$previous_manual" = "$OUTBOUND" ]; then
     api_select_retry lowest || return 1
-    write_state lowest "lowest" "unknown" "manual-unavailable"
+    wget -qO "$APP/connection-watch-status.tmp" -T 8 "$API/api/status" 2>/dev/null || true
+    best="lowest"
+    [ ! -s "$APP/connection-watch-status.tmp" ] || best="$(lowest_selected "$APP/connection-watch-status.tmp")"
+    rm -f "$APP/connection-watch-status.tmp"
+    write_state lowest "$best" "unknown" "manual-unavailable"
   else
     api_select_retry "$OUTBOUND" || return 1
     write_state manual "$OUTBOUND" "unknown" "checking-manual"
