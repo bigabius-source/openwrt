@@ -5,7 +5,22 @@ printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 [ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется POST-запрос."}'; exit 0; }
 [ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Нет маркера защищённого действия."}'; exit 0; }
 case "${HTTP_ORIGIN:-}" in "http://${HTTP_HOST:-}"|"https://${HTTP_HOST:-}") ;; *) echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0;; esac
-[ ! -s "$APP/router.mode" ] || { echo '{"error":"Сначала отключи прозрачный режим."}'; exit 0; }
+# Match the real transparent-mode state, not the marker alone: router.mode can
+# remain after a crash/disable. Refuse only while a router Core or watchdog lives.
+router_active=0
+router_pid="$(cat "$APP/core.pid" 2>/dev/null || true)"
+watchdog_pid="$(cat "$APP/router-watchdog.pid" 2>/dev/null || true)"
+case "$router_pid" in ''|*[!0-9]*) router_pid="";; esac
+case "$watchdog_pid" in ''|*[!0-9]*) watchdog_pid="";; esac
+if [ -n "$router_pid" ] && kill -0 "$router_pid" 2>/dev/null && [ -r "/proc/$router_pid/cmdline" ]; then
+  router_cmd="$(tr '\000' ' ' < "/proc/$router_pid/cmdline" 2>/dev/null)"
+  case "$router_cmd" in *"$APP/hiddify-core"*--router*) router_active=1;; esac
+fi
+if [ -n "$watchdog_pid" ] && kill -0 "$watchdog_pid" 2>/dev/null && [ -r "/proc/$watchdog_pid/cmdline" ]; then
+  watchdog_cmd="$(tr '\000' ' ' < "/proc/$watchdog_pid/cmdline" 2>/dev/null)"
+  case "$watchdog_cmd" in *"$APP/router-runtime.sh"*watch*) router_active=1;; esac
+fi
+[ "$router_active" -eq 0 ] || { echo '{"error":"Прозрачный режим действительно активен. Сначала отключи его."}'; exit 0; }
 [ -x "$APP/hiddify-core" ] || { echo '{"error":"Hiddify Core не найден."}'; exit 0; }
 SETTINGS="$APP/settings.json"
 [ -s "$SETTINGS" ] || { echo '{"error":"Сначала сохрани настройки Psiphon."}'; exit 0; }
