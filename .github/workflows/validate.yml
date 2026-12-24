@@ -196,12 +196,14 @@ jobs:
           node --check www/app.js
           node --check www/i18n.js
           grep -Fq 'id="updateSafetyText"' www/index.html
-          grep -Fq 'style.css?v=20261224-panel24' www/index.html
-          grep -Fq 'app.js?v=20261224-panel22' www/index.html
-          grep -Fq 'i18n.js?v=i18n2' www/index.html
+          grep -Fq 'style.css?v=20261224-panel25' www/index.html
+          grep -Fq 'app.js?v=20261224-panel23' www/index.html
+          grep -Fq 'i18n.js?v=i18n3' www/index.html
           grep -Fq 'Не закрывайте панель и не нажимайте кнопки до завершения обновления.' www/i18n.js
           grep -Fq "manualSelection?tag===manualSelection" www/app.js
-          grep -Fq 'Ручной режим не переключает сервер автоматически при сбое.' www/index.html
+          grep -Fq 'id="connectionFailoverStatus"' www/index.html
+          grep -Fq 'Вручную + резерв' www/index.html
+          grep -Fq 'failover_active' www/app.js
           grep -Fq 'id="updateRecovery"' www/index.html
           grep -Fq 'updateRecoveryReload' www/app.js
           grep -Fq "if(state.state==='success')" www/app.js
