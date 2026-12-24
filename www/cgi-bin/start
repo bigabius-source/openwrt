@@ -135,6 +135,15 @@ if ! "$APP/hiddify-core" build -c "$APP/server-pool.json" -d "$APP/settings.cand
   exit 0
 fi
 [ -s "$APP/config-pool-check.json" ] || { echo '{"error":"Core не создал проверочную конфигурацию общего пула."}'; exit 0; }
+# When Psiphon is enabled, require both validation builds to contain its outbound.
+if jq -e '."chain-status" == "unblocker" and .unblocker.mode == "psiphon"' "$APP/settings.candidate.json" >/dev/null 2>&1; then
+  for candidate in "$APP/config-check.json" "$APP/config-pool-check.json"; do
+    if ! jq -e '[.outbounds[]? | select(.type=="psiphon")] | length > 0' "$candidate" >/dev/null 2>&1; then
+      echo '{"error":"Psiphon включён, но Core не создал Psiphon outbound. Старое подключение не тронуто."}'
+      exit 0
+    fi
+  done
+fi
 
 OLD_RUNNING=0
 OLD_CONFIG_BACKED_UP=0
