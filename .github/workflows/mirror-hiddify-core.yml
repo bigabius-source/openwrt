@@ -2,7 +2,7 @@ name: Mirror Hiddify Core
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/core-mirror-staging-main]
     paths:
       - '.github/workflows/mirror-hiddify-core.yml'
       - 'licenses/THIRD-PARTY-NOTICES.md'
@@ -21,9 +21,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          gh release download v6.1.1 --repo hiddify/hiddify-core --pattern 'hiddify-core-linux-amd64-musl.tar.gz' --dir dist
-          curl -fL --retry 3 'https://raw.githubusercontent.com/hiddify/hiddify-core/v6.1.1/LICENSE.md' -o dist/LICENSE-HIDDIFY-CORE-GPL-3.0.txt
-          curl -fL --retry 3 'https://github.com/hiddify/hiddify-core/archive/refs/tags/v6.1.1.tar.gz' -o dist/hiddify-core-v6.1.1-source.tar.gz
+          # Reuse the binary, license and source already mirrored in Sulfat.
+          # This publishing workflow no longer needs the upstream Hiddify repository.
+          gh release download hiddify-core-v6.1.1 --repo "$GITHUB_REPOSITORY" --dir dist
+          test -s dist/hiddify-core-linux-amd64-musl.tar.gz
+          test -s dist/LICENSE-HIDDIFY-CORE-GPL-3.0.txt
+          test -s dist/hiddify-core-v6.1.1-source.tar.gz
           cd dist
           sha256sum hiddify-core-linux-amd64-musl.tar.gz > SHA256SUMS
           cat SHA256SUMS
