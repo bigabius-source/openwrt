@@ -41,16 +41,54 @@ refresh_one(){
  echo "[$(date)] refreshed subscription $id" >> "$LOG"
 }
 LOCK="$APP/pool-refresh.lock"
-if [ -d "$LOCK" ]; then
- lock_pid="$(cat "$LOCK/pid" 2>/dev/null || true)"
+RECOVERY_LOCK="$APP/pool-refresh.lock.recovery"
+LOCK_OWNER=""
+LOCK_HELD=0
+
+release_refresh_lock(){
+ [ "$LOCK_HELD" = 1 ] || return 0
+ current_owner="$(cat "$LOCK" 2>/dev/null || true)"
+ if [ "$current_owner" = "$LOCK_OWNER" ]; then
+  rm -f "$LOCK"
+ fi
+ LOCK_HELD=0
+}
+
+recover_stale_refresh_lock(){
+ # Serialize stale-owner checks. If this guard is already present, fail closed.
+ mkdir "$RECOVERY_LOCK" 2>/dev/null || return 1
+ lock_record="$(cat "$LOCK" 2>/dev/null || true)"
+ lock_pid="${lock_record%% *}"
+ lock_token="${lock_record#* }"
  case "$lock_pid" in ''|*[!0-9]*) lock_pid="";; esac
- if [ -z "$lock_pid" ] || ! kill -0 "$lock_pid" 2>/dev/null; then rm -rf "$LOCK"; fi
+ if [ -n "$lock_pid" ] && [ -n "$lock_token" ] &&
+    ! kill -0 "$lock_pid" 2>/dev/null &&
+    [ "$(cat "$LOCK" 2>/dev/null || true)" = "$lock_record" ]; then
+  rm -f "$LOCK"
+ fi
+ rmdir "$RECOVERY_LOCK" 2>/dev/null || true
+}
+
+if [ -e "$LOCK" ] || [ -d "$LOCK" ]; then
+ recover_stale_refresh_lock || true
 fi
-if mkdir "$LOCK" 2>/dev/null; then
- printf '%s\n' "$" > "$LOCK/pid"
- trap 'rm -rf "$LOCK"' EXIT HUP INT TERM
+
+# Publish a complete owner record atomically: ln creates the lock name in one step.
+owner_tmp="$(mktemp "$APP/.pool-refresh-owner.XXXXXX" 2>/dev/null || true)"
+if [ -n "$owner_tmp" ]; then
+ LOCK_OWNER="$ ${owner_tmp##*/}"
+ printf '%s\n' "$LOCK_OWNER" > "$owner_tmp"
+ if ln "$owner_tmp" "$LOCK" 2>/dev/null; then
+  LOCK_HELD=1
+ fi
+ rm -f "$owner_tmp"
+fi
+
+if [ "$LOCK_HELD" = 1 ]; then
+ trap 'release_refresh_lock' EXIT
+ trap 'exit 1' HUP INT TERM
  for dir in "$PERSIST_DIR"/catalog/*; do [ -d "$dir" ] && refresh_one "$dir"; done
- rm -rf "$LOCK"
+ release_refresh_lock
  trap - EXIT HUP INT TERM
 fi
 if ! sh "$APP/server-pool.sh" >> "$LOG" 2>&1; then
