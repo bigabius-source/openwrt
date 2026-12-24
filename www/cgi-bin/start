@@ -246,7 +246,7 @@ rm -f "$APP/core-api-check.tmp"
 if [ "$READY" -eq 1 ]; then
   # Apply the persisted selection and start automatic protection for manual mode.
   if [ -x "$APP/connection-watch.sh" ]; then
-    APP="$APP" sh "$APP/connection-watch.sh" start "$newpid" >> "$APP/connection-watch.log" 2>&1 || true
+    APP="$APP" sh "$APP/connection-watch.sh" start "$newpid" preserve >> "$APP/connection-watch.log" 2>&1 || true
   else
     policy_mode="$(sed -n 's/^mode=//p' /etc/sulfat/connection-policy 2>/dev/null | head -n 1)"
     policy_outbound="$(sed -n 's/^outbound=//p' /etc/sulfat/connection-policy 2>/dev/null | head -n 1)"
