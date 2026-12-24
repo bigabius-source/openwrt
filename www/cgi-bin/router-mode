@@ -103,6 +103,13 @@ AUTO_POOL_AVAILABLE=0
 if jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1; then
   if SULFAT_PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}" sh "$APP/server-pool.sh" >> "$APP/router-mode.log" 2>&1 && jq -e '((.outbounds // [])|length)>0 or ((.endpoints // [])|length)>0' "$APP/server-pool.json" >/dev/null 2>&1; then
     AUTO_POOL_AVAILABLE=1
+    # A user-requested start with a valid saved pool must prefer subscription servers.
+    # The watcher writes "subscription" before its own recovery transition, so this
+    # also safely repairs a stale standalone marker left by an earlier test session.
+    if [ "$(sed -n 's/^mode=//p' /etc/sulfat/psiphon-failover.state 2>/dev/null | head -n 1)" != subscription ]; then
+      printf 'mode=subscription\nreason=subscription-pool-available\nchanged=%s\n' "$(date +%s)" > /etc/sulfat/psiphon-failover.state
+      chmod 0600 /etc/sulfat/psiphon-failover.state
+    fi
   else
     mkdir -p /etc/sulfat
     printf 'mode=standalone\nreason=no-subscription-servers\nchanged=%s\n' "$(date +%s)" > /etc/sulfat/psiphon-failover.state
