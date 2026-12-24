@@ -54,7 +54,7 @@ jobs:
           grep -Fq 'authLanguageSelect' www/i18n.js
           grep -Fq 'Object.assign(dict.fa' www/i18n.js
           grep -Fq 'Object.assign(dict.zh' www/i18n.js
-      - name: Check installer stages before replacing the running panel
+      - name: Check low-memory installer removal before replacement downloads
         run: |
           python3 - <<'PY'
           from pathlib import Path
