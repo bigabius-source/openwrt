@@ -59,3 +59,19 @@ assert 'CONFIG_ARG="$APP/psiphon-standalone-input.json"' in (root / "www/cgi-bin
 assert 'router-mode?action=enable' in js and 'start-psiphon' not in js, "Standalone Psiphon must use the shared router routing path, not an isolated local proxy"
 assert "RU — напрямую, остальной трафик — через Psiphon" in js, "Standalone Psiphon success state must describe the routing policy"
 print("Standalone Psiphon shared transparent routing checks passed.")
+
+# CGI authentication and CSRF boundary checks.
+auth_login = (root / "www/cgi-bin/auth-login").read_text(encoding="utf-8")
+auth_logout = (root / "www/cgi-bin/auth-logout").read_text(encoding="utf-8")
+auth_guard = (root / "auth-guard.sh").read_text(encoding="utf-8")
+language = (root / "www/cgi-bin/language").read_text(encoding="utf-8")
+api_cgi = (root / "www/cgi-bin/api").read_text(encoding="utf-8")
+assert 'HTTP_ORIGIN' in auth_login and 'REQUEST_METHOD' in auth_login, "Login must reject cross-origin and non-POST requests"
+assert 'HTTP_ORIGIN' in auth_logout and 'REQUEST_METHOD' in auth_logout, "Logout must reject cross-origin and non-POST requests"
+assert 'auth-guard.sh' in language and 'HTTP_ORIGIN' in language, "Language endpoint must require an authenticated same-origin request"
+assert 'CONTENT_LENGTH' in language and '-le 4096' in language, "Language endpoint must bound request bodies"
+assert 'REQUEST_METHOD' in api_cgi and 'HTTP_ORIGIN' in api_cgi, "Core API proxy must enforce HTTP method and same-origin POST"
+assert '[ "$request_method" = "$method" ]' in api_cgi, "Core API proxy must not execute POST actions through GET"
+assert 'SameSite=Strict' in auth_login, "Session cookie must retain strict same-site policy"
+assert 'username == "root"' in auth_guard, "Session guard must continue to require the root account"
+print("CGI authentication and CSRF boundary checks passed.")
