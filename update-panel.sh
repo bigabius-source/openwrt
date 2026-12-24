@@ -65,4 +65,8 @@ case "$core_pid" in ''|*[!0-9]*) core_pid="";; esac
 if [ -n "$core_pid" ] && kill -0 "$core_pid" 2>/dev/null; then
   APP="$APP" sh "$APP/connection-watch.sh" start "$core_pid" preserve >> "$APP/connection-watch.log" 2>&1 || true
 fi
-echo "Sulfat panel, favicon, LuCI Services shortcut and manual failover watcher updated. HTTPS listener, Core, subscriptions, settings and router networking were not changed."
+if [ -s "$APP/router.mode" ] && [ -x "$APP/psiphon-failover.sh" ]; then
+  APP="$APP" sh "$APP/psiphon-failover.sh" stop >/dev/null 2>&1 || true
+  APP="$APP" sh "$APP/psiphon-failover.sh" start >> "$APP/psiphon-failover.log" 2>&1 || true
+fi
+echo "Sulfat panel, favicon, LuCI Services shortcut and failover watchers updated. HTTPS listener, Core, subscriptions, settings and router networking were not changed."
