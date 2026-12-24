@@ -19,6 +19,8 @@ jobs:
           sh -n update-panel.sh
           sh -n router-runtime.sh
           sh -n log-cap.sh
+          sh -n connection-watch.sh
+          sh -n tests/connection-watch-smoke.sh
           sh -n www/cgi-bin/status
           sh -n www/cgi-bin/api
           sh -n www/cgi-bin/start
@@ -132,6 +134,11 @@ jobs:
           grep -Fq 'url-test-interval' www/app.js
           grep -Fq 'balancer-strategy' www/app.js
           grep -Fq 'connection-policy' www/cgi-bin/connection-mode
+          grep -Fq 'connection-watch.sh' install.sh
+          grep -Fq 'connection-watch.sh' update-panel.sh
+          grep -Fq 'failover_active' www/cgi-bin/connection-mode
+          grep -Fq 'connection-watch.sh' www/cgi-bin/start
+          grep -Fq 'connection-watch.sh' www/cgi-bin/router-mode
           grep -Fq 'cgi-bin/connection-mode' install.sh
           grep -Fq 'renderSubscriptionItems' www/app.js
           grep -Fq 'data-rule-import' www/index.html
@@ -178,6 +185,8 @@ jobs:
           PY
       - name: Test shared server pool deduplication and deletion safety
         run: sh tests/server-pool-smoke.sh
+      - name: Test manual server health detection and automatic failover
+        run: sh tests/connection-watch-smoke.sh
       - name: Test runtime-only router firewall helpers
         run: sh tests/router-runtime-smoke.sh
       - name: Test protected settings save marker
