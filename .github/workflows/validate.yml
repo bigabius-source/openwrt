@@ -71,6 +71,14 @@ jobs:
           backup=s.index('mv "$APP_DIR" "$BACKUP_DIR"', stop)
           rollback=s.index('mv "$BACKUP_DIR" "$APP_DIR"')
           assert stage < verify < persist < cert < stop < backup, 'Payload verification and persistent migration must precede replacement'
+          syntax=s.index('say "Проверяю синтаксис всех загруженных shell-скриптов')
+          api=s.index('Локальный Core API не запустился')
+          default_mode=s.index('Постоянный прозрачный режим включён по умолчанию')
+          assert verify < syntax < persist, 'Every downloaded shell script must pass syntax checks before persistent writes'
+          assert api < default_mode, 'Default routing marker must be written only after the new Core API is healthy'
+          assert 'Предыдущая HTTPS-панель снова запущена' in s
+          assert 'BACKUP_DIR' in s and 'mv "$BACKUP_DIR" "$APP_DIR"' in s
+
           assert rollback < stop, 'Rollback handler must be installed before replacement'
           assert '[ "$CORE_MIRROR_VERSION" = "$CORE_VERSION" ]' in s
           assert '[ "$CORE_MIRROR_SHA256" = "$CORE_SHA256" ]' in s
