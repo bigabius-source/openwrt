@@ -1,5 +1,5 @@
 #!/bin/sh
-if [ -n "${REQUEST_METHOD:-}" ]; then case "${REMOTE_ADDR:-}" in 127.0.0.1|::1) ;; *) . /tmp/sulfat-router/auth-guard.sh;; esac; fi
+if [ -n "${REQUEST_METHOD:-}" ]; then . /tmp/sulfat-router/auth-guard.sh; fi
 APP=/tmp/sulfat-router
 PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
 POLICY="/etc/sulfat/connection-policy"
@@ -21,7 +21,7 @@ if [ "${REQUEST_METHOD:-GET}" = GET ]; then
  exit 0
 fi
 [ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется GET или POST"}'; exit 0; }
-[ -n "${HTTP_ORIGIN:-}" ] && [ "$HTTP_ORIGIN" = "http://${HTTP_HOST:-}" ] || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }
+sulfat_origin_valid || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }
 len="${CONTENT_LENGTH:-0}"
 case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный размер запроса"}'; exit 0;; esac
 [ "$len" -gt 0 ] && [ "$len" -le 4096 ] || { echo '{"error":"Размер запроса должен быть от 1 до 4096 байт"}'; exit 0; }
