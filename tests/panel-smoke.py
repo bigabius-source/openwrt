@@ -55,3 +55,9 @@ assert '[ ! -s "$APP/router.mode" ] ||' not in psiphon_start, "A stale router.mo
 assert '[ "$body" = "action=1" ]' in psiphon_start and 'HTTP_X_SULFAT_ACTION' in psiphon_start, "Standalone Psiphon must accept the protected-action marker from header or POST body"
 assert 'CONTENT_LENGTH:-0' in psiphon_start and '-le 4096' in psiphon_start, "Standalone Psiphon action body must be size-limited"
 print("Panel management, DNS, subscription, failover and Psiphon UI smoke checks passed.")
+
+assert 'PSIPHON_STANDALONE=0' in (root / "www/cgi-bin/router-mode").read_text(encoding="utf-8"), "Router mode must detect standalone Psiphon without requiring a subscription"
+assert 'CONFIG_ARG="$APP/psiphon-standalone-input.json"' in (root / "www/cgi-bin/router-mode").read_text(encoding="utf-8"), "Standalone Psiphon must run through the transparent TUN config path"
+assert 'router-mode?action=enable' in js and 'start-psiphon' not in js, "Standalone Psiphon must use the shared router routing path, not an isolated local proxy"
+assert "RU — напрямую, остальной трафик — через Psiphon" in js, "Standalone Psiphon success state must describe the routing policy"
+print("Standalone Psiphon shared transparent routing checks passed.")
