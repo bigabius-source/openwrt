@@ -208,7 +208,7 @@ function makeSettings(){
   {list_order:1,enabled:true,name:'Локальные имена напрямую',outbound:'direct',domain_suffixes:['lan','local','home.arpa']},
   {list_order:2,enabled:true,name:'Локальные сети напрямую',outbound:'direct',ip_cidrs:['10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','127.0.0.0/8','169.254.0.0/16','100.64.0.0/10','::1/128','fc00::/7','fe80::/10','ff00::/8']},
   {list_order:5,enabled:true,name:'Sulfat — вручную через прокси',outbound:'proxy',domain_suffixes:proxyDomains,ip_cidrs:proxyIps},
-  {list_order:10,enabled:true,name:'RU Direct',outbound:'direct',rule_set:['https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geosite-ru.srs','https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geoip-ru.srs']},
+  {list_order:10,enabled:true,name:'RU Direct',outbound:'direct',rule_set:['https://raw.githubusercontent.com/bigabius-source/openwrt/7e11719027184e7d3a3c9ac7f74e293cb66deb05/assets/rules/geosite-ru.srs','https://raw.githubusercontent.com/bigabius-source/openwrt/7e11719027184e7d3a3c9ac7f74e293cb66deb05/assets/rules/geoip-ru.srs']},
   {list_order:20,enabled:true,name:'Sulfat — вручную напрямую',outbound:'direct',domain_suffixes:directDomains,ip_cidrs:directIps}
  ].filter(rule=>rule.rule_set?.length||rule.domain_suffixes?.length||rule.ip_cidrs?.length);
  return {'remote-dns-address':remote,'direct-dns-address':direct,'remote-dns-domain-strategy':'prefer_ipv4','direct-dns-domain-strategy':'prefer_ipv4','enable-clash-api':true,'clash-api-port':16756,'url-test-interval':Math.round(parseInt($('pingInterval')?.value||connectionPolicy.interval||'5m',10)*60),'balancer-strategy':'round-robin','route-rule':{rules}};
@@ -424,18 +424,12 @@ async function restorePanelSettings(){
 }
 
 async function watchSulfatUpdate(){
- const progress=$('updateProgress'),label=$('updateProgressText'),button=$('updateSulfat'),status=$('sulfatManagementStatus'),reload=$('updateReload');
- if(progress)progress.hidden=false;
+ const button=$('updateSulfat'),indicator=$('updateRecovery'),reload=$('updateRecoveryReload');
+ if(indicator)indicator.hidden=false;
  if(reload)reload.hidden=true;
  const started=Date.now();
- let failures=0,manualPromptShown=false;
- const showManualReload=message=>{
-  manualPromptShown=true;
-  if(label)label.textContent=message;
-  if(reload){reload.hidden=false;reload.textContent='Обновить страницу';}
-  if(progress)progress.classList.add('update-progress-paused');
-  if(status)status.textContent='Автоматическая проверка временно недоступна. Когда роутер снова отвечает, нажми «Обновить страницу».';
- };
+ let failures=0,reloadHintShown=false;
+ const offerReload=()=>{if(reload)reload.hidden=false;reloadHintShown=true;};
  while(true){
   let controller,timer;
   try{
@@ -446,31 +440,20 @@ async function watchSulfatUpdate(){
     failures=0;
     const state=await response.json();
     if(state.state==='success'){
-     if(label)label.textContent='Обновление завершено. Перезагружаю панель…';
-     if(status)status.textContent='Обновление успешно завершено.';
-     if(progress)progress.classList.remove('update-progress-paused');
-     setTimeout(()=>window.location.reload(),1200);
+     if(indicator)indicator.hidden=true;
+     setTimeout(()=>window.location.reload(),700);
      return;
     }
     if(state.state==='error'){
-     if(label)label.textContent='Обновление завершилось с ошибкой. Проверь журнал.';
-     if(status)status.textContent=(state.log||'Установщик завершился с ошибкой.').slice(-240);
-     if(progress)progress.classList.add('update-progress-error');
-     if(progress)progress.querySelector('.update-progress-track')?.setAttribute('hidden','');
-     if(reload){reload.hidden=false;reload.textContent='Обновить страницу';}
+     offerReload();
      button.disabled=false;
-     toast('Обновление завершилось с ошибкой. Проверь журнал.');
+     toast('Обновление завершилось с ошибкой. Можно обновить страницу и проверить журнал.');
      return;
     }
-    if(!manualPromptShown&&label)label.textContent=state.log?state.log.slice(-150):'Обновление выполняется…';
    }else failures++;
   }catch(error){failures++;}
   finally{if(timer)clearTimeout(timer);}
-  if(failures>=3&&!manualPromptShown){
-   showManualReload('Панель перезапускается. Дождись, когда роутер снова ответит, затем нажми «Обновить страницу». Не нажимай раньше завершения установки.');
-  }else if(Date.now()-started>90000&&!manualPromptShown){
-   showManualReload('Обновление затянулось, автоматическое подтверждение не получено. Проверь, что роутер доступен, затем нажми «Обновить страницу».');
-  }
+  if((failures>=3||Date.now()-started>90000)&&!reloadHintShown)offerReload();
   await new Promise(resolve=>setTimeout(resolve,1800));
  }
 }
@@ -490,9 +473,10 @@ async function runSulfatManagement(action){
   if(status)status.textContent='Обновление выполняется…';
   toast('Обновление Sulfat запущено');
   await watchSulfatUpdate();
- }catch(error){if(status)status.textContent=error.message;const progress=$('updateProgress');if(progress)progress.hidden=true;toast(error.message);button.disabled=false;}
+ }catch(error){if(status)status.textContent=error.message;const progress=$('updateProgress'),indicator=$('updateRecovery');if(progress)progress.hidden=true;if(indicator)indicator.hidden=true;toast(error.message);button.disabled=false;}
 }
 $('updateReload').onclick=()=>window.location.reload();
+$('updateRecoveryReload').onclick=()=>window.location.reload();
 $('updateSulfat').onclick=()=>runSulfatManagement('update');
 $('removeSulfat').onclick=()=>runSulfatManagement('remove');
 

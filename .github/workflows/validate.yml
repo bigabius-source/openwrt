@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify vendored RU rule-set checksums
+        run: (cd assets/rules && sha256sum -c SHA256SUMS)
       - name: Check shell scripts
         run: |
           sh -n install.sh
@@ -44,6 +46,9 @@ jobs:
           ! grep -q 'sleep 20' www/cgi-bin/start
           ! grep -q 'AUTH_USER=sulfat' install.sh
           grep -q 'router-mode.enabled' install.sh
+          grep -Fq 'REPO_BRANCH="${SULFAT_REPO_BRANCH:-main}"' install.sh
+          grep -Fq 'SULFAT_REPO_BRANCH=__SULFAT_REPO_BRANCH__ sh /tmp/sulfat-router-install.sh' install.sh
+          grep -Fq 'repo-branch' www/cgi-bin/system-update
           grep -Fq 'CORE_URL_PRIMARY=' install.sh
           grep -Fq 'CORE_URL_FALLBACK=' install.sh
           grep -Fq 'REPO_CDN=' install.sh
@@ -69,6 +74,32 @@ jobs:
           awk '/^cat > \/etc\/init.d\/sulfat-router <<.SULFAT_INIT.$/ {copy=1; next} copy && /^SULFAT_INIT$/ {exit} copy {print}' install.sh > /tmp/sulfat-init
           test -s /tmp/sulfat-init
           sh -n /tmp/sulfat-init
+          grep -Fq 'api.github.com/repos/bigabius-source/openwrt/contents/install.sh?ref=__SULFAT_REPO_BRANCH__' /tmp/sulfat-init
+          grep -Fq 'raw.githubusercontent.com/bigabius-source/openwrt/__SULFAT_REPO_BRANCH__/install.sh' /tmp/sulfat-init
+          grep -Fq 'cdn.jsdelivr.net/gh/bigabius-source/openwrt@__SULFAT_REPO_BRANCH__/install.sh' /tmp/sulfat-init
+          grep -Fq 'sed -i "s|__SULFAT_REPO_BRANCH__|$REPO_BRANCH|g"' install.sh
+          python3 - <<'PY'
+          from pathlib import Path
+          init=Path('/tmp/sulfat-init').read_text()
+          smoke=Path('.github/workflows/core-smoke.yml').read_text()
+          api=init.index('api.github.com/repos/bigabius-source/openwrt/contents/install.sh?ref=__SULFAT_REPO_BRANCH__')
+          raw=init.index('raw.githubusercontent.com/bigabius-source/openwrt/__SULFAT_REPO_BRANCH__/install.sh')
+          cdn=init.index('cdn.jsdelivr.net/gh/bigabius-source/openwrt@__SULFAT_REPO_BRANCH__/install.sh')
+          assert api < raw < cdn, 'Boot recovery must try Sulfat GitHub API, then Raw, then CDN'
+          test_init=init.replace('__SULFAT_REPO_BRANCH__','ui/quiet-update-recovery-indicator')
+          assert 'contents/install.sh?ref=ui/quiet-update-recovery-indicator' in test_init
+          assert 'openwrt/ui/quiet-update-recovery-indicator/install.sh' in test_init
+          assert 'releases/download/hiddify-core-v6.1.1/hiddify-core-linux-amd64-musl.tar.gz' in smoke
+          assert 'github.com/hiddify/' not in smoke, 'Core smoke must not depend on upstream Hiddify releases'
+          app=Path('www/app.js').read_text()
+          assert '7e11719027184e7d3a3c9ac7f74e293cb66deb05/assets/rules/geosite-ru.srs' in app
+          assert '7e11719027184e7d3a3c9ac7f74e293cb66deb05/assets/rules/geoip-ru.srs' in app
+          assert 'hiddify-geo' not in app, 'Panel must use Sulfat-owned RU rule sets'
+          assert 'hiddify-geo' not in smoke, 'Core smoke must use Sulfat-owned RU rule sets'
+          print('RU routing rule sets are pinned to Sulfat-owned immutable assets.')
+
+          print('Boot recovery and Core smoke use Sulfat-controlled sources only.')
+          PY
           grep -Fq 'grpcweb --connect --grpc 127.0.0.1:17078' www/cgi-bin/router-mode
           ! grep -Fq 'ping -c 1' www/cgi-bin/subscription-preview
           ! grep -Fq 'TCP connect' www/cgi-bin/subscription-preview
@@ -131,6 +162,10 @@ jobs:
       - name: Check panel JavaScript and structure
         run: |
           node --check www/app.js
+          grep -Fq 'id="updateRecovery"' www/index.html
+          grep -Fq 'updateRecoveryReload' www/app.js
+          grep -Fq "if(state.state==='success')" www/app.js
+          grep -Fq 'window.location.reload()' www/app.js
           python3 tests/panel-smoke.py
       - name: Exercise CGI subscription launch
         run: sh tests/cgi-smoke.sh

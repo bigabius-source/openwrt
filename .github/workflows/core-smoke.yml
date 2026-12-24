@@ -12,11 +12,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download official Hiddify Core release
+      - name: Verify vendored RU rule-set checksums
+        run: (cd assets/rules && sha256sum -c SHA256SUMS)
+      - name: Download Sulfat-mirrored Hiddify Core release
         run: |
           set -eu
           curl -fL --retry 3 -o /tmp/hiddify-core.tar.gz \
-            https://github.com/hiddify/hiddify-core/releases/download/v6.1.1/hiddify-core-linux-amd64-musl.tar.gz
+            https://github.com/bigabius-source/openwrt/releases/download/hiddify-core-v6.1.1/hiddify-core-linux-amd64-musl.tar.gz
           CORE_SHA256_EXPECTED="$(sed -n 's/^CORE_SHA256="\([0-9a-f]*\)"/\1/p' install.sh)"
           test -n "$CORE_SHA256_EXPECTED"
           echo "$CORE_SHA256_EXPECTED  /tmp/hiddify-core.tar.gz" | sha256sum -c -
@@ -99,8 +101,8 @@ jobs:
                   "name": "RU Direct",
                   "outbound": "direct",
                   "rule_set": [
-                    "https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geosite-ru.srs",
-                    "https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geoip-ru.srs"
+                    "https://raw.githubusercontent.com/bigabius-source/openwrt/7e11719027184e7d3a3c9ac7f74e293cb66deb05/assets/rules/geosite-ru.srs",
+                    "https://raw.githubusercontent.com/bigabius-source/openwrt/7e11719027184e7d3a3c9ac7f74e293cb66deb05/assets/rules/geoip-ru.srs"
                   ]
                 },
                 {

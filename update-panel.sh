@@ -4,12 +4,13 @@
 set -eu
 APP="/tmp/sulfat-router"
 PERSIST="/etc/sulfat/subscriptions"
-BRANCH="main"
+BRANCH="${SULFAT_REPO_BRANCH:-$(cat /etc/sulfat/repo-branch 2>/dev/null || echo main)}"
+case "$BRANCH" in ""|*[!A-Za-z0-9._/-]*) BRANCH=main ;; esac
 RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/$BRANCH"
 API="https://api.github.com/repos/bigabius-source/openwrt/contents"
 download_repo_file() {
   path="$1"; dest="$2"
-  if wget -q --header="Accept: application/vnd.github.raw" -O "$dest" "$API/$path?ref=main" && [ -s "$dest" ]; then return 0; fi
+  if wget -q --header="Accept: application/vnd.github.raw" -O "$dest" "$API/$path?ref=$BRANCH" && [ -s "$dest" ]; then return 0; fi
   rm -f "$dest"
   wget -q -O "$dest" "$RAW/$path" && [ -s "$dest" ] || { rm -f "$dest"; return 1; }
 }

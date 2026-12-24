@@ -52,7 +52,7 @@ assert 'id="routerModeToggle"' in html and 'data-view-panel="overview"' in html,
 assert "Временный режим" not in html, "Remove the obsolete temporary-mode sidebar label"
 assert "system-update" in js and "remove-sulfat" in js, "System management actions must be wired"
 assert "AbortController" in js and "controller.abort()" in js, "Update polling must abort stalled panel requests"
-assert "Обновить страницу" in js, "Update recovery must clearly request a manual page reload"
+assert "Обновить страницу" in html, "Update recovery must clearly request a manual page reload"
 assert "Выбрать основной" not in js, "Primary subscription selection must not appear in the UI"
 assert "Источник общего пула" in js, "Subscriptions must be presented as shared-pool sources"
 assert "Серверы, которые есть в других подписках, останутся в общем пуле" in js, "Deletion confirmation must explain shared-node preservation"
