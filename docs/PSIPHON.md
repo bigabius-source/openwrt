@@ -10,9 +10,9 @@ Sulfat does not download, install or launch a separate Psiphon executable. The P
 - Exact upstream source commit: [`a3384a551c6243de67ae4d710ac4b4e80e4101b5`](https://github.com/Psiphon-Labs/psiphon-tunnel-core/commit/a3384a551c6243de67ae4d710ac4b4e80e4101b5).
 - License declared by the upstream repository at that revision: **GNU GPL-3.0**.
 - License text: [GNU GPL-3.0](../licenses/LICENSE-PSIPHON-TUNNEL-CORE-GPL-3.0.txt).
-- Corresponding source: the immutable source archive for the exact Psiphon commit is published as `psiphon-tunnel-core-a3384a551c6243de67ae4d710ac4b4e80e4101b5-source.tar.gz` in the [Sulfat Hiddify Core v6.2.1 mirror release](https://github.com/bigabius-source/openwrt/releases/tag/hiddify-core-v6.2.1), alongside its SHA-256 entry in `SHA256SUMS`.
+- Corresponding source: the immutable [source archive for the exact Psiphon commit](https://codeload.github.com/Psiphon-Labs/psiphon-tunnel-core/tar.gz/a3384a551c6243de67ae4d710ac4b4e80e4101b5) is available directly from the upstream repository. The Sulfat mirror workflow is configured to add the same archive, the license text and a SHA-256 entry to the [Sulfat Hiddify Core v6.2.1 mirror release](https://github.com/bigabius-source/openwrt/releases/tag/hiddify-core-v6.2.1) when that workflow is run.
 
-The module version is a Go pseudo-version identifying a particular source revision; it is not a separate Psiphon desktop/mobile app release number. Sulfat does not modify or rebrand the upstream Psiphon source.
+The module version is a Go pseudo-version identifying a particular source revision; it is not a separate Psiphon desktop/mobile app release number. Sulfat does not modify or rebrand the upstream Psiphon source. The currently published Core mirror release may not yet contain the additional Psiphon archive asset; until the mirror workflow completes, use the immutable upstream source link above.
 
 ## Role inside Sulfat
 
