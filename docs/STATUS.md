@@ -22,7 +22,7 @@ Sulfat Router is an active experimental project. The goal is to provide a small,
 - Transparent routing must be treated as experimental until firewall4/nftables behavior, DNS, IPv4/IPv6, management access and recovery after stop/crash/reboot have all been verified on supported devices.
 - The panel uses a root-only OpenWrt `rpcd` session login, server-side protection for browser-facing CGI endpoints, and HTTPS on the LAN listener. Its certificate is self-signed and requires browser trust confirmation. Never expose port 8088 to the public internet.
 - The installer and runtime are under active development. Back up the router and keep SSH access available during testing.
-- The installer stages and validates all required downloads before replacing the active runtime. Core download uses the official release plus a pinned Sulfat mirror fallback; repository files use raw GitHub plus jsDelivr. These routes improve compatibility but do not guarantee reachability on every provider or filtered network.
+- The installer stages and validates all required downloads before replacing the active runtime. Core downloads exclusively from the pinned Sulfat Release mirror. Panel files and the pinned RU geosite/geoip rule sets are served from Sulfat-controlled repository sources; upstream Hiddify Geo is not required at runtime. These routes improve compatibility but do not guarantee reachability on every provider or filtered network.
 - A successful CI run validates automated checks, not every real-world router/network combination.
 
 ## Before calling a release stable
