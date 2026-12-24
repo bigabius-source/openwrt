@@ -1,6 +1,8 @@
 const $=id=>document.getElementById(id);
 function toast(s){const t=$('toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function isCoreRunning(){return document.querySelector('[data-quick-connect]')?.dataset.running==='true'}
+function setQuickConnectState(running){document.querySelectorAll('[data-quick-connect]').forEach(button=>{button.classList.toggle('connected',running===true);button.dataset.running=running===null?'unknown':running?'true':'false';button.setAttribute('aria-label',running?'Отключить Sulfat':'Подключить Sulfat');const label=button.querySelector('.quick-connect-label');if(label)label.textContent=running?'Отключить':'Подключить';});}
 async function api(action,body){const options={method:body===undefined?'GET':'POST',credentials:'same-origin'};if(body!==undefined){options.headers={'Content-Type':'application/json'};options.body=JSON.stringify(body)}const r=await fetch('/cgi-bin/api?action='+encodeURIComponent(action),options);const t=await r.text();let j;try{j=JSON.parse(t)}catch{throw new Error(t||'Некорректный ответ сервера')}if(!r.ok||j.error)throw new Error(j.error||'Ошибка запроса');return j}
 function renderServers(data){
  const root=$('servers'),groups=data?.items||data?.Items||[];
@@ -113,19 +115,15 @@ async function refresh(){
  }
  if(local){
   $('state').textContent=running?(apiStarted?'Core работает':'Core запущен · API проверяется'):'Core остановлен';
-  $('quickConnect').classList.toggle('connected',running);
-  $('quickConnect').dataset.running=running?'true':'false';
-  $('quickConnectLabel').textContent=running?'Отключить':'Подключить';
-  $('quickConnect').setAttribute('aria-label',running?'Отключить Sulfat':'Подключить Sulfat');
+  setQuickConnectState(running);
   $('connectionPill').classList.toggle('online',running&&apiStarted);
   $('connectionPill').classList.toggle('degraded',degraded);
   $('connectionPill').classList.toggle('offline',!processAlive);
-  $('start').textContent=running?'Обновить подписку / перезапустить':'Подключить';
   $('coreState').textContent=apiState||(processAlive?'Состояние API неизвестно':'Не запущен');
   $('coreMessage').textContent=running?'Core API подтвердил состояние STARTED':degraded?'Процесс Core жив. API сообщает '+(apiState||'неизвестное состояние')+(apiError?' · '+apiError:'')+'. Процесс не остановлен.':'Основной процесс Hiddify Core не запущен';
   $('process').textContent=processAlive?'Активен':'Нет';
  }else{
-  $('quickConnect').classList.remove('connected');$('quickConnect').dataset.running='unknown';$('quickConnectLabel').textContent='Подключить';$('quickConnect').setAttribute('aria-label','Подключить Sulfat');
+  setQuickConnectState(null);
   $('state').textContent='Ошибка проверки состояния';
   $('connectionPill').classList.remove('online','degraded');$('connectionPill').classList.add('offline');
   $('coreState').textContent='Состояние неизвестно';
@@ -194,7 +192,7 @@ async function saveConnectionPolicy(patch){
  connectionPolicy={...next,failover_active:false,active_outbound:next.outbound||''};
  const mode=$('connectionMode');if(mode)mode.value=next.mode;
  const interval=$('pingInterval');if(interval)interval.value=next.interval;
- if(!result.applied&&$('quickConnect').dataset.running==='true')toast('Настройка сохранена; Core ещё не подтвердил её применение. Проверь состояние API.');
+ if(!result.applied&&isCoreRunning())toast('Настройка сохранена; Core ещё не подтвердил её применение. Проверь состояние API.');
  return result;
 }
 async function restoreConnectionPolicy(){
@@ -347,7 +345,7 @@ $('subscriptionList').addEventListener('click',async event=>{
 });
 async function connectNow(){
  try{
-  const isRunning=$('quickConnect').dataset.running==='true';
+  const isRunning=isCoreRunning();
   const persistent=$('routerModeToggle').dataset.persistent==='true';
   const routerEnabled=$('routerModeToggle').dataset.enabled==='true';
   const selectedMode=$('psiphonMode')?.value||'off';
@@ -397,9 +395,7 @@ async function connectNow(){
   toast(out.api_ready===false?'Core запущен, API ещё проверяет готовность.':'Sulfat подключается');setTimeout(refresh,1800)
  }catch(e){toast(e.message);refresh()}
 }
-$('start').onclick=connectNow;
-$('quickConnect').onclick=connectNow;
-$('stop').onclick=async()=>{try{const r=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось остановить Core');toast('Core остановлен');refresh()}catch(e){toast(e.message)}};
+document.querySelectorAll('[data-quick-connect]').forEach(button=>button.addEventListener('click',connectNow));
 $('refresh').onclick=refresh;
 $('testAll').onclick=async()=>{try{const state=await api('status');if(state?.proxies){toast('Проверяю задержку через Core…');await api('urltest',{tag:'select'});setTimeout(refresh,1000)}else{toast('Проверяю доступность серверов…');await refreshSubscriptionPreview()}}catch(e){toast(e.message);await refreshSubscriptionPreview()}};
 $('servers').addEventListener('click',async e=>{
