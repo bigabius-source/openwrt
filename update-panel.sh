@@ -38,12 +38,14 @@ download_repo_file "luci-shortcut.sh" "$STAGE/luci-shortcut.sh" || { echo "Downl
 sh -n "$STAGE/luci-shortcut.sh" || { echo "Invalid luci-shortcut.sh"; exit 1; }
 [ -s "$STAGE/cgi-bin/start" ] || { echo "Empty file: start"; exit 1; }
 sh -n "$STAGE/connection-watch.sh" || { echo "Invalid connection-watch.sh"; exit 1; }
-for file in language auth-status auth-login auth-logout api status stop log diagnostics subscription subscription-info subscription-preview delete-subscription save-subscription subscription-list subscription-select save-settings panel-settings connection-mode router-check router-mode system-update update-status remove-sulfat server-pool refresh-subscription; do
+for file in language auth-status auth-login auth-logout api status stop log diagnostics subscription subscription-info subscription-preview delete-subscription save-subscription subscription-list subscription-select save-settings panel-settings connection-mode router-check router-mode system-update update-status remove-sulfat server-pool refresh-subscription start-psiphon; do
   download_repo_file "www/cgi-bin/$file" "$STAGE/cgi-bin/$file" || { echo "Download failed: $file"; exit 1; }
   [ -s "$STAGE/cgi-bin/$file" ] || { echo "Empty file: $file"; exit 1; }
 done
 ! grep -q "sleep 20" "$STAGE/cgi-bin/start" || { echo "Updated start script still has the old 20-second wait"; exit 1; }
 grep -Fq '. /tmp/sulfat-router/auth-guard.sh' "$STAGE/cgi-bin/start" || { echo "Updated start script is missing the authentication guard"; exit 1; }
+sh -n "$STAGE/cgi-bin/start-psiphon" || { echo "Invalid start-psiphon"; exit 1; }
+grep -Fq 'sulfat-psiphon-mode' "$STAGE/cgi-bin/start-psiphon" || { echo "Standalone Psiphon handler is incomplete"; exit 1; }
 
 chmod 0644 "$STAGE/index.html" "$STAGE/style.css" "$STAGE/app.js" "$STAGE/auth.js" "$STAGE/diagnostics.js" "$STAGE/i18n.js" "$STAGE/i18n.css" "$STAGE/favicon.svg"
 chmod 0600 "$STAGE/auth-lib.sh" "$STAGE/auth-guard.sh"
@@ -54,7 +56,7 @@ mv "$STAGE/connection-watch.sh" "$APP/connection-watch.sh"
 mv "$STAGE/auth-lib.sh" "$APP/auth-lib.sh"
 mv "$STAGE/auth-guard.sh" "$APP/auth-guard.sh"
 for file in index.html style.css app.js auth.js diagnostics.js i18n.js i18n.css favicon.svg; do mv "$STAGE/$file" "$APP/www/$file"; done
-for file in language auth-status auth-login auth-logout api status start stop log diagnostics subscription subscription-info subscription-preview delete-subscription save-subscription subscription-list subscription-select save-settings panel-settings connection-mode router-check router-mode system-update update-status remove-sulfat server-pool refresh-subscription; do
+for file in language auth-status auth-login auth-logout api status start stop log diagnostics subscription subscription-info subscription-preview delete-subscription save-subscription subscription-list subscription-select save-settings panel-settings connection-mode router-check router-mode system-update update-status remove-sulfat server-pool refresh-subscription start-psiphon; do
   mv "$STAGE/cgi-bin/$file" "$APP/www/cgi-bin/$file"
 done
 sh "$STAGE/luci-shortcut.sh" || { echo "Could not install LuCI Services shortcut"; exit 1; }
