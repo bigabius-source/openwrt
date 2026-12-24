@@ -182,8 +182,9 @@ start_watch() {
 }
 case "${1:-}" in
   inspect) read_manual_delay "$2" "$3" ;;
+  inspect-lowest) lowest_selected "$2" ;;
   start) start_watch "${2:-}" "${3:-preserve}" ;;
   watch) watch_loop "${2:-}" ;;
   stop) stop_watch ;;
-  *) echo "usage: $0 start PID|watch PID|stop|inspect STATUS.json TAG" >&2; exit 2 ;;
+  *) echo "usage: $0 start PID [force|preserve]|watch PID|stop|inspect STATUS.json TAG|inspect-lowest STATUS.json" >&2; exit 2 ;;
 esac
