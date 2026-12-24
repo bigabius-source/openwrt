@@ -1,5 +1,4 @@
 #!/bin/sh
-set -x
 set -eu
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 APP=/tmp/sulfat-router-runtime-test
