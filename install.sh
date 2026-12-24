@@ -423,7 +423,7 @@ chmod 0755 /etc/init.d/sulfat-router
 /etc/init.d/sulfat-router enable >/dev/null 2>&1 || true
 # Enable the default transparent mode only after the new panel and Core API are healthy.
 if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -s /etc/sulfat/router-mode.enabled ]; then
-  printf 'enabled\\n' > /etc/sulfat/router-mode.enabled
+  printf 'enabled\n' > /etc/sulfat/router-mode.enabled
   chmod 0600 /etc/sulfat/router-mode.enabled
   say "Постоянный прозрачный режим включён по умолчанию; отключение через панель сохранит выбор."
 fi
