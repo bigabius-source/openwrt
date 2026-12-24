@@ -79,9 +79,9 @@ case "$1 $2 $3" in
 esac
 EOF
 chmod 0755 "$BIN/ip"
-: > "$APP/ip4-rules"
+printf '9001: from all lookup 2022\n' > "$APP/ip4-rules"
 : > "$APP/ip6-rules"
-: > "$APP/ip4-routes"
+printf 'default dev tun0 scope link\n' > "$APP/ip4-routes"
 : > "$APP/ip6-routes"
 PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" preflight
 printf '9001: from all lookup main\n' > "$APP/ip4-rules"
@@ -89,7 +89,7 @@ if PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" preflight; then
   echo "preflight accepted an occupied sing-tun rule priority" >&2
   exit 1
 fi
-: > "$APP/ip4-rules"
+PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" snapshot 1234 tun0
 PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" ensure tun0
 [ "$(wc -l < "$APP/nft-state" | tr -d ' ')" = 3 ]
 PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" ensure tun0
@@ -97,7 +97,7 @@ PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" ensure tun0
 PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" cleanup tun0
 [ ! -s "$APP/nft-state" ]
 grep -q 'delete table inet sing-box' "$APP/nft-cleanup.log"
-grep -q -- '-4 rule del priority 9000' "$APP/ip-cleanup.log"
-grep -q -- '-6 route flush table 2022' "$APP/ip-cleanup.log"
+grep -q -- '-4 rule del priority 9001' "$APP/ip-cleanup.log"
+grep -q -- '-4 route flush table 2022' "$APP/ip-cleanup.log"
 rm -rf "$APP"
 echo "Runtime-only fw4 accept rules are idempotent and removable."
