@@ -59,8 +59,7 @@ if [ -s "$APP/core.pid" ]; then
  case "$core_pid" in ''|*[!0-9]*) core_pid="";; esac
  if [ -n "$core_pid" ] && kill -0 "$core_pid" 2>/dev/null; then
   if [ -x "$APP/connection-watch.sh" ]; then
-   APP="$APP" sh "$APP/connection-watch.sh" start "$core_pid" >/dev/null 2>&1 || true
-   APPLIED=true
+   if APP="$APP" sh "$APP/connection-watch.sh" start "$core_pid" >/dev/null 2>&1; then APPLIED=true; fi
   else
    case "$MODE" in auto) TARGET=lowest;; round_robin) TARGET=balance;; manual) TARGET="$OUTBOUND";; esac
    JSON="$(printf '{"groupTag":"select","outboundTag":"%s"}' "$(escape_json "$TARGET")")"
