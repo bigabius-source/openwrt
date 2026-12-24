@@ -4,7 +4,7 @@ APP=/tmp/sulfat-router
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 [ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется POST-запрос."}'; exit 0; }
 len="${CONTENT_LENGTH:-0}"; body="$(dd bs=1 count="$len" 2>/dev/null)"; case "$body" in action=1) ;; *) [ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Нет маркера защищённого действия"}'; exit 0; };; esac
-[ "${SULFAT_INTERNAL_ACTION:-0}" = 1 ] || { [ -n "${HTTP_ORIGIN:-}" ] && [ "$HTTP_ORIGIN" = "http://${HTTP_HOST:-}" ] || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }; }
+[ "${SULFAT_INTERNAL_ACTION:-0}" = 1 ] || { case "${HTTP_ORIGIN:-}" in "http://${HTTP_HOST:-}"|"https://${HTTP_HOST:-}") ;; *) echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0;; esac; }
 
 # First remove the experimental router-mode rules/watchdog, if they exist.
 if [ -s "$APP/router.mode" ] || [ -s "$APP/router.tun" ] || [ -s "$APP/router-watchdog.pid" ]; then
