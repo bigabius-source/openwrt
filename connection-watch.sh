@@ -133,20 +133,21 @@ start_watch() {
   read_policy
   stop_watch
   if [ "$MODE" = auto ]; then
-    api_select lowest >/dev/null 2>&1 || true
+    api_select lowest >/dev/null 2>&1 || return 1
     rm -f "$STATE"
-    exit 0
+    return 0
   elif [ "$MODE" = round_robin ]; then
-    api_select balance >/dev/null 2>&1 || true
+    api_select balance >/dev/null 2>&1 || return 1
     rm -f "$STATE"
-    exit 0
+    return 0
   fi
-  [ -n "$OUTBOUND" ] || exit 0
-  api_select "$OUTBOUND" >/dev/null 2>&1 || true
+  [ -n "$OUTBOUND" ] || return 1
+  api_select "$OUTBOUND" >/dev/null 2>&1 || return 1
   write_state manual "$OUTBOUND" "unknown" "checking-manual"
   sh "$APP/connection-watch.sh" watch "$core_pid" </dev/null >> "$LOG" 2>&1 &
   echo $! > "$PIDFILE"
   chmod 0600 "$PIDFILE"
+  [ -s "$PIDFILE" ]
 }
 case "${1:-}" in
   inspect) read_manual_delay "$2" "$3" ;;
