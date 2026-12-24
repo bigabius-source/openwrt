@@ -30,6 +30,7 @@ cleanup_stage() {
   if [ "$REPLACEMENT_ACTIVE" = 1 ] && [ "$result" -ne 0 ]; then
     say "Новая установка не прошла запуск; возвращаю предыдущие файлы Sulfat…"
     stop_managed "$APP_DIR/router-watchdog.pid" "$APP_DIR/router-runtime.sh"
+    stop_managed "$APP_DIR/connection-watch.pid" "$APP_DIR/connection-watch.sh"
     stop_managed "$APP_DIR/core.pid" "$APP_DIR/hiddify-core"
     stop_managed "$APP_DIR/grpcweb.pid" "$APP_DIR/hiddify-core"
     stop_managed "$APP_DIR/log-cap.pid" "$APP_DIR/log-cap.sh"
@@ -286,6 +287,7 @@ if [ -d "$APP_DIR" ]; then
   say "Останавливаю предыдущую установку Sulfat после проверки новой версии…"
   old_tun="$(cat "$APP_DIR/router.tun" 2>/dev/null || true)"
   stop_managed "$APP_DIR/router-watchdog.pid" "$APP_DIR/router-runtime.sh"
+  stop_managed "$APP_DIR/connection-watch.pid" "$APP_DIR/connection-watch.sh"
   stop_managed "$APP_DIR/core.pid" "$APP_DIR/hiddify-core"
   stop_managed "$APP_DIR/grpcweb.pid" "$APP_DIR/hiddify-core"
   stop_managed "$APP_DIR/log-cap.pid" "$APP_DIR/log-cap.sh"
