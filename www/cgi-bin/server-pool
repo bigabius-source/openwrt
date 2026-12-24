@@ -79,7 +79,12 @@ if [ -n "$owner_tmp" ]; then
  LOCK_OWNER="$ ${owner_tmp##*/}"
  printf '%s\n' "$LOCK_OWNER" > "$owner_tmp"
  if ln "$owner_tmp" "$LOCK" 2>/dev/null; then
-  LOCK_HELD=1
+  if [ -f "$LOCK" ] && [ ! -d "$LOCK" ] &&
+     [ "$(cat "$LOCK" 2>/dev/null || true)" = "$LOCK_OWNER" ]; then
+   LOCK_HELD=1
+  else
+   rm -f "$LOCK/${owner_tmp##*/}" 2>/dev/null || true
+  fi
  fi
  rm -f "$owner_tmp"
 fi
