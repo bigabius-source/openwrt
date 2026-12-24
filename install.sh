@@ -199,25 +199,25 @@ fi
 [ -s "$STAGE_DIR/core.tar.gz" ] || die "Не удалось скачать Hiddify Core из зеркала Sulfat через GitHub API. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
 CORE_ACTUAL_SHA256="$(sha256sum "$STAGE_DIR/core.tar.gz" | awk '{print $1}')"
 [ "$CORE_ACTUAL_SHA256" = "$CORE_SHA256" ] || die "SHA-256 Core не совпадает. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
-tar -tzf "$STAGE_DIR/core.tar.gz" >/dev/null 2>&1 || die "Архив Core повреждён. Текущая установка не изменена."
+tar -tzf "$STAGE_DIR/core.tar.gz" >/dev/null 2>&1 || die "Архив Core повреждён. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
 tar -xzf "$STAGE_DIR/core.tar.gz" -C "$STAGE_DIR/core"
 CORE_BIN="$(find "$STAGE_DIR/core" -type f -name hiddify-core | head -n 1)"
-[ -n "$CORE_BIN" ] || die "В архиве Core не найден hiddify-core. Текущая установка не изменена."
+[ -n "$CORE_BIN" ] || die "В архиве Core не найден hiddify-core. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
 mv "$CORE_BIN" "$STAGE_DIR/hiddify-core"; chmod 0755 "$STAGE_DIR/hiddify-core"
 rm -rf "$STAGE_DIR/core" "$STAGE_DIR/core.tar.gz"
 say "Загружаю и проверяю файлы панели…"
-download_repo_file "licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$STAGE_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" || die "Не удалось загрузить лицензию Core с обоих адресов. Текущая установка не изменена."
+download_repo_file "licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$STAGE_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" || die "Не удалось загрузить лицензию Core с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
 for f in index.html style.css app.js auth.js diagnostics.js i18n.js i18n.css; do
-  download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Текущая установка не изменена."
+  download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
 done
 for f in cgi-bin/language cgi-bin/auth-status cgi-bin/auth-login cgi-bin/auth-logout cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool cgi-bin/refresh-subscription; do
-  download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Текущая установка не изменена."
+  download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
 done
 for f in auth-lib.sh auth-guard.sh; do
-  download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Текущая установка не изменена."
+  download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
 done
 for f in server-pool.sh router-runtime.sh log-cap.sh; do
-  download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Текущая установка не изменена."
+  download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
 done
 say "Подготавливаю проверенный runtime в /tmp…"
 mkdir -p "$APP_DIR/www/cgi-bin" "$APP_DIR/work" "$APP_DIR/data"; cd "$APP_DIR"
