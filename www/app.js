@@ -218,9 +218,7 @@ $('pingInterval').onchange=async()=>{
 };
 function makeSettings(){
  const remote=selectedDns('remoteDns','remoteDnsCustom');
- let direct=selectedDns('directDns','directDnsCustom');
- // 1.1.1.1 was the old panel default; migrate that default to the router's system resolver.
- if(direct==='1.1.1.1')direct='local';
+ const direct=selectedDns('directDns','directDnsCustom');
  if(!remote||!direct)throw new Error('Укажи оба DNS-сервера');
  const proxyDomains=readRuleList('proxyDomains'),proxyIps=readRuleList('proxyIps'),directDomains=readRuleList('directDomains'),directIps=readRuleList('directIps');
  for(const [label,items] of [['Домены прокси',proxyDomains],['IP прокси',proxyIps],['Домены direct',directDomains],['IP direct',directIps]])if(items.some(x=>/\s/.test(x)))throw new Error(label+': одна запись на строку, без пробелов');
@@ -472,7 +470,7 @@ async function restorePanelSettings(){
    else{select.value='custom';custom.value=value;custom.hidden=false;}
   };
   setDns('remoteDns','remoteDnsCustom',settings['remote-dns-address']);
-  setDns('directDns','directDnsCustom',settings['direct-dns-address']==='1.1.1.1'?'local':settings['direct-dns-address']);
+  setDns('directDns','directDnsCustom',settings['direct-dns-address']);
   const unblocker=settings.unblocker||{};
   $('psiphonMode').value=settings['sulfat-psiphon-mode']==='auto'?'auto':(settings['sulfat-psiphon-mode']==='standalone'?'standalone':(settings['chain-status']==='unblocker'&&unblocker.mode==='psiphon'?'psiphon':'off'));
   const region=String(settings['sulfat-psiphon-region']||unblocker.psiphon?.region||'AUTO').toUpperCase();
