@@ -74,7 +74,7 @@ async function refreshConnectionPolicyStatus(){
   const note=$('connectionFailoverStatus');
   if(note){
    if(connectionPolicy.mode==='manual'&&connectionPolicy.failover_active)note.textContent='Основной сервер недоступен. Сейчас работает резервный режим Авто — минимальный пинг. После восстановления основного Sulfat вернётся к нему.';
-   else if(connectionPolicy.mode==='manual')note.textContent='Защита включена: при отказе выбранного сервера Sulfat автоматически переключится на минимальный пинг и вернётся к нему после восстановления.';
+   else if(connectionPolicy.mode==='manual')note.textContent='Защита включена: Sulfat проверяет выбранный сервер раз в минуту, при отказе переключается на минимальный пинг и возвращается после восстановления.';
    else if(connectionPolicy.mode==='auto')note.textContent='Автоматический выбор сервера с минимальным подтверждённым пингом.';
    else note.textContent='Round Robin распределяет новые соединения между доступными серверами.';
   }
