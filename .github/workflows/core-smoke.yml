@@ -34,7 +34,7 @@ jobs:
           set -eu
           CORE="$(cat /tmp/hiddify-core-path)"
           "$CORE" version | tee /tmp/core-version.txt
-          grep -Eq 'hiddify-core version v?6\.1\.1' /tmp/core-version.txt
+          grep -Eq 'hiddify-core version v?6\.2\.1' /tmp/core-version.txt
           "$CORE" run --help >/tmp/run-help.txt 2>&1
           "$CORE" grpcweb --help >/tmp/grpcweb-help.txt 2>&1
           grep -q -- '--router' /tmp/run-help.txt
