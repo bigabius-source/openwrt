@@ -63,6 +63,16 @@ Sulfat also accepts **HTTP/HTTPS subscription URLs** and the **Hiddify** `hiddif
 
 The selected policy is stored persistently and reapplied when the Core connection starts. Manual mode now includes automatic backup; it no longer pins an unavailable server indefinitely.
 
+### Maintenance connectivity (Psiphon)
+
+Sulfat includes an optional maintenance-connectivity path based on the Psiphon outbound already embedded in Hiddify Core. Its role is to help preserve access to subscription endpoints and Sulfat-controlled panel/Core update sources when the configured subscription server pool is unavailable.
+
+In automatic mode, the watcher checks the subscription pool and switches the existing router-mode runtime to the standalone Psiphon outbound only after three consecutive failed health checks. It returns to the subscription pool after two consecutive successful pool-rebuild/Core-config checks; actual server reachability is checked again after the switch. This is a connectivity fallback, not a separate updater and not a guarantee that updates will always be reachable. While standalone mode is active, Psiphon is the active outbound for router mode; it is not restricted to updater requests. The updater runs on the router itself, so whether its own download requests traverse the Core TUN still requires device-level verification.
+
+The bundled Psiphon tunnel supports TCP only; UDP traffic is not carried through it. Performance and availability depend on the Psiphon network and local connectivity. The feature is optional and disabled unless selected by the user. Its live connectivity and recovery behavior remain subject to device-level testing.
+
+**Component and legal notices:** Sulfat does not ship a separate Psiphon executable. The Psiphon tunnel core is a dependency embedded in Hiddify Core v6.2.1. The exact upstream module revision, source archive, GPL-3.0 notice, service terms and operational limitations are documented in [Psiphon component and maintenance-connectivity notes](docs/PSIPHON.md). Use of the Psiphon network is subject to Psiphon's current terms and applicable local law; the software license does not grant rights to use the hosted service beyond those terms.
+
 ### Routing and DNS
 
 - Transparent router mode for routing client traffic through the proxy engine.
@@ -124,6 +134,7 @@ Hiddify Core is the work of its original authors. Sulfat is a separate project a
 - [Project status, supported platform and known limitations](docs/STATUS.md)
 - [Installation, updates and safety notes](docs/INSTALLATION.md)
 - [Hiddify Core attribution and licensing](docs/HIDDIFY-CORE.md)
+- [Psiphon component, maintenance-connectivity behavior and legal notices](docs/PSIPHON.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 - [Third-party notices](licenses/THIRD-PARTY-NOTICES.md)

@@ -12,6 +12,18 @@
 Sulfat Router is a separate project and is not the Hiddify project. Hiddify Core remains the work of its original authors and is redistributed under its upstream license.
 
 
+## Psiphon tunnel core (embedded dependency)
+
+- Project: https://github.com/Psiphon-Labs/psiphon-tunnel-core
+- Host component: Hiddify Core v6.2.1 (`https://github.com/hiddify/hiddify-core/tree/v6.2.1`)
+- Go module version in the Hiddify Core v6.2.1 `go.mod`: `v1.0.11-0.20260202154140-a3384a551c62`
+- Exact upstream source commit: `a3384a551c6243de67ae4d710ac4b4e80e4101b5`
+- License: GNU General Public License, version 3.0 (GPL-3.0)
+- License text: `LICENSE-PSIPHON-TUNNEL-CORE-GPL-3.0.txt`
+- Corresponding source archive: `psiphon-tunnel-core-a3384a551c6243de67ae4d710ac4b4e80e4101b5-source.tar.gz`, published with the Sulfat Hiddify Core v6.2.1 mirror release and listed in `SHA256SUMS`.
+
+Sulfat does not distribute a separate Psiphon executable; this is a dependency embedded in the Hiddify Core binary. The software license does not grant independent rights to use the hosted Psiphon network. See [Psiphon component and service-term notes](../docs/PSIPHON.md) and the [Psiphon Terms of Service](https://psiphon.ca/en/license). Psiphon is an independent project; Sulfat is not affiliated with or endorsed by Psiphon.
+
 ## Hiddify Geo RU rule sets
 
 - Project: https://github.com/hiddify/hiddify-geo
