@@ -1,5 +1,8 @@
 #!/bin/sh
 set -eu
+if [ -n "${REQUEST_METHOD:-}" ]; then
+  case "${REMOTE_ADDR:-}" in 127.0.0.1|::1) ;; *) . /tmp/sulfat-router/auth-guard.sh;; esac
+fi
 FILE=/etc/sulfat/language
 mkdir -p /etc/sulfat
 chmod 0700 /etc/sulfat
@@ -12,7 +15,14 @@ if [ "$method" = GET ]; then
   exit 0
 fi
 [ "$method" = POST ] || { printf '{"error":"Method not allowed"}\n'; exit 0; }
-body="$(dd bs=1 count="${CONTENT_LENGTH:-0}" 2>/dev/null || true)"
+case "${REMOTE_ADDR:-}" in
+  127.0.0.1|::1) ;;
+  *) case "${HTTP_ORIGIN:-}" in "http://${HTTP_HOST:-}"|"https://${HTTP_HOST:-}") ;; *) printf 'Status: 403 Forbidden\r\n'; printf '{"error":"Запрос должен поступать с адреса панели."}\n'; exit 0;; esac ;;
+esac
+len="${CONTENT_LENGTH:-0}"
+case "$len" in ''|*[!0-9]*) printf '{"error":"Некорректный размер запроса"}\n'; exit 0;; esac
+[ "$len" -gt 0 ] && [ "$len" -le 4096 ] || { printf '{"error":"Размер запроса превышает 4 КиБ"}\n'; exit 0; }
+body="$(dd bs=1 count="$len" 2>/dev/null || true)"
 lang="$(printf '%s' "$body" | jq -r '.language // empty' 2>/dev/null || true)"
 case "$lang" in en|ru|fa|zh) ;; *) printf '{"error":"Unsupported language"}\n'; exit 0;; esac
 tmp="$FILE.$$"
