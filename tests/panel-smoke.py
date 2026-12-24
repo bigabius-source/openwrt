@@ -36,7 +36,7 @@ assert "Runtime: /tmp" in html, "Panel footer must identify the temporary runtim
 assert "panel-settings" in js, "Panel must restore last applied runtime settings"
 assert '.connection-pill{margin-inline-start:19px}' in css, "Move Core status 5 mm right"
 assert ".topbar-actions{display:flex;align-items:center;gap:19px" in css, "Keep logout and language controls 5 mm apart"
-assert 'install_file "www/cgi-bin/start"' in updater, "Low-memory updater must refresh the start handler one file at a time"
+assert 'install_file "www/cgi-bin/$file"' in updater and "start stop" in updater, "Low-memory updater must refresh the start handler one file at a time"
 assert updater.index("Удаляю старые файлы панели") < updater.index('install_file "auth-lib.sh"'), "Old panel must be deleted before downloading replacement files"
 assert ".panel-update" not in updater, "Updater must not stage a second copy of the complete panel"
 assert "sleep 20" in updater and "start script still has the old 20-second wait" in updater, "Updater must reject the obsolete 20-second wait"
