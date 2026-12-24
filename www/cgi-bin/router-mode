@@ -100,7 +100,7 @@ rm -f /etc/sulfat/router-mode.disabled
 [ -s "$APP/settings.json" ] || { json_error "Сначала сохрани настройки DNS и маршрутов."; exit 0; }
 PSIPHON_STANDALONE=0
 AUTO_POOL_AVAILABLE=0
-if jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1 && [ ! -s "$APP/subscription.txt" ]; then
+if jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1; then
   if SULFAT_PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}" sh "$APP/server-pool.sh" >> "$APP/router-mode.log" 2>&1 && jq -e '((.outbounds // [])|length)>0 or ((.endpoints // [])|length)>0' "$APP/server-pool.json" >/dev/null 2>&1; then
     AUTO_POOL_AVAILABLE=1
   else
@@ -156,9 +156,6 @@ if [ -s "$APP/router.mode" ]; then
   wp="$(cat "$APP/router-watchdog.pid" 2>/dev/null || true)"
   case "$wp" in ''|*[!0-9]*) wp="";; esac
   if [ -n "$current" ] && [ -n "$wp" ] && kill -0 "$current" 2>/dev/null && kill -0 "$wp" 2>/dev/null && [ -r "/proc/$current/cmdline" ] && tr '\000' ' ' < "/proc/$current/cmdline" | grep -Fq "$APP/hiddify-core" && tr '\000' ' ' < "/proc/$current/cmdline" | grep -Fq -- "--router" && [ -r "/proc/$wp/cmdline" ] && tr '\000' ' ' < "/proc/$wp/cmdline" | grep -Fq "$RUNTIME watch"; then
-    if [ -x "$APP/psiphon-failover.sh" ] && jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1; then
-      APP="$APP" sh "$APP/psiphon-failover.sh" start >/dev/null 2>&1 || true
-    fi
     if [ -x "$APP/psiphon-failover.sh" ] && jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1; then
       APP="$APP" sh "$APP/psiphon-failover.sh" start >/dev/null 2>&1 || true
     fi
