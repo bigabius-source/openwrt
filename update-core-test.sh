@@ -16,8 +16,12 @@ die() { say "ОШИБКА: $*" >&2; exit 1; }
 core_stopped() {
   for proc in /proc/[0-9]*/cmdline; do
     [ -r "$proc" ] || continue
-    cmd="$(tr '\000' ' ' < "$proc" 2>/dev/null || true)"
-    case "$cmd" in *"$APP_DIR/hiddify-core"*) return 1 ;; esac
+    exe="$(tr '\000' '\n' < "$proc" 2>/dev/null | sed -n '1p')"
+    subcmd="$(tr '\000' '\n' < "$proc" 2>/dev/null | sed -n '2p')"
+    [ "$exe" = "$APP_DIR/hiddify-core" ] || continue
+    # grpcweb is the panel API helper; it must stay available while Core is stopped.
+    [ "$subcmd" = "grpcweb" ] && continue
+    return 1
   done
   return 0
 }
