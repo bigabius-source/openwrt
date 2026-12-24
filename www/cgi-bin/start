@@ -244,21 +244,14 @@ while [ "$n" -lt 12 ]; do
 done
 rm -f "$APP/core-api-check.tmp"
 if [ "$READY" -eq 1 ]; then
-  # Restore the user's server-selection policy after every Core start.
-  POLICY="/etc/sulfat/connection-policy"
-  policy_mode="$(sed -n 's/^mode=//p' "$POLICY" 2>/dev/null | head -n 1)"
-  policy_outbound="$(sed -n 's/^outbound=//p' "$POLICY" 2>/dev/null | head -n 1)"
-  case "$policy_mode" in
-    auto) policy_target=lowest;;
-    round_robin) policy_target=balance;;
-    manual) policy_target="$policy_outbound";;
-    *) policy_target=lowest;;
-  esac
-  if [ -n "$policy_target" ]; then
-    policy_target_json="$(printf '%s' "$policy_target" | sed 's/\\/\\\\/g; s/"/\\"/g')"
-    policy_json="$(printf '{"groupTag":"select","outboundTag":"%s"}' "$policy_target_json")"
-    wget -qO "$APP/connection-policy-apply.tmp" -T 8 --header='Content-Type: application/json' --post-data="$policy_json" http://127.0.0.1:18088/api/select >/dev/null 2>&1 || true
-    rm -f "$APP/connection-policy-apply.tmp"
+  # Apply the persisted selection and start automatic protection for manual mode.
+  if [ -x "$APP/connection-watch.sh" ]; then
+    APP="$APP" sh "$APP/connection-watch.sh" start "$newpid" >> "$APP/connection-watch.log" 2>&1 || true
+  else
+    policy_mode="$(sed -n 's/^mode=//p' /etc/sulfat/connection-policy 2>/dev/null | head -n 1)"
+    policy_outbound="$(sed -n 's/^outbound=//p' /etc/sulfat/connection-policy 2>/dev/null | head -n 1)"
+    case "$policy_mode" in auto) policy_target=lowest;; round_robin) policy_target=balance;; manual) policy_target="$policy_outbound";; *) policy_target=lowest;; esac
+    [ -z "$policy_target" ] || wget -qO- -T 8 --header='Content-Type: application/json' --post-data="$(printf '{"groupTag":"select","outboundTag":"%s"}' "$policy_target")" http://127.0.0.1:18088/api/select >/dev/null 2>&1 || true
   fi
   rm -f "$APP/subscription.previous.txt" "$APP/settings.previous.json" "$APP/subscription-source.previous.txt" "$APP/subscription-pending.txt" "$APP/subscription-pending-source.txt"
   echo '{"ok":true,"validated":true,"api_ready":true}'
