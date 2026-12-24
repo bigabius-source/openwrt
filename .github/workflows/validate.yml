@@ -200,7 +200,7 @@ jobs:
           grep -Fq 'app.js?v=20261224-panel23' www/index.html
           grep -Fq 'i18n.js?v=i18n3' www/index.html
           grep -Fq 'Не закрывайте панель и не нажимайте кнопки до завершения обновления.' www/i18n.js
-          grep -Fq "manualSelection?tag===manualSelection" www/app.js
+          grep -Fq "primary=!!manualSelection&&tag===manualSelection" www/app.js
           grep -Fq 'id="connectionFailoverStatus"' www/index.html
           grep -Fq 'Вручную + резерв' www/index.html
           grep -Fq 'failover_active' www/app.js
@@ -208,8 +208,7 @@ jobs:
           grep -Fq 'updateRecoveryReload' www/app.js
           grep -Fq "if(state.state==='success')" www/app.js
           grep -Fq 'window.location.reload()' www/app.js
-          python3 -c 'print("PYTHON3_RUNTIME_OK", flush=True)'
-          python3 -u -X faulthandler tests/panel-smoke.py
+          python3 tests/panel-smoke.py
       - name: Exercise CGI subscription launch
         run: sh tests/cgi-smoke.sh
       - name: Check Core process lifecycle and clean reinstall
