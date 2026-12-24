@@ -52,4 +52,6 @@ assert (root / "www/cgi-bin/start-psiphon").exists(), "Standalone Psiphon CGI mu
 psiphon_start = (root / "www/cgi-bin/start-psiphon").read_text(encoding="utf-8")
 assert 'router_active=0' in psiphon_start and 'router-runtime.sh"*watch*' in psiphon_start, "Standalone Psiphon must verify live transparent-mode processes instead of trusting a stale marker"
 assert '[ ! -s "$APP/router.mode" ] ||' not in psiphon_start, "A stale router.mode marker must not block standalone Psiphon"
+assert '[ "$body" = "action=1" ]' in psiphon_start and 'HTTP_X_SULFAT_ACTION' in psiphon_start, "Standalone Psiphon must accept the protected-action marker from header or POST body"
+assert 'CONTENT_LENGTH:-0' in psiphon_start and '-le 4096' in psiphon_start, "Standalone Psiphon action body must be size-limited"
 print("Panel management, DNS, subscription, failover and Psiphon UI smoke checks passed.")
