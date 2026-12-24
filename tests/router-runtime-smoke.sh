@@ -82,7 +82,7 @@ case "$1 $2 $3" in
   "-6 rule show") cat "$STATE/ip6-rules";;
   "-4 route show") cat "$STATE/ip4-routes";;
   "-6 route show") cat "$STATE/ip6-routes";;
-  "-4 rule del"|"-6 rule del"|"-4 route flush"|"-6 route flush")
+  "-4 rule del"|"-6 rule del"|"-4 route del"|"-6 route del")
     printf '%s\n' "$*" >> "$STATE/ip-cleanup.log"
     ;;
   *) echo "unexpected ip invocation: $*" >&2; exit 2;;
@@ -116,6 +116,6 @@ PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" cleanup tun0
 [ -d "$APP/router-network-owned" ]
 grep -q 'changed since ownership snapshot; preserving it' "$APP/router-mode.log"
 grep -q -- '-4 rule del priority 9001' "$APP/ip-cleanup.log"
-grep -q -- '-4 route flush table 2022' "$APP/ip-cleanup.log"
+grep -q -- '-4 route del table 2022 default dev tun0 scope link' "$APP/ip-cleanup.log"
 rm -rf "$APP"
 echo "Ownership snapshots preserve modified foreign state and remove only unchanged recorded objects."
