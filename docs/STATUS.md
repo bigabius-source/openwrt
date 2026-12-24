@@ -12,6 +12,7 @@ Sulfat Router is an active experimental project. The goal is to provide a small,
 | Panel and CGI runtime | Downloaded to `/tmp/sulfat-router`; boot service retries through raw GitHub/jsDelivr |
 | Panel authentication | OpenWrt `rpcd` root session, server-side CGI guard, HTTPS-only LAN listener on port 8088 |
 | Subscription catalog | Persistent subscription data is stored under `/etc/sulfat/subscriptions` |
+| Manual server failover | Implemented: two failed URL-test results switch to `lowest`; two successful results return to the saved manual server. CI smoke tests pass; real-router outage/recovery test remains pending |
 | DNS and split-routing controls | Implemented in the panel; behavior still needs device-level validation |
 | Transparent router mode | Experimental; not yet fully validated end to end |
 | Other architectures | Not currently supported |
@@ -35,7 +36,7 @@ Sulfat Router is an active experimental project. The goal is to provide a small,
 
 1. Validate install, update, uninstall and reboot recovery on a clean OpenWrt 25.12.x x86_64 device.
 2. Verify proxy-only operation independently from transparent routing.
-3. Verify DNS behavior, RU direct routing, manual rules and fallback routing.
+3. Verify DNS behavior, RU direct routing, manual rules and automatic manual-server failover/recovery by making the primary server unavailable and restoring it.
 4. Test firewall reload, Core crash, stop/start and rollback paths.
 5. Verify that SSH and LuCI remain reachable throughout.
 6. Publish a tagged release with checksums, tested device details and known limitations.
