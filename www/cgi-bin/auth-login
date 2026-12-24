@@ -7,6 +7,10 @@ json_error() {
   exit 0
 }
 [ "${REQUEST_METHOD:-GET}" = POST ] || json_error "405 Method Not Allowed" "Требуется POST-запрос."
+case "${REMOTE_ADDR:-}" in
+  127.0.0.1|::1) ;;
+  *) case "${HTTP_ORIGIN:-}" in "http://${HTTP_HOST:-}"|"https://${HTTP_HOST:-}") ;; *) json_error "403 Forbidden" "Запрос должен поступать с адреса панели.";; esac ;;
+esac
 len="${CONTENT_LENGTH:-0}"
 case "$len" in ''|*[!0-9]*) json_error "400 Bad Request" "Некорректный запрос.";; esac
 [ "$len" -gt 0 ] && [ "$len" -le 8192 ] || json_error "400 Bad Request" "Некорректный размер запроса."

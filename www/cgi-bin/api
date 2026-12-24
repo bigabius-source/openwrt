@@ -15,9 +15,15 @@ case "$action" in
   *) echo '{"error":"Неизвестное действие"}'; exit 0;;
 esac
 
+request_method="${REQUEST_METHOD:-GET}"
+[ "$request_method" = "$method" ] || { echo '{"error":"Метод запроса не соответствует действию"}'; exit 0; }
 case "$method" in
   GET) ;;
   POST)
+    case "${REMOTE_ADDR:-}" in
+      127.0.0.1|::1) ;;
+      *) case "${HTTP_ORIGIN:-}" in "http://${HTTP_HOST:-}"|"https://${HTTP_HOST:-}") ;; *) printf 'Status: 403 Forbidden\r\n'; echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0;; esac ;;
+    esac
     len="${CONTENT_LENGTH:-0}"
     case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный размер запроса"}'; exit 0;; esac
     [ "$len" -le 1048576 ] || { echo '{"error":"Запрос превышает 1 МиБ"}'; exit 0; }
