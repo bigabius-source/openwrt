@@ -140,10 +140,10 @@
           <article class="panel-card">
             <div class="card-heading-row"><div><h2>Резервный обход блокировок</h2><p class="muted">Psiphon используется как транспорт до выбранного сервера Sulfat, а не вместо него.</p></div><span class="soft-tag">ПО УМОЛЧАНИЮ ВЫКЛЮЧЕН</span></div>
             <div class="form-grid">
-              <div><label for="psiphonMode">Режим Psiphon</label><select id="psiphonMode"><option value="off" selected>Выключен (по умолчанию)</option><option value="psiphon">Включить Psiphon</option></select></div>
+              <div><label for="psiphonMode">Режим Psiphon</label><select id="psiphonMode"><option value="off" selected>Выключен (по умолчанию)</option><option value="psiphon">Через сервер Sulfat (Proxy Unblocker)</option><option value="standalone">Самостоятельный Psiphon — без подписки (тест)</option></select></div>
               <div id="psiphonRegionField" hidden><label for="psiphonRegion">Регион выхода Psiphon</label><select id="psiphonRegion"><option value="AUTO" selected>Автоматически</option><option value="NL">Нидерланды</option><option value="DE">Германия</option><option value="FI">Финляндия</option><option value="SE">Швеция</option><option value="PL">Польша</option><option value="FR">Франция</option><option value="GB">Великобритания</option><option value="US">США</option><option value="CA">Канада</option><option value="CH">Швейцария</option><option value="SG">Сингапур</option><option value="JP">Япония</option></select></div>
             </div>
-            <p class="muted">Psiphon — TCP-транспорт. При включении некоторые UDP-зависимые протоколы могут не работать. После сохранения отключи и снова подключи Core, чтобы применить настройку.</p>
+            <p class="muted">Режим «через сервер Sulfat» использует Psiphon как транспорт до твоего сервера и требует подписку. Самостоятельный режим запускает Psiphon как отдельный выход и не требует подписки — только для теста. Psiphon работает через TCP; UDP-зависимые приложения могут не работать.</p>
             <div class="button-row"><button class="button button-primary" id="savePsiphonSettings">Сохранить настройки Psiphon</button></div>
           </article>
         </section>
@@ -204,8 +204,8 @@
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="/auth.js?v=1"></script>
-  <script src="/app.js?v=20261224-psiphon1"></script>
+  <script src="/app.js?v=20261224-psiphon2"></script>
   <script src="/diagnostics.js?v=20261222-panel6"></script>
-  <script src="/i18n.js?v=i18n6"></script>
+  <script src="/i18n.js?v=i18n7"></script>
 </body>
 </html>
