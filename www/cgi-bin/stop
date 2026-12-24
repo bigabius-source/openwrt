@@ -1,12 +1,13 @@
 #!/bin/sh
 if [ -n "${REQUEST_METHOD:-}" ]; then case "${REMOTE_ADDR:-}" in 127.0.0.1|::1) ;; *) . /tmp/sulfat-router/auth-guard.sh;; esac; fi
 APP=/tmp/sulfat-router
-# Stop the server-health watcher before stopping Core.
-[ ! -x "$APP/connection-watch.sh" ] || APP="$APP" sh "$APP/connection-watch.sh" stop >/dev/null 2>&1 || true
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 [ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется POST-запрос."}'; exit 0; }
 len="${CONTENT_LENGTH:-0}"; body="$(dd bs=1 count="$len" 2>/dev/null)"; case "$body" in action=1) ;; *) [ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Нет маркера защищённого действия"}'; exit 0; };; esac
 [ "${SULFAT_INTERNAL_ACTION:-0}" = 1 ] || { case "${HTTP_ORIGIN:-}" in "http://${HTTP_HOST:-}"|"https://${HTTP_HOST:-}") ;; *) echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0;; esac; }
+
+# Stop the server-health watcher before stopping Core.
+[ ! -x "$APP/connection-watch.sh" ] || APP="$APP" sh "$APP/connection-watch.sh" stop >/dev/null 2>&1 || true
 
 # First remove the experimental router-mode rules/watchdog, if they exist.
 if [ -s "$APP/router.mode" ] || [ -s "$APP/router.tun" ] || [ -s "$APP/router-watchdog.pid" ]; then
