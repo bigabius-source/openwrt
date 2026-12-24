@@ -17,7 +17,13 @@ read_policy(){
 }
 if [ "${REQUEST_METHOD:-GET}" = GET ]; then
  read_policy
- printf '{"mode":"%s","outbound":"%s","interval":"%s"}\n' "$MODE" "$(escape_json "$OUTBOUND")" "$INTERVAL"
+ failover_active=false; active_outbound=""
+ if [ "$MODE" = manual ] && [ -s "$APP/connection-failover.state" ]; then
+  active="$(sed -n 's/^active=//p' "$APP/connection-failover.state" | head -n 1)"
+  active_outbound="$(sed -n 's/^active_outbound=//p' "$APP/connection-failover.state" | head -n 1)"
+  [ "$active" != lowest ] || failover_active=true
+ fi
+ printf '{"mode":"%s","outbound":"%s","interval":"%s","failover_active":%s,"active_outbound":"%s"}\n' "$MODE" "$(escape_json "$OUTBOUND")" "$INTERVAL" "$failover_active" "$(escape_json "$active_outbound")"
  exit 0
 fi
 [ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется GET или POST"}'; exit 0; }
