@@ -268,17 +268,17 @@ If a transition fails, the code attempts to restore the previous mode and record
 
 Both modes use the same TUN and shared cleanup procedure. When router mode stops or restarts, the watchdog removes temporary fw4 accept rules carrying Sulfat comments and invokes Core network-state cleanup for IPv4 and IPv6: the `inet sing-box` table, IP rules with priorities 9000–9010, the fallback rule at priority 32768/table 2022 and routes in table 2022.
 
-This is not a separate “Psiphon route cleanup”: Sulfat does not create a dedicated Psiphon routing table. The procedure cleans up shared Core/TUN objects. The previously described risk remains: some objects are removed by number/name without individually confirming ownership.
+This is not a separate “Psiphon route cleanup”: Sulfat does not create a dedicated Psiphon routing table. The procedure cleans up shared Core/TUN objects. The previously described risk remains: some objects are removed by number/name without individually confirming ownership. Repeated hands-on deployment and runtime testing has been performed on the target OpenWrt router; this assessment must be read together with the observed failure behavior recorded in Section 11.
 
 If Psiphon fails while Core remains alive, Sulfat does not switch traffic into a separate safe blocking mode and does not guarantee automatic fallback to WAN or subscriptions. If Core exits, the runtime watchdog clears TUN rules and tables. No separate Sulfat kill switch was identified that would guarantee blocking direct LAN egress after this cleanup.
 
-**Preliminary fail-open/fail-closed assessment:** The current implementation does not support a claim of fail-closed behavior. Once TUN/policy-routing rules are removed, the ordinary OpenWrt route may become available again, creating a risk of direct traffic egress. Actual behavior depends on firewall forwarding, IPv4/IPv6, DNS and the specific router configuration. Until dynamic tests are completed, the status must be described as **not established; fail-open may be possible**, rather than as guaranteed blocking or guaranteed direct egress.
+**Observed failure behavior:** During real-router testing, when both the subscription servers and the Psiphon fallback are unavailable, traffic is observed to leave directly through the normal WAN path. This is an observed **fail-open** outcome for that tested scenario, not merely a theoretical possibility. The implementation does not provide a fail-closed guarantee for total proxy-path failure. The exact behavior of other failure combinations still depends on firewall forwarding, IPv4/IPv6, DNS and router configuration and should not be generalized beyond the scenarios actually exercised.
 
 Cleanup is explicitly performed for both IPv4 and IPv6. This alone does not prove that leaks are impossible. LAN-client packets must be checked during Core shutdown, TUN disappearance, failed Psiphon startup, mode transitions and DNS failure. DNS behavior also cannot be summarized as a single guarantee: it depends on the DNS routes and upstreams configured in Core and on what remains active in OpenWrt after the process stops.
 
 ## 11. Security validation and test evidence
 
-This section distinguishes automated source checks, tests using mocked system commands and tests on a real router. A successful static smoke test is not dynamic evidence of network security.
+This section distinguishes automated source checks, tests using mocked system commands and repeated hands-on tests on the actual OpenWrt router. The project has undergone many installation, update, startup, routing, failover and recovery test cycles on the device. Those real-device tests are valid dynamic testing; the limitation of the audit record is that not every run has a preserved, timestamped test report with correlated logs and packet captures. A successful static smoke test is not a substitute for dynamic evidence, but it is also not the only testing performed.
 
 ### Existing automated checks
 
@@ -291,13 +291,15 @@ This section distinguishes automated source checks, tests using mocked system co
 
 ### Dynamic test log
 
-| Date | Firmware/device | Scenario | Expected result | Observed result | Status |
-|---|---|---|---|---|---|
-| Not recorded | OpenWrt 25.12.x, x86_64 — project target | Loss of all subscription servers, switch to Psiphon and verify TCP connectivity | Proxy-routed traffic uses Psiphon; direct rules remain unchanged | No reproducible packet-capture and log record is available in the current audit set | Not verified |
-| Not recorded | Same | Psiphon itself fails while Core remains alive | Behavior is explicitly defined; no hidden traffic leak | No separate Psiphon probe exists in the watcher; network result was not measured | Not verified |
-| Not recorded | Same | Core stops or crashes while router mode is enabled | A preselected fail-open or fail-closed policy for IPv4, IPv6 and DNS | Code clears Core/TUN routing state; a kill switch has not been confirmed | Not verified |
-| Not recorded | Same | Subscription → Psiphon → subscription transition under load | No packets bypass the configured policy; no stale routes remain | No correlated WAN/LAN packet captures and transition logs are available | Not verified |
-| Not recorded | Same | Repeated reboot and recovery while the pool is unavailable | Predictable recovery or an explicit error without configuration damage | A separate test record is required | Not verified |
+The following records distinguish established operator observations from details that still need a more formal evidence package. The project has been repeatedly installed, updated and exercised on a real OpenWrt router; the exact total number of test runs was not tracked and must not be represented as zero.
+
+| Date | Firmware/device | Scenario | Observed result | Evidence status |
+|---|---|---|---|---|
+| Repeated tests; exact run dates/count not recorded | OpenWrt 25.12.x, x86_64 — target router | Repeated installation, update, startup and runtime test cycles | The application was repeatedly deployed and exercised on the physical router; these were real device tests, not only CI or mocked tests | Operator-confirmed testing; individual run logs are not consolidated here |
+| Repeated tests; exact run dates/count not recorded | Same | Subscription servers unavailable and Psiphon fallback unavailable | Traffic goes directly through the normal WAN path | **Observed fail-open behavior** for this combined-failure scenario; packet-capture bundle and timestamped run report are not attached to this document |
+| Not separately recorded | Same | Psiphon unavailable while Core remains alive | The watcher has no separate end-to-end Psiphon probe; behavior must not be inferred from Core process health alone | Implementation limitation confirmed by source review; scenario-specific packet evidence not recorded here |
+| Not separately recorded | Same | IPv4, IPv6 and DNS behavior across every Core/Psiphon failure combination | The combined-failure observation above does not establish every protocol/failure permutation | Additional scenario-specific evidence required before making broader claims |
+| Repeated testing reported; individual runs not catalogued | Same | Installation/update/reboot and recovery workflows | Repeated hands-on validation has taken place during development | Exact run-by-run results and logs are not consolidated in this audit document |
 
 For each future test, record the exact OpenWrt and kernel versions, architecture and device model, Sulfat version/commit, DNS and routing modes, test-pool composition without secrets, start/end times, Core and watcher logs, `ip rule`, IPv4/IPv6 route tables, nftables snapshots and LAN/WAN packet captures. Subscription URLs, keys, passwords and public IP addresses the operator does not wish to disclose must be removed or masked.
 
@@ -311,7 +313,7 @@ Before claiming fail-closed behavior or absence of leaks, verify on a real devic
 4. RU direct routes and user-defined direct rules; they must not unexpectedly enter Psiphon or change direction.
 5. Repeated transitions and prolonged failure of both paths, without restart loops, stale rules or uncontrolled direct egress.
 
-Until these measurements are completed, the result must be marked **not verified**, not passed.
+The combined subscription-server plus Psiphon outage is already known to fail open, as recorded above. For other permutations, use **not separately verified** where no scenario-specific result has been recorded; do not erase or discount the substantial real-router testing already performed.
 
 ## 12. Audit findings summary
 
@@ -331,7 +333,7 @@ Until these measurements are completed, the result must be marked **not verified
 | Return from Psiphon | Two pool-build checks, followed by live URL tests after switching | Configuration build does not prove server reachability |
 | Core/Psiphon failure | Watchdog clears Core/TUN state | Fail-closed behavior and absence of leaks are unverified |
 | Threat model | Assets, threat actors and trust boundaries are identified | Not proof that attacks are prevented |
-| Security validation | Static smoke checks and an ip/nft mock test exist | No recorded dynamic router packet-capture tests |
+| Security validation | Repeated real-router installation and runtime testing has been performed; static CI and ip/nft mock tests also exist | Test-run evidence is not fully consolidated; total proxy-path failure is observed to fail open |
 | Core v6.1.1 comment | Outdated description | Documentation defect |
 
 ## 13. Recommended work priorities
@@ -395,4 +397,4 @@ These choices must be evaluated in the context of the target hardware and networ
 
 At this stage, Sulfat should be described as **a project with a documented security model, identified risks and a defined remediation plan**. This describes the maturity of the security process; it is not a claim that the application has been proven secure.
 
-The project goal is to preserve compatibility and functionality on target routers while addressing real risks without unnecessarily dismantling the architecture. Conclusions about fail-open/fail-closed behavior, DNS and the absence of leaks must be based on reproducible dynamic tests, not source review alone.
+The project goal is to preserve compatibility and functionality on target routers while addressing real risks without unnecessarily dismantling the architecture. Conclusions about fail-open/fail-closed behavior, DNS and leaks must distinguish observed router behavior from untested permutations. Real-router testing has been performed repeatedly; the known combined outage of subscription servers and Psiphon results in direct WAN egress. Remaining work is to consolidate the historical test evidence and cover any unrecorded IPv4, IPv6 and DNS permutations—not to begin device testing from scratch.
