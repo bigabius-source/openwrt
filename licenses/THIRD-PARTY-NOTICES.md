@@ -3,13 +3,13 @@
 ## Hiddify Core
 
 - Project: https://github.com/hiddify/hiddify-core
-- Upstream release: v6.1.1
+- Upstream release: v6.2.1
 - License: GNU General Public License, version 3 (GPL-3.0)
 - Upstream license text: `LICENSE-HIDDIFY-CORE-GPL-3.0.txt`
-- Corresponding upstream source: the upstream `v6.1.1` tag currently no longer resolves (GitHub returns 404). A matching retained source snapshot has not yet been restored.
-- Binary redistributed without modification. Its SHA-256 is published in the Sulfat Router GitHub Release asset checksum file.
+- Corresponding upstream source: the exact v6.2.1 source archive is distributed with the Sulfat mirror release.
+- Binary redistributed without modification. The binary SHA-256 and checksums for the source archive and other mirror assets are published in the release's `SHA256SUMS` asset.
 
-Sulfat Router is a separate project and is not the Hiddify project. Hiddify Core remains the work of its original authors and is redistributed under its upstream license. **Source-availability limitation:** the exact v6.1.1 source archive is currently missing from the Sulfat Release because an interrupted asset replacement failed while uploading it. The upstream v6.1.1 tag currently returns 404. Restore a verified matching source archive before describing this release as a complete corresponding-source distribution.
+Sulfat Router is a separate project and is not the Hiddify project. Hiddify Core remains the work of its original authors and is redistributed under its upstream license.
 
 
 ## Hiddify Geo RU rule sets
