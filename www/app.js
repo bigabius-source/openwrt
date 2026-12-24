@@ -473,9 +473,10 @@ async function runSulfatManagement(action){
   if(status)status.textContent='Обновление выполняется…';
   toast('Обновление Sulfat запущено');
   await watchSulfatUpdate();
- }catch(error){if(status)status.textContent=error.message;const progress=$('updateProgress');if(progress)progress.hidden=true;toast(error.message);button.disabled=false;}
+ }catch(error){if(status)status.textContent=error.message;const progress=$('updateProgress'),indicator=$('updateRecovery');if(progress)progress.hidden=true;if(indicator)indicator.hidden=true;toast(error.message);button.disabled=false;}
 }
 $('updateReload').onclick=()=>window.location.reload();
+$('updateRecoveryReload').onclick=()=>window.location.reload();
 $('updateSulfat').onclick=()=>runSulfatManagement('update');
 $('removeSulfat').onclick=()=>runSulfatManagement('remove');
 
