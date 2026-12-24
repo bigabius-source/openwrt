@@ -99,7 +99,7 @@ cleanup_core_network() {
     current="$APP/.router-nft-current.$$"
     if nft -a list table inet sing-box 2>/dev/null | sed -E 's/counter packets [0-9]+ bytes [0-9]+/counter/g' > "$current"; then
       if cmp -s "$OWNED_DIR/nft.table" "$current"; then
-        nft delete table inet sing-box >/dev/null 2>&1 || log_router "failed to delete unchanged sing-box table"
+        if ! nft delete table inet sing-box >/dev/null 2>&1; then log_router "failed to delete unchanged sing-box table"; cleanup_safe=0; fi
       else
         log_router "sing-box table changed since ownership snapshot; preserving it"
         cleanup_safe=0
@@ -122,7 +122,7 @@ cleanup_core_network() {
           case "$priority" in ''|*[!0-9]*) continue;; esac
           count="$(awk -F: -v p="$priority" '$1+0 == p+0 {n++} END {print n+0}' "$OWNED_DIR/ip$family.rules")"
           if [ "$count" = 1 ]; then
-            ip "-$family" rule del priority "$priority" >/dev/null 2>&1 || log_router "failed to delete unchanged IPv$family rule priority $priority"
+            if ! ip "-$family" rule del priority "$priority" >/dev/null 2>&1; then log_router "failed to delete unchanged IPv$family rule priority $priority"; cleanup_safe=0; fi
           else
             log_router "duplicate IPv$family rule priority $priority; preserving it"
           fi
@@ -137,7 +137,7 @@ cleanup_core_network() {
     fi
     if ip "-$family" route show table 2022 > "$current_routes" 2>/dev/null; then
       if cmp -s "$OWNED_DIR/ip$family.routes" "$current_routes"; then
-        [ ! -s "$OWNED_DIR/ip$family.routes" ] || ip "-$family" route flush table 2022 >/dev/null 2>&1 || log_router "failed to flush unchanged IPv$family route table 2022"
+        if [ -s "$OWNED_DIR/ip$family.routes" ] && ! ip "-$family" route flush table 2022 >/dev/null 2>&1; then log_router "failed to flush unchanged IPv$family route table 2022"; cleanup_safe=0; fi
       else
         log_router "IPv$family route table 2022 changed since ownership snapshot; preserving it"
         cleanup_safe=0
