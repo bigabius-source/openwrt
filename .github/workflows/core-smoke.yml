@@ -99,8 +99,8 @@ jobs:
                   "name": "RU Direct",
                   "outbound": "direct",
                   "rule_set": [
-                    "https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geosite-ru.srs",
-                    "https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geoip-ru.srs"
+                    "https://raw.githubusercontent.com/bigabius-source/openwrt/7e11719027184e7d3a3c9ac7f74e293cb66deb05/assets/rules/geosite-ru.srs",
+                    "https://raw.githubusercontent.com/bigabius-source/openwrt/7e11719027184e7d3a3c9ac7f74e293cb66deb05/assets/rules/geoip-ru.srs"
                   ]
                 },
                 {
