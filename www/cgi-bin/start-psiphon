@@ -3,7 +3,14 @@ if [ -n "${REQUEST_METHOD:-}" ]; then case "${REMOTE_ADDR:-}" in 127.0.0.1|::1) 
 APP=/tmp/sulfat-router
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 [ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется POST-запрос."}'; exit 0; }
-[ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Нет маркера защищённого действия."}'; exit 0; }
+# Accept the same protected-action marker as the other Sulfat CGI handlers:
+# either the dedicated header or action=1 in the small POST form body.
+len="${CONTENT_LENGTH:-0}"
+case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный размер запроса."}'; exit 0;; esac
+[ "$len" -le 4096 ] || { echo '{"error":"Слишком большой запрос."}'; exit 0; }
+body=""
+[ "$len" -eq 0 ] || body="$(dd bs=1 count="$len" 2>/dev/null)"
+[ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || [ "$body" = "action=1" ] || { echo '{"error":"Нет маркера защищённого действия."}'; exit 0; }
 case "${HTTP_ORIGIN:-}" in "http://${HTTP_HOST:-}"|"https://${HTTP_HOST:-}") ;; *) echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0;; esac
 # Match the real transparent-mode state, not the marker alone: router.mode can
 # remain after a crash/disable. Refuse only while a router Core or watchdog lives.
