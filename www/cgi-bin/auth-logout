@@ -1,10 +1,21 @@
 #!/bin/sh
 APP=/tmp/sulfat-router
+[ "${REQUEST_METHOD:-GET}" = POST ] || {
+  printf 'Status: 405 Method Not Allowed\r\nContent-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n{"error":"Требуется POST-запрос."}\n'
+  exit 0
+}
+case "${REMOTE_ADDR:-}" in
+  127.0.0.1|::1) ;;
+  *) case "${HTTP_ORIGIN:-}" in "http://${HTTP_HOST:-}"|"https://${HTTP_HOST:-}") ;; *)
+    printf 'Status: 403 Forbidden\r\nContent-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n{"error":"Запрос должен поступать с адреса панели."}\n'
+    exit 0 ;;
+  esac ;;
+esac
 . "$APP/auth-lib.sh"
 sid="$(sulfat_session_id)"
 case "$sid" in
-  ????????????????????????????????)
-    case "$sid" in *[!0-9a-fA-F]*) ;; *) ubus call session destroy "{\"ubus_rpc_session\":\"$sid\"}" >/dev/null 2>&1 || true;; esac
+  ??????????????????????????????)
+    case "$sid" in *[!0-9a-fA-F]*) ;; *) ubus call session destroy "{\\"ubus_rpc_session\\":\\"$sid\\"}" >/dev/null 2>&1 || true;; esac
     ;;
 esac
 printf 'Set-Cookie: sulfat_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0\r\n'
