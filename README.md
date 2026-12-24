@@ -17,7 +17,7 @@
   <img src="https://img.shields.io/badge/status-experimental-orange" alt="Experimental">
 </p>
 
-Sulfat Router is an independent web application for managing proxy connectivity on OpenWrt, built for anyone who needs flexible proxy and traffic-routing controls. Users can configure domain and IP rules to choose which traffic goes direct and which goes through Sulfat. The panel brings subscription management, server selection, DNS options and split-routing controls into one lightweight interface. Sulfat-specific files in this repository are licensed under the GNU General Public License v3.0 (GPL-3.0).
+Sulfat Router is an independent web application for managing proxy connectivity on OpenWrt, built for anyone who needs flexible proxy and traffic-routing controls. Users can configure domain and IP rules to choose which traffic goes direct and which goes through Sulfat. The panel brings subscription management, server selection, DNS options and split-routing controls into one lightweight interface. Sulfat-specific files in this repository are licensed under GNU GPL-3.0-only.
 
 Sulfat uses the **official [Hiddify Core](https://github.com/hiddify/hiddify-core)** as its proxy engine. The application and its interface are developed independently.
 
