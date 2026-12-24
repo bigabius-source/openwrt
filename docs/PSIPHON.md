@@ -35,7 +35,7 @@ The transition reuses Sulfat's existing router-mode lifecycle. The failover scri
 - Psiphon maintains its own signed server-list mechanism; this is separate from Sulfat subscription management.
 - A successful Core configuration parse/build test does not prove that the external Psiphon service can be reached from every ISP or country.
 - The panel updater downloads files from the router itself (using the router's download client). The current CI checks do not prove that these router-originated requests are routed through the Core TUN while standalone Psiphon is active. Treat updater access through this path as an intended use case that still needs a real-router verification, not as a guaranteed behavior.
-- Sulfat's smoke tests cover the failover state machine and router-mode integration. End-to-end live service availability and long-duration recovery on every supported router/network combination are not certified.
+- The current `tests/psiphon-failover-smoke.sh` check validates shell syntax and the presence of expected state-machine constants, API calls and integration markers; it does not execute the watcher or simulate failover transitions. End-to-end live service availability, failure recovery and long-duration operation on target routers are not certified.
 
 ## Licensing, service terms and trademarks
 
