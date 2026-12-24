@@ -140,10 +140,12 @@ if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ "$catalog_has_entries" -eq
   chmod 0700 "$PERSIST_DIR/catalog" "$PERSIST_DIR/catalog/$legacy_id"
   chmod 0600 "$PERSIST_DIR/catalog/$legacy_id"/*
 fi
-# One-time migration from the previous runtime-only installation.
-if [ -d "$APP_DIR" ] && { [ -s "$APP_DIR/subscription-source.txt" ] || [ -s "$APP_DIR/subscription.txt" ]; } && [ ! -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -s "$PERSIST_DIR/subscription.txt" ]; then
+# Migrate every missing persistent profile file from the previous runtime before removing /tmp.
+# /etc/sulfat/subscriptions is the source of truth; never overwrite newer persistent data.
+if [ -d "$APP_DIR" ]; then
   for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt subscription.txt settings.json subscription-parsed.json; do
-    [ ! -s "$APP_DIR/$f" ] || cp "$APP_DIR/$f" "$PERSIST_DIR/$f"
+    [ -s "$APP_DIR/$f" ] || continue
+    [ -s "$PERSIST_DIR/$f" ] || cp "$APP_DIR/$f" "$PERSIST_DIR/$f"
   done
   for stored in "$PERSIST_DIR"/*; do [ ! -f "$stored" ] || chmod 0600 "$stored"; done
 fi
@@ -167,17 +169,6 @@ if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -s /etc/sulfat/router-mo
   printf 'enabled\\n' > /etc/sulfat/router-mode.enabled
   chmod 0600 /etc/sulfat/router-mode.enabled
   say "Постоянный прозрачный режим включён по умолчанию; отключение через панель сохранит выбор."
-fi
-# Preserve only the user's subscription source and validated profile cache
-# across the clean runtime reset. Everything else in the old app directory is removed.
-PRESERVE_DIR="/tmp/.sulfat-reinstall-preserve"
-# Keep a previous preservation snapshot if an earlier install attempt failed.
-mkdir -p "$PRESERVE_DIR"
-chmod 0700 "$PRESERVE_DIR"
-if [ -d "$APP_DIR" ]; then
-  for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
-    [ ! -s "$APP_DIR/$f" ] || cp "$APP_DIR/$f" "$PRESERVE_DIR/$f"
-  done
 fi
 # A reinstall is a full runtime reset. Stop only Sulfat-owned processes and
 # remove only the temporary application directory; never touch UCI/network config.
@@ -207,7 +198,7 @@ if ! wget -q --header="Accept: application/octet-stream" -O "$STAGE_DIR/core.tar
 fi
 [ -s "$STAGE_DIR/core.tar.gz" ] || die "Не удалось скачать Hiddify Core из зеркала Sulfat через GitHub API. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
 CORE_ACTUAL_SHA256="$(sha256sum "$STAGE_DIR/core.tar.gz" | awk '{print $1}')"
-[ "$CORE_ACTUAL_SHA256" = "$CORE_SHA256" ] || die "SHA-256 Core не совпадает. Текущая установка не изменена."
+[ "$CORE_ACTUAL_SHA256" = "$CORE_SHA256" ] || die "SHA-256 Core не совпадает. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
 tar -tzf "$STAGE_DIR/core.tar.gz" >/dev/null 2>&1 || die "Архив Core повреждён. Текущая установка не изменена."
 tar -xzf "$STAGE_DIR/core.tar.gz" -C "$STAGE_DIR/core"
 CORE_BIN="$(find "$STAGE_DIR/core" -type f -name hiddify-core | head -n 1)"
@@ -234,11 +225,7 @@ mv "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"
 cp "$STAGE_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$APP_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt"
 
 mkdir -p "$APP_DIR/work" "$APP_DIR/data"
-for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
-  [ ! -s "$PRESERVE_DIR/$f" ] || cp "$PRESERVE_DIR/$f" "$APP_DIR/$f"
-done
 chmod 0600 "$APP_DIR"/subscription* "$APP_DIR/settings.json" 2>/dev/null || true
-rm -rf "$PRESERVE_DIR"
 if [ -s "$APP_DIR/subscription-source.txt" ]; then
   say "Ссылка подписки и проверенный кэш восстановлены после чистой установки."
 fi
