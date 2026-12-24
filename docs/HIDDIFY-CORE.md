@@ -10,7 +10,7 @@ Sulfat Router uses the official Hiddify Core as its proxy engine.
 - Upstream source for this version: [hiddify-core v6.1.1](https://github.com/hiddify/hiddify-core/tree/v6.1.1)
 - License text included in this repository: [LICENSE-HIDDIFY-CORE-GPL-3.0.txt](../licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt)
 
-The Core binary is obtained from the upstream project release and mirrored as a release asset for reliable installation. The installer pins and verifies the expected SHA-256 checksum. The [Sulfat mirror release](https://github.com/bigabius-source/openwrt/releases/tag/hiddify-core-v6.1.1) includes the binary, the exact upstream source archive, the license text and SHA-256 checksum file. Consult [THIRD-PARTY-NOTICES](../licenses/THIRD-PARTY-NOTICES.md) for redistribution and source-availability notes.
+The Core binary was originally obtained from the upstream project and is mirrored as a Sulfat-owned Release asset for reliable installation. The router installer downloads exclusively from that Sulfat mirror and verifies the pinned SHA-256 checksum. Only the optional maintainer mirror workflow contacts upstream when deliberately refreshing the bundled Core version; normal installation, updates and boot recovery do not contact Hiddify. The [Sulfat mirror release](https://github.com/bigabius-source/openwrt/releases/tag/hiddify-core-v6.1.1) includes the binary, the exact upstream source archive, the license text and SHA-256 checksum file. Consult [THIRD-PARTY-NOTICES](../licenses/THIRD-PARTY-NOTICES.md) for redistribution and source-availability notes.
 
 ## Relationship between the projects
 
