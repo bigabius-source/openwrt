@@ -137,6 +137,7 @@ Hiddify Core is the work of its original authors. Sulfat is a separate project a
 - [Psiphon component, maintenance-connectivity behavior and legal notices](docs/PSIPHON.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
+- [Security design and audit rationale](docs/SECURITY-DESIGN.md)
 - [Third-party notices](licenses/THIRD-PARTY-NOTICES.md)
 - [AI assistance and project authorship](docs/AI-ASSISTANCE.md)
 
