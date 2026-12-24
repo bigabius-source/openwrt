@@ -168,6 +168,36 @@ if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -s /etc/sulfat/router-mo
   chmod 0600 /etc/sulfat/router-mode.enabled
   say "Постоянный прозрачный режим включён по умолчанию; отключение через панель сохранит выбор."
 fi
+# Preserve only the user's subscription source and validated profile cache
+# across the clean runtime reset. Everything else in the old app directory is removed.
+PRESERVE_DIR="/tmp/.sulfat-reinstall-preserve"
+# Keep a previous preservation snapshot if an earlier install attempt failed.
+mkdir -p "$PRESERVE_DIR"
+chmod 0700 "$PRESERVE_DIR"
+if [ -d "$APP_DIR" ]; then
+  for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
+    [ ! -s "$APP_DIR/$f" ] || cp "$APP_DIR/$f" "$PRESERVE_DIR/$f"
+  done
+fi
+# A reinstall is a full runtime reset. Stop only Sulfat-owned processes and
+# remove only the temporary application directory; never touch UCI/network config.
+if [ -d "$APP_DIR" ]; then
+  say "Останавливаю предыдущую установку Sulfat…"
+  old_tun="$(cat "$APP_DIR/router.tun" 2>/dev/null || true)"
+  stop_managed "$APP_DIR/router-watchdog.pid" "$APP_DIR/router-runtime.sh"
+  stop_managed "$APP_DIR/core.pid" "$APP_DIR/hiddify-core"
+  stop_managed "$APP_DIR/grpcweb.pid" "$APP_DIR/hiddify-core"
+  stop_managed "$APP_DIR/log-cap.pid" "$APP_DIR/log-cap.sh"
+  stop_managed "$APP_DIR/httpd.pid" "$APP_DIR/www"
+  stop_managed "$APP_DIR/subscription-httpd.pid" "$APP_DIR/www"
+  if [ -x "$APP_DIR/router-runtime.sh" ]; then
+    sh "$APP_DIR/router-runtime.sh" cleanup "$old_tun" >/dev/null 2>&1 || true
+  fi
+  stop_matching "$APP_DIR/hiddify-core"
+  stop_matching "$APP_DIR/www"
+  rm -rf "$APP_DIR"
+fi
+# The old runtime has now been removed to free tmpfs space. Download the replacement only after that cleanup.
 # Stage and validate every required download BEFORE stopping or removing a working installation.
 # Use the tested Sulfat-owned Release asset through GitHub API; uclient-fetch follows its redirect.
 say "Загружаю Hiddify Core из зеркала Sulfat через GitHub API…"
@@ -198,35 +228,6 @@ done
 for f in server-pool.sh router-runtime.sh log-cap.sh; do
   download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Текущая установка не изменена."
 done
-# Preserve only the user's subscription source and validated profile cache
-# across the clean runtime reset. Everything else in the old app directory is removed.
-PRESERVE_DIR="/tmp/.sulfat-reinstall-preserve"
-# Keep a previous preservation snapshot if an earlier install attempt failed.
-mkdir -p "$PRESERVE_DIR"
-chmod 0700 "$PRESERVE_DIR"
-if [ -d "$APP_DIR" ]; then
-  for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
-    [ ! -s "$APP_DIR/$f" ] || cp "$APP_DIR/$f" "$PRESERVE_DIR/$f"
-  done
-fi
-# A reinstall is a full runtime reset. Stop only Sulfat-owned processes and
-# remove only the temporary application directory; never touch UCI/network config.
-if [ -d "$APP_DIR" ]; then
-  say "Останавливаю предыдущую установку Sulfat…"
-  old_tun="$(cat "$APP_DIR/router.tun" 2>/dev/null || true)"
-  stop_managed "$APP_DIR/router-watchdog.pid" "$APP_DIR/router-runtime.sh"
-  stop_managed "$APP_DIR/core.pid" "$APP_DIR/hiddify-core"
-  stop_managed "$APP_DIR/grpcweb.pid" "$APP_DIR/hiddify-core"
-  stop_managed "$APP_DIR/log-cap.pid" "$APP_DIR/log-cap.sh"
-  stop_managed "$APP_DIR/httpd.pid" "$APP_DIR/www"
-  stop_managed "$APP_DIR/subscription-httpd.pid" "$APP_DIR/www"
-  if [ -x "$APP_DIR/router-runtime.sh" ]; then
-    sh "$APP_DIR/router-runtime.sh" cleanup "$old_tun" >/dev/null 2>&1 || true
-  fi
-  stop_matching "$APP_DIR/hiddify-core"
-  stop_matching "$APP_DIR/www"
-  rm -rf "$APP_DIR"
-fi
 say "Подготавливаю проверенный runtime в /tmp…"
 mkdir -p "$APP_DIR/www/cgi-bin" "$APP_DIR/work" "$APP_DIR/data"; cd "$APP_DIR"
 cp "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"
