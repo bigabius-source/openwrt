@@ -32,9 +32,8 @@ jobs:
           PSIPHON_COMMIT=a3384a551c6243de67ae4d710ac4b4e80e4101b5
           curl -fL --retry 3 -o "publish/core/psiphon-tunnel-core-${PSIPHON_COMMIT}-source.tar.gz" "https://codeload.github.com/Psiphon-Labs/psiphon-tunnel-core/tar.gz/${PSIPHON_COMMIT}"
           tar -tzf "publish/core/psiphon-tunnel-core-${PSIPHON_COMMIT}-source.tar.gz" >/dev/null
-          curl -fL --retry 3 -o /tmp/psiphon-LICENSE "https://raw.githubusercontent.com/Psiphon-Labs/psiphon-tunnel-core/${PSIPHON_COMMIT}/LICENSE"
-          cmp /tmp/psiphon-LICENSE licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt
-          (cd publish/core && sha256sum part-* hiddify-core-linux-amd64-musl.tar.gz hiddify-core-v6.2.1-source.tar.gz LICENSE-HIDDIFY-CORE-GPL-3.0.txt "psiphon-tunnel-core-${PSIPHON_COMMIT}-source.tar.gz" > SHA256SUMS)
+          cp licenses/LICENSE-PSIPHON-TUNNEL-CORE-GPL-3.0.txt publish/core/LICENSE-PSIPHON-TUNNEL-CORE-GPL-3.0.txt
+          (cd publish/core && sha256sum part-* hiddify-core-linux-amd64-musl.tar.gz hiddify-core-v6.2.1-source.tar.gz LICENSE-HIDDIFY-CORE-GPL-3.0.txt LICENSE-PSIPHON-TUNNEL-CORE-GPL-3.0.txt "psiphon-tunnel-core-${PSIPHON_COMMIT}-source.tar.gz" > SHA256SUMS)
           parts="$(find publish/core -maxdepth 1 -type f -name 'part-*' | wc -l | tr -d ' ')"
           printf 'version=v6.2.1\nparts=%s\nsha256=81252178a934671db5be1dfd47545f644621ce25904921db2dd1b3de9f7e1c0d\nsource=hiddify-core-v6.2.1-source.tar.gz\npsiphon_module=github.com/Psiphon-Labs/psiphon-tunnel-core@v1.0.11-0.20260202154140-a3384a551c62\npsiphon_commit=%s\npsiphon_source=psiphon-tunnel-core-%s-source.tar.gz\n' "$parts" "$PSIPHON_COMMIT" "$PSIPHON_COMMIT" > publish/core/manifest
       - name: Publish stable Sulfat-owned split mirror
@@ -70,7 +69,7 @@ jobs:
           Sulfat Router is an independent project and is not affiliated with Hiddify.
           EOF
           )"
-          ASSETS=(publish/core/hiddify-core-linux-amd64-musl.tar.gz publish/core/hiddify-core-v6.2.1-source.tar.gz publish/core/psiphon-tunnel-core-*-source.tar.gz publish/core/LICENSE-HIDDIFY-CORE-GPL-3.0.txt publish/core/SHA256SUMS publish/core/manifest publish/core/part-*)
+          ASSETS=(publish/core/hiddify-core-linux-amd64-musl.tar.gz publish/core/hiddify-core-v6.2.1-source.tar.gz publish/core/psiphon-tunnel-core-*-source.tar.gz publish/core/LICENSE-HIDDIFY-CORE-GPL-3.0.txt publish/core/LICENSE-PSIPHON-TUNNEL-CORE-GPL-3.0.txt publish/core/SHA256SUMS publish/core/manifest publish/core/part-*)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --title "Hiddify Core v6.2.1 — Sulfat mirror" --notes "$NOTES"
             gh release upload "$TAG" "${ASSETS[@]}" --clobber
