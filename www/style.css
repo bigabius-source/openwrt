@@ -30,7 +30,7 @@ button:disabled{opacity:.55;cursor:wait}
 .update-progress[hidden]{display:none}
 .update-progress-track{height:5px;overflow:hidden;border-radius:99px;background:rgba(255,255,255,.1)}
 .update-progress-track span{display:block;width:38%;height:100%;border-radius:99px;background:var(--accent,#ad91ff);animation:update-sweep 1.25s ease-in-out infinite alternate}
-.update-progress small{color:var(--muted);font-size:10px;line-height:1.45}
+.update-progress small{color:var(--muted);font-size:10px;line-height:1.45}.update-progress .update-safety-note{color:var(--text);font-size:11px;font-weight:650}
 @keyframes update-sweep{from{transform:translateX(-5%)}to{transform:translateX(175%)}}
 .sidebar-bottom{margin-top:auto;padding:14px 12px;border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;gap:10px;background:#111722}
 .runtime-indicator,.path-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 12px #55d6a055;flex:none}
@@ -239,7 +239,7 @@ pre{max-height:460px;overflow:auto;margin:17px 0 0;padding:15px;border:1px solid
 /* Keep the already-rendered panel visible while its temporary server is replaced. */
 .update-recovery{position:fixed;z-index:10000;top:14px;right:18px;display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:999px;background:rgba(17,23,34,.94);box-shadow:0 6px 24px #0005;backdrop-filter:blur(8px)}
 .update-recovery[hidden],.update-recovery button[hidden]{display:none}
-.update-recovery-spinner{display:block;width:17px;height:17px;border:2px solid #ffffff30;border-top-color:var(--accent,#ad91ff);border-radius:50%;animation:update-recovery-spin .8s linear infinite}
+.update-recovery-spinner{display:block;width:17px;height:17px;border:2px solid #ffffff30;border-top-color:var(--accent,#ad91ff);border-radius:50%;animation:update-recovery-spin .8s linear infinite}.update-recovery-error .update-recovery-spinner{animation:none;border-top-color:var(--red)}
 .update-recovery button{width:28px;height:28px;border:0;border-radius:50%;background:#2b3445;color:#fff;font-size:19px;line-height:1;cursor:pointer}
 .update-recovery button:hover{background:#46536d}
 @keyframes update-recovery-spin{to{transform:rotate(360deg)}}

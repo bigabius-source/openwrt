@@ -185,6 +185,11 @@ jobs:
       - name: Check panel JavaScript and structure
         run: |
           node --check www/app.js
+          node --check www/i18n.js
+          grep -Fq 'id="updateSafetyText"' www/index.html
+          grep -Fq 'Не закрывайте панель и не нажимайте кнопки до завершения обновления.' www/i18n.js
+          grep -Fq "manualSelection?tag===manualSelection" www/app.js
+          grep -Fq 'Ручной режим не переключает сервер автоматически при сбое.' www/index.html
           grep -Fq 'id="updateRecovery"' www/index.html
           grep -Fq 'updateRecoveryReload' www/app.js
           grep -Fq "if(state.state==='success')" www/app.js
