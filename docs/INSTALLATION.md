@@ -5,14 +5,14 @@
 - OpenWrt 25.12 or newer.
 - x86_64 architecture.
 - Root SSH access.
-- Working access to at least one supported download route: the official GitHub release or Sulfat's pinned mirror for Core, and raw GitHub or jsDelivr for repository files. Network filters, DNS, TLS inspection and provider routing can affect these routes differently.
+- Working access to at least one Sulfat-controlled download route: the pinned Core release mirror and the Sulfat repository's raw GitHub/jsDelivr copies. Network filters, DNS, TLS inspection and provider routing can affect these routes differently.
 - `uhttpd` with TLS support for the public panel listener. The installer may install `uhttpd`, `libustream-wolfssl20201210` and `px5g-wolfssl` if missing. BusyBox `httpd` may still be used for the private loopback subscription relay.
 
 The installer may install the small `jq` package if it is missing. It does not build or flash router firmware.
 
 ## Install
 
-Run the one-line command from the [README](../README.md) as root. Before stopping or removing an existing runtime, the installer downloads all required files into a separate staging directory. It tries the official Hiddify v6.1.1 release first and the pinned Sulfat release asset as a fallback; both must match the same pinned SHA-256. Repository files are fetched from raw GitHub, with jsDelivr as a fallback. The archive checksum and tar structure are checked before the active runtime is touched. If any required download or validation fails, installation exits and leaves the previous runtime in place.
+Run the one-line command from the [README](../README.md) as root. Before stopping or removing an existing runtime, the installer downloads all required files into a separate staging directory. It downloads Hiddify Core exclusively from the Sulfat-owned pinned Release asset and verifies its SHA-256. Panel files and the RU geosite/geoip rule sets are fetched from this Sulfat repository; repository-file mirrors use raw GitHub and jsDelivr. The archive checksum and tar structure are checked before the active runtime is touched. If any required download or validation fails, installation exits and leaves the previous runtime in place.
 
 The installer reads the current LAN IPv4 address from UCI and starts the Sulfat panel on `https://<router-LAN-address>:8088`. It creates a self-signed certificate under `/etc/sulfat/subscriptions/` and protects the login session with an `HttpOnly`, `Secure`, `SameSite=Strict` cookie. The login uses the OpenWrt `rpcd` session API and accepts only `root`; Sulfat does not store the router password. The browser will show a trust warning for the self-signed certificate until you accept or install it as trusted. The installer does not rewrite the router’s existing LuCI/uhttpd configuration or change the LAN address/network/firewall UCI settings.
 
