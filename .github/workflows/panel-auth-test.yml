@@ -47,7 +47,8 @@ jobs:
           grep -Fq 'subjectAltName=IP:' install.sh
           grep -Fq 'uhttpd -s "$LAN_IP:8088"' install.sh
           grep -Fq 'https://$LAN_IP:8088' install.sh
-          grep -Fq 'REPO_BRANCH="main"' install.sh
+          grep -Fq 'REPO_BRANCH="${SULFAT_REPO_BRANCH:-main}"' install.sh
+          grep -Fq 'repo-branch' www/cgi-bin/system-update
           grep -Fq 'topbar-actions' www/index.html
           grep -Fq 'gap:19px' www/style.css
           grep -Fq 'auth-guard.sh' install.sh
