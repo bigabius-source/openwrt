@@ -8,16 +8,16 @@ js = (root / "www/app.js").read_text(encoding="utf-8")
 css = (root / "www/style.css").read_text(encoding="utf-8")
 updater = (root / "update-panel.sh").read_text(encoding="utf-8")
 
-ids = re.findall(r'\\bid="([^"]+)"', html)
+ids = re.findall(r'\bid="([^"]+)"', html)
 duplicates = sorted({item for item in ids if ids.count(item) > 1})
 assert not duplicates, f"Duplicate HTML ids: {duplicates}"
-refs = set(re.findall(r"\\$\\('([^']+)'\\)", js))
+refs = set(re.findall(r"\$\('([^']+)'\)", js))
 missing = sorted(refs - set(ids))
 assert not missing, f"app.js references missing HTML ids: {missing}"
 targets = set(re.findall(r'data-view-target="([^"]+)"', html))
 panels = set(re.findall(r'data-view-panel="([^"]+)"', html))
 assert targets == panels, f"Navigation targets do not match views: {targets ^ panels}"
-assert not re.search(r"@import\\s+url\\(", css, re.I), "Panel CSS must not depend on remote imports"
+assert not re.search(r"@import\s+url\(", css, re.I), "Panel CSS must not depend on remote imports"
 assert "Runtime: /tmp" in html, "Panel footer must identify the temporary runtime"
 assert "panel-settings" in js, "Panel must restore last applied runtime settings"
 assert '.connection-pill{margin-inline-start:19px}' in css, "Move Core status 5 mm right"
