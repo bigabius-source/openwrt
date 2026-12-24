@@ -349,7 +349,7 @@ async function connectNow(){
   const persistent=$('routerModeToggle').dataset.persistent==='true';
   const routerEnabled=$('routerModeToggle').dataset.enabled==='true';
   const selectedMode=$('psiphonMode')?.value||'off';
-  if(selectedMode==='standalone'&&routerEnabled){toast('Для самостоятельного Psiphon сначала отключи активный прозрачный режим роутера.');return}
+  
   // The actual Core process takes priority over the persistent transparent-mode preference.
   // A Core started from the subscription page must remain stoppable from the main dashboard.
   if(isRunning){
@@ -369,10 +369,10 @@ async function connectNow(){
   if(mode==='standalone'){
    const saved=await fetch('/cgi-bin/save-settings',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&settings='+encodeURIComponent(settings),credentials:'same-origin'});
    const savedResult=await saved.json();if(!saved.ok||savedResult.error||!savedResult.saved)throw new Error(savedResult.error||'Не удалось сохранить настройки Psiphon');
-   toast('Проверяю самостоятельный Psiphon без подписки…');
-   const r=await fetch('/cgi-bin/start-psiphon',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1',credentials:'same-origin'});
-   const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось запустить Psiphon');
-   toast(out.api_ready===false?'Psiphon запущен, API ещё проверяет готовность.':'Самостоятельный Psiphon запускается');setTimeout(refresh,1800);return;
+   toast('Запускаю Psiphon с правилами RU Direct и прозрачной маршрутизацией…');
+   const r=await fetch('/cgi-bin/router-mode?action=enable',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
+   const out=await r.json();if(!r.ok||out.error)throw new Error(out.error||'Не удалось включить прозрачную маршрутизацию Psiphon');
+   toast('Psiphon запущен: RU — напрямую, остальной трафик — через Psiphon');setTimeout(refresh,1800);return;
   }
   const value=$('subscription').value.trim()||selectedSubscriptionUrl;
   if(!value){toast('Сначала добавь и сохрани хотя бы одну подписку — она войдёт в общий пул');activateView('connection');return}
