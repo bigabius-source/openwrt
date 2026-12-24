@@ -35,7 +35,20 @@ cleanup_stage() {
     if [ -d "$BACKUP_DIR" ]; then
       mv "$BACKUP_DIR" "$APP_DIR" || say "ОШИБКА: не удалось вернуть резервную копию $BACKUP_DIR"
       say "Файлы предыдущей версии возвращены в $APP_DIR."
-      say "Процессы предыдущей версии остановлены; панель можно восстановить повторным запуском установщика после диагностики."
+      if [ -s "$PERSIST_DIR/panel.crt" ] && [ -s "$PERSIST_DIR/panel.key" ] && command -v uhttpd >/dev/null 2>&1; then
+        if [ "$HTTPD_KIND" = busybox ]; then
+          httpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -f </dev/null >/dev/null 2>&1 &
+        else
+          uhttpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -x /cgi-bin -f </dev/null >/dev/null 2>&1 &
+        fi
+        echo $! > "$APP_DIR/subscription-httpd.pid"
+        uhttpd -s "$LAN_IP:8088" -C "$PERSIST_DIR/panel.crt" -K "$PERSIST_DIR/panel.key" -r "Sulfat Router (recovered)" -h "$APP_DIR/www" -x /cgi-bin -f </dev/null >/dev/null 2>&1 &
+        echo $! > "$APP_DIR/httpd.pid"
+        say "Предыдущая HTTPS-панель снова запущена на https://$LAN_IP:8088."
+      else
+        say "Файлы панели восстановлены; автоматический запуск HTTPS-сервера невозможен."
+      fi
+      say "Core и прозрачная маршрутизация автоматически не запускаются; сетевые правила не восстанавливаются вслепую."
     else
       say "Предыдущей установки не было; каталог не восстановлен."
     fi
