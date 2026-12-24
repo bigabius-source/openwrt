@@ -18,7 +18,7 @@ read_policy(){
 if [ "${REQUEST_METHOD:-GET}" = GET ]; then
  read_policy
  failover_active=false; active_outbound=""
- if [ "$MODE" = manual ] && [ -s "$APP/connection-failover.state" ]; then
+ if [ "$MODE" = manual ] && [ -s "/etc/sulfat/connection-failover.state" ]; then
   active="$(sed -n 's/^active=//p' "$APP/connection-failover.state" | head -n 1)"
   active_outbound="$(sed -n 's/^active_outbound=//p' "$APP/connection-failover.state" | head -n 1)"
   [ "$active" != lowest ] || failover_active=true
@@ -59,7 +59,7 @@ if [ -s "$APP/core.pid" ]; then
  case "$core_pid" in ''|*[!0-9]*) core_pid="";; esac
  if [ -n "$core_pid" ] && kill -0 "$core_pid" 2>/dev/null; then
   if [ -x "$APP/connection-watch.sh" ]; then
-   if APP="$APP" sh "$APP/connection-watch.sh" start "$core_pid" >/dev/null 2>&1; then APPLIED=true; fi
+   if APP="$APP" sh "$APP/connection-watch.sh" start "$core_pid" force >/dev/null 2>&1; then APPLIED=true; fi
   else
    case "$MODE" in auto) TARGET=lowest;; round_robin) TARGET=balance;; manual) TARGET="$OUTBOUND";; esac
    JSON="$(printf '{"groupTag":"select","outboundTag":"%s"}' "$(escape_json "$TARGET")")"
