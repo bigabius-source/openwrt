@@ -131,6 +131,10 @@ jobs:
       - name: Check panel JavaScript and structure
         run: |
           node --check www/app.js
+          grep -Fq 'id="updateRecovery"' www/index.html
+          grep -Fq 'updateRecoveryReload' www/app.js
+          grep -Fq "if(state.state==='success')" www/app.js
+          grep -Fq 'window.location.reload()' www/app.js
           python3 tests/panel-smoke.py
       - name: Exercise CGI subscription launch
         run: sh tests/cgi-smoke.sh
