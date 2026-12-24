@@ -99,6 +99,7 @@ rm -f /etc/sulfat/router-mode.disabled
 [ -x "$APP/hiddify-core" ] || { json_error "Hiddify Core не найден. Повторно запусти install.sh."; exit 0; }
 [ -s "$APP/settings.json" ] || { json_error "Сначала сохрани настройки DNS и маршрутов."; exit 0; }
 PSIPHON_STANDALONE=0
+AUTO_POOL_AVAILABLE=0
 if jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1 && [ ! -s "$APP/subscription.txt" ]; then
   if SULFAT_PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}" sh "$APP/server-pool.sh" >> "$APP/router-mode.log" 2>&1 && jq -e '((.outbounds // [])|length)>0 or ((.endpoints // [])|length)>0' "$APP/server-pool.json" >/dev/null 2>&1; then
     :
@@ -122,7 +123,7 @@ if jq -e '.["sulfat-psiphon-mode"]=="standalone"' "$APP/settings.json" >/dev/nul
   fi
 else
   if [ ! -s "$APP/subscription.txt" ]; then
-    if ! { jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1 && [ "$FAILOVER_MODE" = standalone ]; }; then
+    if ! { jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1 && { [ "$FAILOVER_MODE" = standalone ] || [ "$AUTO_POOL_AVAILABLE" = 1 ]; }; }; then
       json_error "Сначала добавь подписку или выбери самостоятельный Psiphon."
       exit 0
     fi
