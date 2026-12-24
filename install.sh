@@ -11,8 +11,8 @@ REPO_BRANCH="${SULFAT_REPO_BRANCH:-main}"
 case "$REPO_BRANCH" in ""|*[!A-Za-z0-9._/-]*) echo "Некорректное имя ветки репозитория." >&2; exit 1 ;; esac
 REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/$REPO_BRANCH"
 REPO_CDN="https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@$REPO_BRANCH"
-STAGE_DIR="/tmp/.sulfat-router-stage.$"
-BACKUP_DIR="/tmp/.sulfat-router-backup.$"
+STAGE_DIR="/tmp/.sulfat-router-stage.$$"
+BACKUP_DIR="/tmp/.sulfat-router-backup.$$"
 REPLACEMENT_ACTIVE=0
 download_repo_file() {
   rel="$1"; dest="$2"
@@ -47,6 +47,12 @@ cleanup_stage() {
         say "Предыдущая HTTPS-панель снова запущена на https://$LAN_IP:8088."
       else
         say "Файлы панели восстановлены; автоматический запуск HTTPS-сервера невозможен."
+      fi
+      if [ -s /etc/sulfat/router-mode.enabled ] && [ ! -s /etc/sulfat/router-mode.disabled ] && [ -x "$APP_DIR/www/cgi-bin/router-mode" ]; then
+        say "Пробую восстановить ранее включённый прозрачный режим…"
+        QUERY_STRING=action=enable REQUEST_METHOD=POST CONTENT_LENGTH=8 SULFAT_INTERNAL_ACTION=1 sh "$APP_DIR/www/cgi-bin/router-mode" >/dev/null 2>&1 <<'ACTION' || say "Не удалось автоматически восстановить прозрачный режим."
+action=1
+ACTION
       fi
       say "Core и прозрачная маршрутизация автоматически не запускаются; сетевые правила не восстанавливаются вслепую."
     else
@@ -168,24 +174,25 @@ CORE_VERSION_OUTPUT="$("$STAGE_DIR/hiddify-core" version 2>&1)" || die "Загр
 printf '%s\n' "$CORE_VERSION_OUTPUT" | grep -Eq 'hiddify-core version v?6\.1\.1' || die "Версия бинарника Core не соответствует $CORE_VERSION. Старая установка Sulfat не затронута."
 "$STAGE_DIR/hiddify-core" run --help >/dev/null 2>&1 || die "Core не поддерживает команду run. Старая установка Sulfat не затронута."
 "$STAGE_DIR/hiddify-core" grpcweb --help >/dev/null 2>&1 || die "Core не поддерживает команду grpcweb. Старая установка Sulfat не затронута."
-for script in "$STAGE_DIR"/www/cgi-bin/* "$STAGE_DIR"/*.sh; do
-  [ -f "$script" ] || continue
-  sh -n "$script" || die "Синтаксическая ошибка в $script. Старая установка Sulfat не затронута."
-done
 
 say "Загружаю и проверяю файлы панели…";
 download_repo_file "licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$STAGE_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" || die "Не удалось загрузить лицензию Core с обоих адресов. Текущая установка Sulfat не затронута."
 for f in index.html style.css app.js auth.js diagnostics.js i18n.js i18n.css; do
-  download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
+  download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Текущая установка Sulfat не затронута; повтори запуск после восстановления доступа к GitHub."
 done
 for f in cgi-bin/language cgi-bin/auth-status cgi-bin/auth-login cgi-bin/auth-logout cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool cgi-bin/refresh-subscription; do
-  download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
+  download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Текущая установка Sulfat не затронута; повтори запуск после восстановления доступа к GitHub."
 done
 for f in auth-lib.sh auth-guard.sh; do
-  download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
+  download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Текущая установка Sulfat не затронута; повтори запуск после восстановления доступа к GitHub."
 done
 for f in server-pool.sh router-runtime.sh log-cap.sh; do
   download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Текущая установка Sulfat не затронута."
+done
+say "Проверяю синтаксис всех загруженных shell-скриптов…"
+for script in "$STAGE_DIR"/www/cgi-bin/* "$STAGE_DIR"/*.sh; do
+  [ -f "$script" ] || continue
+  sh -n "$script" || die "Синтаксическая ошибка в $script. Старая установка Sulfat не затронута."
 done
 
 # Persistent subscription storage lives on the router overlay, not in volatile /tmp.
@@ -260,13 +267,6 @@ if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ "$catalog_has_entries" -eq
   printf '%s\n' "$legacy_id" > "$PERSIST_DIR/active-id.txt"
   chmod 0700 "$PERSIST_DIR/catalog" "$PERSIST_DIR/catalog/$legacy_id"
   chmod 0600 "$PERSIST_DIR/catalog/$legacy_id"/*
-fi
-# Transparent routing is the default persistent mode once a subscription exists.
-# An explicit user disable is remembered separately and is never overridden by reinstall.
-if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -s /etc/sulfat/router-mode.enabled ]; then
-  printf 'enabled\\n' > /etc/sulfat/router-mode.enabled
-  chmod 0600 /etc/sulfat/router-mode.enabled
-  say "Постоянный прозрачный режим включён по умолчанию; отключение через панель сохранит выбор."
 fi
 
 
@@ -421,6 +421,12 @@ SULFAT_INIT
 sed -i "s|__SULFAT_REPO_BRANCH__|$REPO_BRANCH|g" /etc/init.d/sulfat-router
 chmod 0755 /etc/init.d/sulfat-router
 /etc/init.d/sulfat-router enable >/dev/null 2>&1 || true
+# Enable the default transparent mode only after the new panel and Core API are healthy.
+if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -s /etc/sulfat/router-mode.enabled ]; then
+  printf 'enabled\\n' > /etc/sulfat/router-mode.enabled
+  chmod 0600 /etc/sulfat/router-mode.enabled
+  say "Постоянный прозрачный режим включён по умолчанию; отключение через панель сохранит выбор."
+fi
 if [ -s /etc/sulfat/router-mode.enabled ] && [ ! -s /etc/sulfat/router-mode.disabled ]; then
   say "Восстанавливаю сохранённую прозрачную маршрутизацию…"
   restore_attempt=1
