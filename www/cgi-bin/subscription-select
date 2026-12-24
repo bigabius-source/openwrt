@@ -1,5 +1,5 @@
 #!/bin/sh
-if [ -n "${REQUEST_METHOD:-}" ]; then case "${REMOTE_ADDR:-}" in 127.0.0.1|::1) ;; *) . /tmp/sulfat-router/auth-guard.sh;; esac; fi
+if [ -n "${REQUEST_METHOD:-}" ]; then . /tmp/sulfat-router/auth-guard.sh; fi
 APP=/tmp/sulfat-router
 PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
 printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
@@ -11,7 +11,7 @@ case "$id" in *[!0-9a-fA-F]*) echo '{"error":"Некорректный иден�
 [ "${#id}" -eq 16 ] || { echo '{"error":"Некорректный идентификатор подписки."}'; exit 0; }
 # The action marker is in the POST body; uhttpd may omit custom X-* headers.
 case "$body" in action=1\&id=*) ;; *) echo '{"error":"Нет маркера защищённого действия"}'; exit 0;; esac
-case "${HTTP_ORIGIN:-}" in "http://${HTTP_HOST:-}"|"https://${HTTP_HOST:-}") ;; *) echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0;; esac
+sulfat_origin_valid || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }
 [ ! -s "$APP/router.mode" ] || { echo '{"error":"Сначала выключи прозрачную маршрутизацию, затем переключай подписку."}'; exit 0; }
 entry="$PERSIST_DIR/catalog/$id"
 [ -s "$entry/source.txt" ] && [ -s "$entry/cache.txt" ] && [ -s "$entry/parsed.json" ] || { echo '{"error":"Сохранённый профиль неполный. Удали его и добавь ссылку заново."}'; exit 0; }
