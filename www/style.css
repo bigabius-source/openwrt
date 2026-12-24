@@ -112,7 +112,6 @@ textarea::placeholder,input::placeholder{color:#667286}
 .flow-steps>i{color:#626e82;font-style:normal}
 .secondary-panel>.muted{margin-bottom:0}
 .route-priority{display:flex;align-items:center;gap:12px;padding:11px 12px;margin:8px 0;border:1px solid #2c3648;border-radius:10px;background:#111823}
-.route-priority>span{width:24px;height:24px;display:grid;place-items:center;border-radius:7px;background:#292440;color:#c7b8ff;font-size:11px;font-weight:800}
 .route-priority div{flex:1;min-width:0}
 .route-priority b,.route-priority small{display:block}
 .route-priority b{font-size:11px}
@@ -181,6 +180,7 @@ pre{max-height:460px;overflow:auto;margin:17px 0 0;padding:15px;border:1px solid
 .hero-connect .quick-connect-ring{width:82px;height:82px}
 .hero-connect .quick-connect-logo{width:58px;height:58px;font-size:38px}
 .hero-connect>b{font-size:11px}
+.heading-actions{display:flex;align-items:center;gap:12px;flex:none}
 @media(max-width:760px){.hero-connect .quick-connect-ring{width:66px;height:66px}.hero-connect .quick-connect-logo{width:48px;height:48px;font-size:31px}}
 
 /* Dashboard refinement: compact routing controls and tactile brand mark */
@@ -237,9 +237,10 @@ pre{max-height:460px;overflow:auto;margin:17px 0 0;padding:15px;border:1px solid
 
 
 /* Keep the already-rendered panel visible while its temporary server is replaced. */
-.update-recovery{position:fixed;z-index:10000;top:14px;right:18px;display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:999px;background:rgba(17,23,34,.94);box-shadow:0 6px 24px #0005;backdrop-filter:blur(8px)}
+.update-recovery{position:fixed;z-index:10000;top:82px;right:18px;display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:999px;background:rgba(17,23,34,.94);box-shadow:0 6px 24px #0005;backdrop-filter:blur(8px)}
 .update-recovery[hidden],.update-recovery button[hidden]{display:none}
 .update-recovery-spinner{display:block;width:17px;height:17px;border:2px solid #ffffff30;border-top-color:var(--accent,#ad91ff);border-radius:50%;animation:update-recovery-spin .8s linear infinite}.update-recovery-error .update-recovery-spinner{animation:none;border-top-color:var(--red)}
 .update-recovery button{width:28px;height:28px;border:0;border-radius:50%;background:#2b3445;color:#fff;font-size:19px;line-height:1;cursor:pointer}
 .update-recovery button:hover{background:#46536d}
 @keyframes update-recovery-spin{to{transform:rotate(360deg)}}
+@media(max-width:760px){.compact-heading>.hero-connect,.compact-heading>.heading-actions{align-self:flex-end;margin-top:-10px}.update-recovery{top:136px;right:12px}}
