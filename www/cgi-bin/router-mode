@@ -99,6 +99,15 @@ rm -f /etc/sulfat/router-mode.disabled
 [ -x "$APP/hiddify-core" ] || { json_error "Hiddify Core не найден. Повторно запусти install.sh."; exit 0; }
 [ -s "$APP/settings.json" ] || { json_error "Сначала сохрани настройки DNS и маршрутов."; exit 0; }
 PSIPHON_STANDALONE=0
+if jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1 && [ ! -s "$APP/subscription.txt" ]; then
+  if SULFAT_PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}" sh "$APP/server-pool.sh" >> "$APP/router-mode.log" 2>&1 && jq -e '((.outbounds // [])|length)>0 or ((.endpoints // [])|length)>0' "$APP/server-pool.json" >/dev/null 2>&1; then
+    :
+  else
+    mkdir -p /etc/sulfat
+    printf 'mode=standalone\\nreason=no-subscription-servers\\nchanged=%s\\n' "$(date +%s)" > /etc/sulfat/psiphon-failover.state
+    chmod 0600 /etc/sulfat/psiphon-failover.state
+  fi
+fi
 FAILOVER_MODE="$(sed -n 's/^mode=//p' /etc/sulfat/psiphon-failover.state 2>/dev/null | head -n 1)"
 if jq -e '.["sulfat-psiphon-mode"]=="standalone"' "$APP/settings.json" >/dev/null 2>&1 ||
    { [ "$FAILOVER_MODE" = standalone ] && jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1; }; then
@@ -112,7 +121,12 @@ if jq -e '.["sulfat-psiphon-mode"]=="standalone"' "$APP/settings.json" >/dev/nul
     printf '%s\n' '{"outbounds":[{"type":"psiphon","tag":"Psiphon"}],"endpoints":[]}' > "$APP/psiphon-standalone-input.json"
   fi
 else
-  [ -s "$APP/subscription.txt" ] || { json_error "Сначала добавь подписку или выбери самостоятельный Psiphon."; exit 0; }
+  if [ ! -s "$APP/subscription.txt" ]; then
+    if ! { jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1 && [ "$FAILOVER_MODE" = standalone ]; }; then
+      json_error "Сначала добавь подписку или выбери самостоятельный Psiphon."
+      exit 0
+    fi
+  fi
 fi
 [ -c /dev/net/tun ] || { json_error "Нет /dev/net/tun. Прозрачный режим не запущен."; exit 0; }
 command -v nft >/dev/null 2>&1 || { json_error "Не найдена команда nft."; exit 0; }
