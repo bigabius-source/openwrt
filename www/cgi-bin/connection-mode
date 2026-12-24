@@ -22,7 +22,10 @@ if [ "${REQUEST_METHOD:-GET}" = GET ]; then
   active="$(sed -n 's/^active=//p' /etc/sulfat/connection-failover.state | head -n 1)"
   state_manual="$(sed -n 's/^manual_outbound=//p' /etc/sulfat/connection-failover.state | head -n 1)"
   active_outbound="$(sed -n 's/^active_outbound=//p' /etc/sulfat/connection-failover.state | head -n 1)"
-  [ "$active" != lowest ] || [ "$state_manual" != "$OUTBOUND" ] || failover_active=true
+  core_pid="$(cat "$APP/core.pid" 2>/dev/null || true)"
+  case "$core_pid" in ''|*[!0-9]*) core_pid="";; esac
+  [ "$active" != lowest ] || [ "$state_manual" != "$OUTBOUND" ] || [ -z "$core_pid" ] || ! kill -0 "$core_pid" 2>/dev/null || failover_active=true
+  [ "$failover_active" = true ] || active_outbound=""
  fi
  printf '{"mode":"%s","outbound":"%s","interval":"%s","failover_active":%s,"active_outbound":"%s"}\n' "$MODE" "$(escape_json "$OUTBOUND")" "$INTERVAL" "$failover_active" "$(escape_json "$active_outbound")"
  exit 0
