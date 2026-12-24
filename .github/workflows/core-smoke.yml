@@ -22,13 +22,26 @@ jobs:
           node --check www/i18n.js
       - name: Verify vendored RU rule-set checksums
         run: (cd assets/rules && sha256sum -c SHA256SUMS)
-      - name: Download Sulfat-mirrored Hiddify Core release
+      - name: Download Core from stable Sulfat-owned mirror
         run: |
           set -eu
-          curl -fL --retry 3 -o /tmp/hiddify-core.tar.gz \
-            https://github.com/hiddify/hiddify-core/releases/download/v6.2.1/hiddify-core-linux-amd64-musl.tar.gz
-          CORE_SHA256_EXPECTED="$(sed -n 's/^CORE_SHA256="\([0-9a-f]*\)"/\1/p' install.sh)"
-          test -n "$CORE_SHA256_EXPECTED"
+          MIRROR_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/core-mirror-v6.2.1/core"
+          curl -fL --retry 3 -o /tmp/core-manifest "$MIRROR_RAW/manifest"
+          CORE_VERSION_EXPECTED="$(sed -n 's/^version=//p' /tmp/core-manifest)"
+          CORE_SHA256_EXPECTED="$(sed -n 's/^sha256=//p' /tmp/core-manifest)"
+          CORE_PARTS="$(sed -n 's/^parts=//p' /tmp/core-manifest)"
+          test "$CORE_VERSION_EXPECTED" = "v6.2.1"
+          test "$CORE_SHA256_EXPECTED" = "$(sed -n 's/^CORE_SHA256="\([0-9a-f]*\)"/\1/p' install.sh)"
+          test "$CORE_PARTS" -ge 1
+          : > /tmp/hiddify-core.tar.gz
+          i=0
+          while [ "$i" -lt "$CORE_PARTS" ]; do
+            part_name="$(printf 'part-%03d' "$i")"
+            curl -fL --retry 3 -o "/tmp/$part_name" "$MIRROR_RAW/$part_name"
+            cat "/tmp/$part_name" >> /tmp/hiddify-core.tar.gz
+            rm -f "/tmp/$part_name"
+            i=$((i + 1))
+          done
           echo "$CORE_SHA256_EXPECTED  /tmp/hiddify-core.tar.gz" | sha256sum -c -
           tar -tzf /tmp/hiddify-core.tar.gz
           mkdir -p /tmp/hiddify-core
