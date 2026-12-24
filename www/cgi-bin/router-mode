@@ -289,6 +289,16 @@ if [ -z "$TUN" ] || ! kill -0 "$newpid" 2>/dev/null; then
 fi
 
 printf '%s\n' "$TUN" > "$APP/router.tun"
+if ! sh "$RUNTIME" snapshot "$newpid" "$TUN"; then
+  stop_core
+  rm -f "$APP/router.mode" "$APP/router.tun" "$APP/tun.before"
+  if [ "$WAS_RUNNING" -eq 1 ]; then
+    "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$SETTINGS_ARG" --listen 127.0.0.1:17078 </dev/null >> "$APP/core.log" 2>&1 &
+    echo $! > "$APP/core.pid"
+  fi
+  json_error "Не удалось зафиксировать принадлежащие Sulfat сетевые объекты. Очистка не выполнялась."
+  exit 0
+fi
 
 # Reattach grpcweb only after the new Core process owns its gRPC listener.
 bridge_pid="$(cat "$APP/grpcweb.pid" 2>/dev/null || true)"
