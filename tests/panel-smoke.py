@@ -41,4 +41,9 @@ assert "Источник общего пула" in js, "Subscriptions must be pr
 assert "Серверы, которые есть в других подписках, останутся в общем пуле" in js, "Deletion confirmation must explain shared-node preservation"
 assert "connectionFailoverStatus" in html and "failover_active" in js, "Manual failover state must be visible in the panel"
 assert "fallback-active" in js and ".server-option.fallback-active" in css, "Active fallback server must be visually distinct"
-print("Panel management, DNS, subscription and manual failover UI smoke checks passed.")
+assert 'id="psiphonMode"' in html and 'option value="off" selected' in html, "Psiphon must be disabled by default"
+assert 'id="psiphonRegion"' in html and 'id="savePsiphonSettings"' in html, "Psiphon region and save controls must be present"
+assert "settings['chain-status']='unblocker'" in js and "settings.unblocker={mode:'psiphon',psiphon:{region,'protocol-mode':'auto'}}" in js, "Psiphon settings must use Core 6.2.1 nested chain schema"
+assert "settings['chain-status']==='unblocker'&&unblocker.mode==='psiphon'" in js, "Psiphon mode must restore from saved settings"
+assert "Psiphon включён, но Core не создал Psiphon outbound" in (root / "www/cgi-bin/start").read_text(encoding="utf-8"), "Start must validate Psiphon outbound before replacing a live Core"
+print("Panel management, DNS, subscription, failover and Psiphon UI smoke checks passed.")
