@@ -49,4 +49,7 @@ assert "Psiphon включён, но Core не создал Psiphon outbound" in
 assert 'option value="standalone"' in html and "settings['sulfat-psiphon-mode']=psiphonMode" in js, "Standalone Psiphon mode must be available without a subscription"
 assert "fetch('/cgi-bin/start-psiphon'" in js, "Standalone Psiphon must use its dedicated start handler"
 assert (root / "www/cgi-bin/start-psiphon").exists(), "Standalone Psiphon CGI must exist"
+psiphon_start = (root / "www/cgi-bin/start-psiphon").read_text(encoding="utf-8")
+assert 'router_active=0' in psiphon_start and 'router-runtime.sh"*watch*' in psiphon_start, "Standalone Psiphon must verify live transparent-mode processes instead of trusting a stale marker"
+assert '[ ! -s "$APP/router.mode" ] ||' not in psiphon_start, "A stale router.mode marker must not block standalone Psiphon"
 print("Panel management, DNS, subscription, failover and Psiphon UI smoke checks passed.")
