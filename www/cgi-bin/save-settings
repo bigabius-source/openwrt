@@ -1,5 +1,5 @@
 #!/bin/sh
-if [ -n "${REQUEST_METHOD:-}" ]; then case "${REMOTE_ADDR:-}" in 127.0.0.1|::1) ;; *) . /tmp/sulfat-router/auth-guard.sh;; esac; fi
+if [ -n "${REQUEST_METHOD:-}" ]; then . /tmp/sulfat-router/auth-guard.sh; fi
 APP=/tmp/sulfat-router
 PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
 printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
@@ -8,7 +8,7 @@ printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store
 len="${CONTENT_LENGTH:-0}"
 case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный размер запроса."}'; exit 0;; esac
 [ "$len" -gt 0 ] && [ "$len" -le 131072 ] || { echo '{"error":"Размер настроек должен быть от 1 байта до 128 КиБ."}'; exit 0; }
-[ -n "${HTTP_ORIGIN:-}" ] && { [ "$HTTP_ORIGIN" = "http://${HTTP_HOST:-}" ] || [ "$HTTP_ORIGIN" = "https://${HTTP_HOST:-}" ]; } || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }
+sulfat_origin_valid || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }
 body="$(dd bs=1 count="$len" 2>/dev/null)"
 case "$body" in
   action=1\&settings=*) encoded="${body#action=1\&settings=}" ;;
