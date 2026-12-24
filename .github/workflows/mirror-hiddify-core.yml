@@ -15,18 +15,23 @@ jobs:
   mirror:
     runs-on: ubuntu-latest
     steps:
-      - name: Download pinned upstream binary, license and source
+      - name: Download mirrored binary and license; source archive when available
+        id: download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p dist
-          # Reuse the binary, license and source already mirrored in Sulfat.
-          # This publishing workflow no longer needs the upstream Hiddify repository.
-          gh release download hiddify-core-v6.1.1 --repo "$GITHUB_REPOSITORY" --dir dist
+          gh release download hiddify-core-v6.1.1 --repo "$GITHUB_REPOSITORY" --pattern 'hiddify-core-linux-amd64-musl.tar.gz' --dir dist
+          gh release download hiddify-core-v6.1.1 --repo "$GITHUB_REPOSITORY" --pattern 'LICENSE-HIDDIFY-CORE-GPL-3.0.txt' --dir dist
+          if gh release download hiddify-core-v6.1.1 --repo "$GITHUB_REPOSITORY" --pattern 'hiddify-core-v6.1.1-source.tar.gz' --dir dist; then
+            echo "source_available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "source_available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Matching Hiddify Core v6.1.1 source archive is missing; release assets will not be overwritten."
+          fi
           test -s dist/hiddify-core-linux-amd64-musl.tar.gz
           test -s dist/LICENSE-HIDDIFY-CORE-GPL-3.0.txt
-          test -s dist/hiddify-core-v6.1.1-source.tar.gz
           cd dist
           sha256sum hiddify-core-linux-amd64-musl.tar.gz > SHA256SUMS
           cat SHA256SUMS
@@ -48,24 +53,27 @@ jobs:
           git commit -m "Publish split Hiddify Core v6.1.1 mirror"
           git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git push --force origin HEAD:refs/heads/core-mirror-v6.1.1
-      - name: Publish mirror release in this repository
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: hiddify-core-v6.1.1
-          name: Hiddify Core v6.1.1 — Sulfat mirror
-          target_commitish: main
-          prerelease: false
-          make_latest: false
-          overwrite_files: true
-          files: |
-            dist/hiddify-core-linux-amd64-musl.tar.gz
-            dist/LICENSE-HIDDIFY-CORE-GPL-3.0.txt
-            dist/hiddify-core-v6.1.1-source.tar.gz
-            dist/SHA256SUMS
-          body: |
-            Mirrored upstream binary for Sulfat Router OpenWrt x86_64 (musl).
-
-            Upstream project: https://github.com/hiddify/hiddify-core
-            Upstream release: v6.1.1
-            License: GPL-3.0. The complete upstream license text and corresponding source archive for this exact tag are attached.
-            This is an unmodified upstream binary. Sulfat Router is not affiliated with Hiddify.
+      - name: Refresh release assets without deleting unrelated files
+        if: steps.download.outputs.source_available == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for asset in \
+            dist/hiddify-core-linux-amd64-musl.tar.gz \
+            dist/LICENSE-HIDDIFY-CORE-GPL-3.0.txt \
+            dist/hiddify-core-v6.1.1-source.tar.gz \
+            dist/SHA256SUMS; do
+            attempt=1
+            until gh release upload hiddify-core-v6.1.1 "$asset" --repo "$GITHUB_REPOSITORY" --clobber; do
+              if [ "$attempt" -ge 3 ]; then
+                echo "Failed to upload $asset after $attempt attempts." >&2
+                exit 1
+              fi
+              sleep $((attempt * 5))
+              attempt=$((attempt + 1))
+            done
+          done
+      - name: Leave release assets untouched while source archive is unavailable
+        if: steps.download.outputs.source_available != 'true'
+        run: echo "Skipped release replacement; restore the exact v6.1.1 source archive first."
