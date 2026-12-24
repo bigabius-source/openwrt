@@ -18,6 +18,7 @@ jobs:
         run: |
           set -eu
           sh -n www/cgi-bin/start
+          sh -n www/cgi-bin/start-psiphon
           python3 tests/panel-smoke.py
           node --check www/app.js
           node --check www/i18n.js
