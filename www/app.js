@@ -450,7 +450,8 @@ async function watchSulfatUpdate(){
      offerReload();
      const progress=$('updateProgress');if(progress)progress.classList.add('update-progress-error');
      const progressText=$('updateProgressText');if(progressText)progressText.textContent='Обновление завершилось с ошибкой. Проверь журнал и попробуй позже.';
-     if(indicator)indicator.hidden=true;
+     if(indicator)indicator.classList.add('update-recovery-error');
+     const safety=$('updateSafetyText');if(safety)safety.hidden=true;
      button.disabled=false;
      toast('Обновление завершилось с ошибкой. Можно обновить страницу и проверить журнал.');
      return;
@@ -468,7 +469,7 @@ async function runSulfatManagement(action){
  if(!update&&!confirm('Полностью удалить Sulfat? Будут удалены подписки, кэш и настройки Sulfat. Настройки сети OpenWrt, LAN и WireGuard останутся нетронутыми.'))return;
  button.disabled=true;
  if(status)status.textContent=update?'Подготовка обновления…':'Готовлю удаление Sulfat…';
- if(update){const progress=$('updateProgress');if(progress){progress.hidden=false;progress.classList.remove('update-progress-paused','update-progress-error');progress.querySelector('.update-progress-track')?.removeAttribute('hidden');}if($('updateReload'))$('updateReload').hidden=true;$('updateProgressText').textContent='Запрашиваю обновление с GitHub…';}
+ if(update){const progress=$('updateProgress');if(progress){progress.hidden=false;progress.classList.remove('update-progress-paused','update-progress-error');progress.querySelector('.update-progress-track')?.removeAttribute('hidden');}if($('updateSafetyText'))$('updateSafetyText').hidden=false;if($('updateRecovery'))$('updateRecovery').classList.remove('update-recovery-error');if($('updateReload'))$('updateReload').hidden=true;$('updateProgressText').textContent='Запрашиваю обновление с GitHub…';}
  try{
   const endpoint=update?'/cgi-bin/system-update':'/cgi-bin/remove-sulfat';
   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1',credentials:'same-origin'});
