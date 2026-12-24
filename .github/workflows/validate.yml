@@ -62,19 +62,25 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           s=Path('install.sh').read_text()
-          stage=s.index('say "Загружаю манифест зеркала Hiddify Core Sulfat')
-          verify=s.index('CORE_ACTUAL_SHA256="$(sha256sum "$STAGE_DIR/core.tar.gz"')
-          stop=s.index('Останавливаю предыдущую установку Sulfat после проверки новой версии')
-          remove=s.index('rm -rf "$APP_DIR"', stop)
-          cert=s.index('PANEL_CERT="$PERSIST_DIR/panel.crt"')
-          assert cert < stage < verify < stop < remove, 'New Core must be fully staged and verified before old runtime removal'
-          assert '[ "$CORE_MIRROR_SHA256" = "$CORE_SHA256" ]' in s
-          assert 'tar -tzf "$STAGE_DIR/core.tar.gz"' in s
-          assert '[ -s "$PERSIST_DIR/$f" ] || cp "$APP_DIR/$f" "$PERSIST_DIR/$f"' in s
-          assert 'mv "$CORE_BIN" "$STAGE_DIR/hiddify-core"' in s
-          assert 'mv "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"' in s
-          assert 'cp "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"' not in s
-          print('Core mirror SHA, archive validation, safe update ordering and tmpfs duplicate avoidance verified.')
+                     stage=s.index('say "Загружаю манифест зеркала Hiddify Core Sulfat')
+           verify=s.index('CORE_ACTUAL_SHA256="$(sha256sum "$STAGE_DIR/core.tar.gz"')
+           persist=s.index('mkdir -p "$PERSIST_DIR"')
+           cert=s.index('PANEL_CERT="$PERSIST_DIR/panel.crt"')
+           stop=s.index('Останавливаю предыдущую установку Sulfat после проверки новой версии')
+           backup=s.index('mv "$APP_DIR" "$BACKUP_DIR"', stop)
+           rollback=s.index('mv "$BACKUP_DIR" "$APP_DIR"', stop)
+           assert stage < verify < persist < cert < stop < backup < rollback, 'Payload verification and persistent migration must precede replacement'
+           assert '[ "$CORE_MIRROR_VERSION" = "$CORE_VERSION" ]' in s
+           assert '[ "$CORE_MIRROR_SHA256" = "$CORE_SHA256" ]' in s
+           assert 'tar -tzf "$STAGE_DIR/core.tar.gz"' in s
+           assert 'CORE_VERSION_OUTPUT="$("$STAGE_DIR/hiddify-core" version 2>&1)"' in s
+           assert 'sh -n "$script" || die' in s
+           assert '[ -s "$PERSIST_DIR/$f" ] || cp "$APP_DIR/$f" "$PERSIST_DIR/$f"' in s
+           assert 'mv "$CORE_BIN" "$STAGE_DIR/hiddify-core"' in s
+           assert 'mv "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"' in s
+           assert 'cp "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"' not in s
+           assert 'if [ "$REPLACEMENT_ACTIVE" = 1 ] && [ "$result" -ne 0 ]; then' in s
+           print('Installer preflight, payload integrity, rollback ordering and low-memory staging verified.')
           PY
           awk '/^cat > \/etc\/init.d\/sulfat-router <<.SULFAT_INIT.$/ {copy=1; next} copy && /^SULFAT_INIT$/ {exit} copy {print}' install.sh > /tmp/sulfat-init
           test -s /tmp/sulfat-init
