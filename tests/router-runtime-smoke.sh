@@ -21,7 +21,17 @@ if [ "$1" = list ] && [ "$2" = chain ]; then
   chain="$5"
   echo "table inet fw4 {"
   echo " chain $chain {"
-  if [ "$1" = list ] && [ "$2" = chain ]; then cat "$STATE"; fi
+  if [ "$1" = list ] && [ "$2" = table ] && [ "$3" = inet ] && [ "$4" = sing-box ]; then
+  [ -s "$STATE/sing-box-table" ] || exit 1
+  cat "$STATE/sing-box-table"
+  exit 0
+fi
+if [ "$1" = -a ] && [ "$2" = list ] && [ "$3" = table ] && [ "$4" = inet ] && [ "$5" = sing-box ]; then
+  [ -s "$STATE/sing-box-table" ] || exit 1
+  cat "$STATE/sing-box-table"
+  exit 0
+fi
+if [ "$1" = list ] && [ "$2" = chain ]; then cat "$STATE"; fi
   echo " }"
   echo "}"
   exit 0
@@ -36,6 +46,7 @@ if [ "$1" = -a ] && [ "$2" = list ] && [ "$3" = chain ]; then
   exit 0
 fi
 if [ "$1" = delete ] && [ "$2" = table ]; then
+  rm -f "$STATE/sing-box-table"
   printf '%s\n' "$*" >> /tmp/sulfat-router-runtime-test/nft-cleanup.log
   exit 0
 fi
@@ -79,9 +90,9 @@ case "$1 $2 $3" in
 esac
 EOF
 chmod 0755 "$BIN/ip"
-printf '9001: from all lookup 2022\n' > "$APP/ip4-rules"
+: > "$APP/ip4-rules"
 : > "$APP/ip6-rules"
-printf 'default dev tun0 scope link\n' > "$APP/ip4-routes"
+: > "$APP/ip4-routes"
 : > "$APP/ip6-routes"
 PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" preflight
 printf '9001: from all lookup main\n' > "$APP/ip4-rules"
@@ -89,6 +100,9 @@ if PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" preflight; then
   echo "preflight accepted an occupied sing-tun rule priority" >&2
   exit 1
 fi
+printf '9001: from all lookup 2022\n' > "$APP/ip4-rules"
+printf 'default dev tun0 scope link\n' > "$APP/ip4-routes"
+printf 'table inet sing-box {\n chain prerouting {\n  counter packets 3 bytes 192 accept # handle 7\n }\n}\n' > "$APP/sing-box-table"
 PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" snapshot 1234 tun0
 PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" ensure tun0
 [ "$(wc -l < "$APP/nft-state" | tr -d ' ')" = 3 ]
