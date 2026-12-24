@@ -27,7 +27,9 @@ assert 'grep -q "sleep 20"' in updater, "Safe updater must preserve the 20-secon
 print("Panel structure, navigation, DOM references and offline asset checks passed.")
 
 assert 'option value="local" selected' in html, "RU Direct DNS must default to the router system resolver"
-assert "if(direct==='1.1.1.1')direct='local'" in js, "Migrate the former public DNS default to local resolver"
+assert "if(direct==='1.1.1.1')direct='local'" not in js, "Explicit direct DNS selection must not be rewritten to local"
+assert "const direct=selectedDns('directDns','directDnsCustom')" in js, "Direct DNS selection must be preserved when saving"
+assert "setDns('directDns','directDnsCustom',settings['direct-dns-address'])" in js, "Saved direct DNS selection must be restored unchanged"
 assert 'id="updateSulfat"' in html and 'id="removeSulfat"' in html, "System management actions must be present"
 assert 'id="updateReload"' in html, "Update recovery must offer a manual page reload"
 assert "AbortController" in js and "controller.abort()" in js, "Update status polling must have a bounded request timeout"
