@@ -53,12 +53,12 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           s=Path('install.sh').read_text()
-          stage=s.index('Stage and validate every required download')
           stop=s.index('Останавливаю предыдущую установку Sulfat')
           remove=s.index('rm -rf "$APP_DIR"', stop)
-          assert stage < stop < remove, 'Downloads must be staged before stopping/removing the active runtime'
-          assert 'Текущая установка не изменена' in s[stage:stop]
-          print('Installer staging order and non-destructive download failures verified.')
+          stage=s.index('Stage and validate replacement files only AFTER')
+          assert stop < remove < stage, 'Old runtime must be removed before replacement downloads'
+          assert 'Старая установка уже удалена' in s[stage:]
+          print('Low-memory remove-before-download order verified.')
           PY
           awk '/^cat > \/etc\/init.d\/sulfat-router <<.SULFAT_INIT.$/ {copy=1; next} copy && /^SULFAT_INIT$/ {exit} copy {print}' install.sh > /tmp/sulfat-init
           test -s /tmp/sulfat-init
@@ -128,6 +128,7 @@ jobs:
           python3 tests/panel-smoke.py
       - name: Exercise CGI subscription launch
         run: sh tests/origin-guard-smoke.sh
+          sh -n tests/origin-guard-smoke.sh
           sh tests/cgi-smoke.sh
       - name: Check Core process lifecycle and clean reinstall
         run: sh tests/process-lifecycle-smoke.sh
