@@ -57,7 +57,7 @@ Sulfat also accepts **HTTP/HTTPS subscription URLs** and the **Hiddify** `hiddif
 ### Server selection
 
 - **Lowest latency** — selects the server with the lowest measured delay (automatic selection).
-- **Round-robin** — distributes selection across available servers in turn.
+- **Round-robin** — distributes new connections across the available servers in turn.
 - **Manual + backup** — lets the user choose a primary server, while a health watcher protects it automatically. Sulfat requests a Core URL test every 60 seconds; after two consecutive failed measurements it switches the selector to **Lowest latency**. After two consecutive successful measurements, it returns to the chosen primary.
 - The active failover state is stored under `/etc/sulfat`, so a backup selection survives panel updates, Core restarts and router reboots. The primary remains the user's saved manual choice.
 
