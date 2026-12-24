@@ -1,25 +1,29 @@
 # Hiddify Core attribution
 
-Sulfat Router uses the official Hiddify Core as its proxy engine.
+Sulfat Router uses the official Hiddify Core as its proxy engine. The currently integrated upstream version is **v6.2.1**.
 
 ## Upstream component
 
 - Project: [Hiddify Core](https://github.com/hiddify/hiddify-core)
-- Integrated upstream version: `v6.1.1`
+- Integrated upstream version: `v6.2.1`
+- Upstream source tag: [hiddify-core v6.2.1](https://github.com/hiddify/hiddify-core/tree/v6.2.1)
 - Upstream license: GNU General Public License v3.0 (GPL-3.0)
-- Upstream source for this version: [hiddify-core v6.1.1](https://github.com/hiddify/hiddify-core/tree/v6.1.1)
+- Sulfat mirror release: [Hiddify Core v6.2.1](https://github.com/bigabius-source/openwrt/releases/tag/hiddify-core-v6.2.1)
+- Sulfat split-mirror branch: `core-mirror-v6.2.1`
 - License text included in this repository: [LICENSE-HIDDIFY-CORE-GPL-3.0.txt](../licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt)
 
-The Core binary was originally obtained from the upstream project and is mirrored in the Sulfat-owned Release and as a split archive on the `core-mirror-v6.1.1` branch. The router installer downloads the split archive from raw GitHub with a jsDelivr fallback, verifies the manifest version and pinned SHA-256 checksum, and validates the archive before installation. Only the optional maintainer mirror workflow contacts upstream when deliberately refreshing the bundled Core version; normal installation, updates and boot recovery do not contact Hiddify. The [Sulfat mirror release](https://github.com/bigabius-source/openwrt/releases/tag/hiddify-core-v6.1.1) currently contains the binary, license text and SHA-256 checksum. **The matching v6.1.1 source archive is currently missing from the release.** The upstream `v6.1.1` tag no longer resolves, so a retained exact source snapshot is required before the mirror can be treated as a complete corresponding-source distribution. Do not claim that the source archive is currently attached. Consult [THIRD-PARTY-NOTICES](../licenses/THIRD-PARTY-NOTICES.md) for this limitation.
+The installer downloads the split archive from the Sulfat-owned branch through raw GitHub, with jsDelivr as a fallback. It verifies the manifest version, pinned SHA-256 checksum, archive structure and executable version before replacing the active runtime. The mirror workflow also publishes the complete binary archive, its split download parts, the matching upstream source archive, license text, manifest and checksums as assets of the Sulfat mirror release.
+
+Normal installation, panel updates and boot recovery use Sulfat-controlled sources and do not contact Hiddify. The optional maintainer workflow contacts upstream only when deliberately rebuilding the mirror.
 
 ## Relationship between the projects
 
-Sulfat Router is an independent project. It is not an official Hiddify product and is not affiliated with, sponsored by, or endorsed by the Hiddify team.
+Sulfat Router is an independent project. It is not an official Hiddify product and is not affiliated with, sponsored by or endorsed by the Hiddify team.
 
 “Hiddify” and “Hiddify Core” identify the upstream project and software component. All trademarks and project names belong to their respective owners.
 
 ## License compliance
 
-Hiddify Core remains subject to GPL-3.0. When redistributing the Core binary, retain the applicable license and notices and provide the corresponding source as required by the license. If the upstream Core is modified, clearly document the modifications and ensure the corresponding source is made available under the applicable GPL terms.
+Hiddify Core remains subject to GPL-3.0. The mirror release includes the corresponding upstream source archive for the exact v6.2.1 tag, together with the applicable license and checksums. If the upstream Core is modified in a future mirror, the modifications must be documented and the corresponding source made available under the applicable GPL terms.
 
 Sulfat-specific files in this repository are licensed under GNU GPL-3.0-only; see the repository-root `LICENSE` file. This is a separate licensing notice for Sulfat's own files. It does not replace, modify or supersede the license of Hiddify Core or any other third-party component.

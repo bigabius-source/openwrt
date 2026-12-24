@@ -1,15 +1,16 @@
 # Introducing Sulfat Router
 
-Sulfat Router is an independent project exploring a lightweight way to manage proxy connectivity directly on OpenWrt. Its source is publicly available; the license for Sulfat-specific files has not yet been declared.
+Sulfat Router is an independent, self-hosted web panel for managing proxy connectivity on OpenWrt. It brings subscription management, server selection, DNS options and split-routing controls together in a lightweight router-focused interface.
 
-It combines a self-hosted web panel with the official Hiddify Core engine. The project is focused on router-friendly subscription management, server selection, DNS settings and split routing without requiring a separate desktop application.
+Sulfat uses the official [Hiddify Core](https://github.com/hiddify/hiddify-core) v6.2.1 as its proxy engine. The Core binary and matching upstream source archive are mirrored by the Sulfat project; the application and panel are developed independently.
 
-**Upstream engine:** [Hiddify Core](https://github.com/hiddify/hiddify-core)  
-**Source code:** https://github.com/bigabius-source/openwrt  
-**Target:** OpenWrt 25.12+ · x86_64
+- **Source code:** https://github.com/bigabius-source/openwrt
+- **Supported target:** OpenWrt 25.12+ · x86_64
+- **Sulfat license:** GNU GPL-3.0-only
+- **Core license:** GNU GPL-3.0
 
-Sulfat is independent and is not affiliated with or endorsed by Hiddify. Hiddify Core remains credited to its original authors and is redistributed under its upstream GPL-3.0 license.
+Sulfat is not an official Hiddify product and is not affiliated with, sponsored by or endorsed by the Hiddify team. Hiddify Core remains the work of its original authors.
 
-This is an early experimental project. Transparent router mode is not yet fully validated on target hardware, so it should not be considered a production-ready LAN-wide VPN gateway.
+The project is experimental. Protocol support is documented conservatively: recognizing a subscription link does not guarantee that every configuration works, and transparent routing still requires broader device and network validation. Do not treat Sulfat as a production-ready, guaranteed LAN-wide VPN gateway.
 
-Feedback, testing reports and contributions are welcome. Please remove subscription URLs, credentials and other secrets before sharing diagnostics.
+Feedback, testing reports and contributions are welcome. Redact subscription URLs, credentials, tokens and private network details before sharing diagnostics.

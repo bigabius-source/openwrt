@@ -8,7 +8,7 @@ Sulfat Router is an active experimental project. The goal is to provide a small,
 |---|---|
 | OpenWrt | 25.12+ |
 | Architecture | x86_64 only |
-| Proxy engine | Hiddify Core v6.1.1 |
+| Proxy engine | Hiddify Core v6.2.1 |
 | Panel and CGI runtime | Downloaded to `/tmp/sulfat-router`; boot service retries through raw GitHub/jsDelivr |
 | Panel authentication | OpenWrt `rpcd` root session, server-side CGI guard, HTTPS-only LAN listener on port 8088 |
 | Subscription catalog | Persistent subscription data is stored under `/etc/sulfat/subscriptions` |
