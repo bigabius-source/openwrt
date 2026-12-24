@@ -198,7 +198,7 @@ jobs:
           node --check www/i18n.js
           grep -Fq 'id="updateSafetyText"' www/index.html
           grep -Fq 'style.css?v=20261224-panel26' www/index.html
-          grep -Fq 'app.js?v=20261224-panel24' www/index.html
+          grep -Fq 'app.js?v=20261224-psiphon4' www/index.html
           grep -Fq 'i18n.js?v=i18n5' www/index.html
           grep -Fq 'The update may take about 5 minutes.' www/i18n.js
           grep -Fq 'href="/favicon.svg?v=20261224"' www/index.html
