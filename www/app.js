@@ -73,7 +73,7 @@ async function refreshConnectionPolicyStatus(){
   connectionPolicy={...connectionPolicy,mode:['auto','manual','round_robin'].includes(saved.mode)?saved.mode:connectionPolicy.mode,outbound:saved.outbound||'',interval:saved.interval||connectionPolicy.interval,failover_active:saved.failover_active===true,active_outbound:saved.active_outbound||''};
   const note=$('connectionFailoverStatus');
   if(note){
-   if(connectionPolicy.mode==='manual'&&connectionPolicy.failover_active)note.textContent='Основной сервер недоступен. Сейчас выбран резервный режим Авто — минимальный пинг ('+(connectionPolicy.active_outbound||'по доступным серверам')+'). После восстановления основного Sulfat вернётся к нему.';
+   if(connectionPolicy.mode==='manual'&&connectionPolicy.failover_active)note.textContent='Основной сервер недоступен. Сейчас работает резервный режим Авто — минимальный пинг. После восстановления основного Sulfat вернётся к нему.';
    else if(connectionPolicy.mode==='manual')note.textContent='Защита включена: при отказе выбранного сервера Sulfat автоматически переключится на минимальный пинг и вернётся к нему после восстановления.';
    else if(connectionPolicy.mode==='auto')note.textContent='Автоматический выбор сервера с минимальным подтверждённым пингом.';
    else note.textContent='Round Robin распределяет новые соединения между доступными серверами.';
