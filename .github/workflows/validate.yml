@@ -19,6 +19,8 @@ jobs:
           sh -n update-panel.sh
           sh -n router-runtime.sh
           sh -n log-cap.sh
+          sh -n connection-watch.sh
+          sh -n tests/connection-watch-smoke.sh
           sh -n www/cgi-bin/status
           sh -n www/cgi-bin/api
           sh -n www/cgi-bin/start
@@ -132,6 +134,11 @@ jobs:
           grep -Fq 'url-test-interval' www/app.js
           grep -Fq 'balancer-strategy' www/app.js
           grep -Fq 'connection-policy' www/cgi-bin/connection-mode
+          grep -Fq 'connection-watch.sh' install.sh
+          grep -Fq 'connection-watch.sh' update-panel.sh
+          grep -Fq 'failover_active' www/cgi-bin/connection-mode
+          grep -Fq 'connection-watch.sh' www/cgi-bin/start
+          grep -Fq 'connection-watch.sh' www/cgi-bin/router-mode
           grep -Fq 'cgi-bin/connection-mode' install.sh
           grep -Fq 'renderSubscriptionItems' www/app.js
           grep -Fq 'data-rule-import' www/index.html
@@ -178,6 +185,8 @@ jobs:
           PY
       - name: Test shared server pool deduplication and deletion safety
         run: sh tests/server-pool-smoke.sh
+      - name: Test manual server health detection and automatic failover
+        run: sh tests/connection-watch-smoke.sh
       - name: Test runtime-only router firewall helpers
         run: sh tests/router-runtime-smoke.sh
       - name: Test protected settings save marker
@@ -187,12 +196,14 @@ jobs:
           node --check www/app.js
           node --check www/i18n.js
           grep -Fq 'id="updateSafetyText"' www/index.html
-          grep -Fq 'style.css?v=20261224-panel24' www/index.html
-          grep -Fq 'app.js?v=20261224-panel22' www/index.html
-          grep -Fq 'i18n.js?v=i18n2' www/index.html
+          grep -Fq 'style.css?v=20261224-panel25' www/index.html
+          grep -Fq 'app.js?v=20261224-panel24' www/index.html
+          grep -Fq 'i18n.js?v=i18n5' www/index.html
           grep -Fq 'Не закрывайте панель и не нажимайте кнопки до завершения обновления.' www/i18n.js
-          grep -Fq "manualSelection?tag===manualSelection" www/app.js
-          grep -Fq 'Ручной режим не переключает сервер автоматически при сбое.' www/index.html
+          grep -Fq "primary=!!manualSelection&&tag===manualSelection" www/app.js
+          grep -Fq 'id="connectionFailoverStatus"' www/index.html
+          grep -Fq 'Вручную + резерв' www/index.html
+          grep -Fq 'failover_active' www/app.js
           grep -Fq 'id="updateRecovery"' www/index.html
           grep -Fq 'updateRecoveryReload' www/app.js
           grep -Fq "if(state.state==='success')" www/app.js

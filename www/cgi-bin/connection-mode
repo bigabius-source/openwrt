@@ -17,7 +17,17 @@ read_policy(){
 }
 if [ "${REQUEST_METHOD:-GET}" = GET ]; then
  read_policy
- printf '{"mode":"%s","outbound":"%s","interval":"%s"}\n' "$MODE" "$(escape_json "$OUTBOUND")" "$INTERVAL"
+ failover_active=false; active_outbound=""
+ if [ "$MODE" = manual ] && [ -s "/etc/sulfat/connection-failover.state" ]; then
+  active="$(sed -n 's/^active=//p' /etc/sulfat/connection-failover.state | head -n 1)"
+  state_manual="$(sed -n 's/^manual_outbound=//p' /etc/sulfat/connection-failover.state | head -n 1)"
+  active_outbound="$(sed -n 's/^active_outbound=//p' /etc/sulfat/connection-failover.state | head -n 1)"
+  core_pid="$(cat "$APP/core.pid" 2>/dev/null || true)"
+  case "$core_pid" in ''|*[!0-9]*) core_pid="";; esac
+  [ "$active" != lowest ] || [ "$state_manual" != "$OUTBOUND" ] || [ -z "$core_pid" ] || ! kill -0 "$core_pid" 2>/dev/null || failover_active=true
+  [ "$failover_active" = true ] || active_outbound=""
+ fi
+ printf '{"mode":"%s","outbound":"%s","interval":"%s","failover_active":%s,"active_outbound":"%s"}\n' "$MODE" "$(escape_json "$OUTBOUND")" "$INTERVAL" "$failover_active" "$(escape_json "$active_outbound")"
  exit 0
 fi
 [ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется GET или POST"}'; exit 0; }
@@ -47,13 +57,19 @@ TMP="$POLICY.tmp.$$"
 } > "$TMP" && mv "$TMP" "$POLICY" || { rm -f "$TMP"; echo '{"error":"Не удалось сохранить настройки на диск"}'; exit 0; }
 chmod 0600 "$POLICY"
 # Apply the chosen built-in Hiddify group to the selector. Manual mode pins a real server.
-case "$MODE" in auto) TARGET=lowest;; round_robin) TARGET=balance;; manual) TARGET="$OUTBOUND";; esac
 APPLIED=false
-if [ -s "$APP/core.pid" ] && kill -0 "$(cat "$APP/core.pid" 2>/dev/null)" 2>/dev/null; then
- JSON="$(printf '{"groupTag":"select","outboundTag":"%s"}' "$(escape_json "$TARGET")")"
- if wget -qO "$APP/connection-mode-result.tmp" -T 8 --header='Content-Type: application/json' --post-data="$JSON" http://127.0.0.1:18088/api/select 2>/dev/null; then
-  if ! grep -q '"error"' "$APP/connection-mode-result.tmp"; then APPLIED=true; fi
+if [ -s "$APP/core.pid" ]; then
+ core_pid="$(cat "$APP/core.pid" 2>/dev/null)"
+ case "$core_pid" in ''|*[!0-9]*) core_pid="";; esac
+ if [ -n "$core_pid" ] && kill -0 "$core_pid" 2>/dev/null; then
+  if [ -x "$APP/connection-watch.sh" ]; then
+   if APP="$APP" sh "$APP/connection-watch.sh" start "$core_pid" force >/dev/null 2>&1; then APPLIED=true; fi
+  else
+   case "$MODE" in auto) TARGET=lowest;; round_robin) TARGET=balance;; manual) TARGET="$OUTBOUND";; esac
+   JSON="$(printf '{"groupTag":"select","outboundTag":"%s"}' "$(escape_json "$TARGET")")"
+   if wget -qO "$APP/connection-mode-result.tmp" -T 8 --header='Content-Type: application/json' --post-data="$JSON" http://127.0.0.1:18088/api/select 2>/dev/null && ! grep -q '"error"' "$APP/connection-mode-result.tmp"; then APPLIED=true; fi
+   rm -f "$APP/connection-mode-result.tmp"
+  fi
  fi
- rm -f "$APP/connection-mode-result.tmp"
 fi
 printf '{"ok":true,"mode":"%s","outbound":"%s","interval":"%s","applied":%s}\n' "$MODE" "$(escape_json "$OUTBOUND")" "$INTERVAL" "$APPLIED"

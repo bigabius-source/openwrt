@@ -30,6 +30,7 @@ cleanup_stage() {
   if [ "$REPLACEMENT_ACTIVE" = 1 ] && [ "$result" -ne 0 ]; then
     say "Новая установка не прошла запуск; возвращаю предыдущие файлы Sulfat…"
     stop_managed "$APP_DIR/router-watchdog.pid" "$APP_DIR/router-runtime.sh"
+    stop_managed "$APP_DIR/connection-watch.pid" "$APP_DIR/connection-watch.sh"
     stop_managed "$APP_DIR/core.pid" "$APP_DIR/hiddify-core"
     stop_managed "$APP_DIR/grpcweb.pid" "$APP_DIR/hiddify-core"
     stop_managed "$APP_DIR/log-cap.pid" "$APP_DIR/log-cap.sh"
@@ -196,7 +197,7 @@ done
 for f in auth-lib.sh auth-guard.sh; do
   download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Текущая установка Sulfat не затронута; повтори запуск после восстановления доступа к GitHub."
 done
-for f in server-pool.sh router-runtime.sh log-cap.sh; do
+for f in server-pool.sh router-runtime.sh log-cap.sh connection-watch.sh; do
   download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Текущая установка Sulfat не затронута."
 done
 say "Проверяю синтаксис всех загруженных shell-скриптов…"
@@ -286,6 +287,7 @@ if [ -d "$APP_DIR" ]; then
   say "Останавливаю предыдущую установку Sulfat после проверки новой версии…"
   old_tun="$(cat "$APP_DIR/router.tun" 2>/dev/null || true)"
   stop_managed "$APP_DIR/router-watchdog.pid" "$APP_DIR/router-runtime.sh"
+  stop_managed "$APP_DIR/connection-watch.pid" "$APP_DIR/connection-watch.sh"
   stop_managed "$APP_DIR/core.pid" "$APP_DIR/hiddify-core"
   stop_managed "$APP_DIR/grpcweb.pid" "$APP_DIR/hiddify-core"
   stop_managed "$APP_DIR/log-cap.pid" "$APP_DIR/log-cap.sh"
@@ -319,7 +321,8 @@ chmod 0600 "$APP_DIR/auth-lib.sh" "$APP_DIR/auth-guard.sh"
 cp "$STAGE_DIR/server-pool.sh" "$APP_DIR/server-pool.sh"
 cp "$STAGE_DIR/router-runtime.sh" "$APP_DIR/router-runtime.sh"
 cp "$STAGE_DIR/log-cap.sh" "$APP_DIR/log-cap.sh"
-chmod 0755 "$APP_DIR/router-runtime.sh" "$APP_DIR/log-cap.sh" "$APP_DIR/server-pool.sh" "$APP_DIR/www/cgi-bin/"*
+cp "$STAGE_DIR/connection-watch.sh" "$APP_DIR/connection-watch.sh"
+chmod 0755 "$APP_DIR/router-runtime.sh" "$APP_DIR/log-cap.sh" "$APP_DIR/server-pool.sh" "$APP_DIR/connection-watch.sh" "$APP_DIR/www/cgi-bin/"*
 say "Собираю общий пул серверов из сохранённых подписок…"
 SULFAT_PERSIST_DIR="$PERSIST_DIR" sh "$APP_DIR/server-pool.sh" >/dev/null 2>&1 || say "Общий пул будет собран при открытии вкладки серверов."
 chmod 0755 "$APP_DIR" "$APP_DIR/www" "$APP_DIR/www/cgi-bin"

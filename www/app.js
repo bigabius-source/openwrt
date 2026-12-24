@@ -15,9 +15,9 @@ function renderServers(data){
   const group=g.tag||g.Tag||'Группа',selected=g.selected||g.Selected||'',manualSelection=connectionPolicy.mode==='manual'?connectionPolicy.outbound:'',items=g.items||g.Items||[];
   const visible=items;
   return '<section class="server-group"><div class="server-group-head"><strong>'+esc(group)+'</strong><div><small>'+visible.length+' серверов</small> <button class="ghost" data-test-group="'+esc(group)+'">Пинг</button></div></div><div class="server-list">'+visible.map(it=>{
-   const tag=it.tag||it.Tag||'',poolItem=poolLookup.get(tag),name=poolItem?.tagDisplay||it.tagDisplay||it.tag_display||tag,delay=it.urlTestDelay??it.url_test_delay??0,active=manualSelection?tag===manualSelection:(selected?tag===selected:!!(it.isSelected||it.is_selected)),sources=(poolItem?.sources||it.sources||[]).join(' · ');
+   const tag=it.tag||it.Tag||'',poolItem=poolLookup.get(tag),name=poolItem?.tagDisplay||it.tagDisplay||it.tag_display||tag,delay=it.urlTestDelay??it.url_test_delay??0,primary=!!manualSelection&&tag===manualSelection,fallbackActive=connectionPolicy.failover_active&&connectionPolicy.active_outbound===tag,active=fallbackActive||(manualSelection?primary:(selected?tag===selected:!!(it.isSelected||it.is_selected))),sources=(poolItem?.sources||it.sources||[]).join(' · ');
    const kind=it.latencyType||'Core URL Test',latency=delay>=65000?'нет ответа':(delay>0?kind+' ≈'+Math.round(delay/2)+' мс (RTT/2)':(kind==='Core URL Test'?'не измерено':'—'));
-   return '<button class="server-option '+(active?'active':'')+'" data-group="'+esc(group)+'" data-outbound="'+esc(tag)+'"><span class="server-name">'+esc(name)+'</span><span class="server-meta">'+(active?'● ':'')+esc(latency)+(sources?' · '+esc(sources):'')+'</span></button>';
+   return '<button class="server-option '+(fallbackActive?'active fallback-active':(primary?'primary':(active?'active':'')))+'" data-group="'+esc(group)+'" data-outbound="'+esc(tag)+'"><span class="server-name">'+esc(name)+'</span><span class="server-meta">'+(fallbackActive?'● Резерв используется · ':primary?'Основной сервер · ':active?'● ':'')+esc(latency)+(sources?' · '+esc(sources):'')+'</span></button>';
   }).join('')+'</div></section>';
  }).join('');
 }
@@ -64,8 +64,26 @@ async function refreshRouterMode(){
   $('routerModeState').textContent=enabled?'Прозрачный режим включён ('+(d.tun||'TUN')+'). Автовосстановление включено.':persistent?'Прозрачный режим временно выключен. Нажми кнопку подключения, чтобы включить его снова.':'Работает режим локального прокси.';
  }catch(e){$('routerModeState').textContent='Не удалось получить состояние прозрачного режима.'}
 }
+async function refreshConnectionPolicyStatus(){
+ try{
+  const response=await fetch('/cgi-bin/connection-mode',{credentials:'same-origin',cache:'no-store'});
+  if(!response.ok)return;
+  const saved=await response.json();
+  const previous=connectionPolicy.failover_active+'|'+connectionPolicy.active_outbound+'|'+connectionPolicy.mode+'|'+connectionPolicy.outbound;
+  connectionPolicy={...connectionPolicy,mode:['auto','manual','round_robin'].includes(saved.mode)?saved.mode:connectionPolicy.mode,outbound:saved.outbound||'',interval:saved.interval||connectionPolicy.interval,failover_active:saved.failover_active===true,active_outbound:saved.active_outbound||''};
+  const note=$('connectionFailoverStatus');
+  if(note){
+   if(connectionPolicy.mode==='manual'&&connectionPolicy.failover_active)note.textContent='Основной сервер недоступен. Сейчас работает резервный режим Авто — минимальный пинг. После восстановления основного Sulfat вернётся к нему.';
+   else if(connectionPolicy.mode==='manual')note.textContent='Защита включена: Sulfat проверяет выбранный сервер раз в минуту, при отказе переключается на минимальный пинг и возвращается после восстановления.';
+   else if(connectionPolicy.mode==='auto')note.textContent='Автоматический выбор сервера с минимальным подтверждённым пингом.';
+   else note.textContent='Round Robin распределяет новые соединения между доступными серверами.';
+  }
+  if(previous!==connectionPolicy.failover_active+'|'+connectionPolicy.active_outbound+'|'+connectionPolicy.mode+'|'+connectionPolicy.outbound&&subscriptionPreviewData)renderServers(subscriptionPreviewData);
+ }catch(error){/* Keep the last known policy state. */}
+}
 async function refresh(){
  // Логи и состояние загружаются независимо: сбой одного CGI не скрывает другое.
+ const policyTask=refreshConnectionPolicyStatus();
  const logTask=(async()=>{
   try{const lr=await fetch('/cgi-bin/log',{credentials:'same-origin',cache:'no-store'});$('logs').textContent=lr.ok?(await lr.text()):'Журнал недоступен (HTTP '+lr.status+').'}
   catch(e){$('logs').textContent='Не удалось загрузить журнал: '+e.message}
@@ -114,7 +132,7 @@ async function refresh(){
  }
  const liveGroups=s?.proxies?.items||s?.proxies?.Items||[];
  if(Array.isArray(liveGroups)&&liveGroups.some(g=>(g.items||g.Items||[]).length))renderServers(s.proxies);
- await Promise.allSettled([logTask,routerTask]);
+ await Promise.allSettled([logTask,routerTask,policyTask]);
 }
 function lines(id){return $(id).value.split(/[\r\n,]+/).map(x=>x.trim()).filter(Boolean)}
 function selectedDns(selectId,customId){return $(selectId).value==='custom'?$(customId).value.trim():$(selectId).value}
@@ -166,12 +184,12 @@ document.addEventListener('click',event=>{
  if($(id)&&!$(id).querySelector('[data-rule-entry]'))renderRuleList(id,[]);
 });
 Object.keys(RULE_LISTS).forEach(id=>renderRuleList(id,[]));
-let connectionPolicy={mode:'auto',outbound:'',interval:'5m'};
+let connectionPolicy={mode:'auto',outbound:'',interval:'5m',failover_active:false,active_outbound:''};
 async function saveConnectionPolicy(patch){
  const next={...connectionPolicy,...patch};
  const response=await fetch('/cgi-bin/connection-mode',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(next),credentials:'same-origin'});
  const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||'Не удалось сохранить режим');
- connectionPolicy=next;
+ connectionPolicy={...next,failover_active:false,active_outbound:next.outbound||''};
  const mode=$('connectionMode');if(mode)mode.value=next.mode;
  const interval=$('pingInterval');if(interval)interval.value=next.interval;
  if(!result.applied&&$('quickConnect').dataset.running==='true')toast('Настройка сохранена; Core ещё не подтвердил её применение. Проверь состояние API.');
@@ -182,7 +200,7 @@ async function restoreConnectionPolicy(){
   const response=await fetch('/cgi-bin/connection-mode',{credentials:'same-origin',cache:'no-store'});
   if(!response.ok)return;
   const saved=await response.json();
-  connectionPolicy={mode:['auto','manual','round_robin'].includes(saved.mode)?saved.mode:'auto',outbound:saved.outbound||'',interval:['1m','3m','5m','10m','15m'].includes(saved.interval)?saved.interval:'5m'};
+  connectionPolicy={mode:['auto','manual','round_robin'].includes(saved.mode)?saved.mode:'auto',outbound:saved.outbound||'',interval:['1m','3m','5m','10m','15m'].includes(saved.interval)?saved.interval:'5m',failover_active:saved.failover_active===true,active_outbound:saved.active_outbound||''};
   $('connectionMode').value=connectionPolicy.mode;
   $('pingInterval').value=connectionPolicy.interval;
   if(subscriptionPreviewData)renderServers(subscriptionPreviewData);
