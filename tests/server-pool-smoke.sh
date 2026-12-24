@@ -54,9 +54,9 @@ APP="$LOCK_APP" SULFAT_PERSIST_DIR="$LOCK_PERSIST" sh "$ROOT/www/cgi-bin/server-
 [ ! -d "$LOCK_APP/pool-refresh.lock.recovery" ]
 
 # A live owner's lock must not be removed or replaced by another request.
-printf '%s %s\n' "$" "live-owner-token" > "$LOCK_APP/pool-refresh.lock"
+printf '%s %s\n' "$$" "live-owner-token" > "$LOCK_APP/pool-refresh.lock"
 APP="$LOCK_APP" SULFAT_PERSIST_DIR="$LOCK_PERSIST" sh "$ROOT/www/cgi-bin/server-pool" > "$TMP/live-lock-response.txt"
-[ "$(cat "$LOCK_APP/pool-refresh.lock")" = "$ live-owner-token" ]
+[ "$(cat "$LOCK_APP/pool-refresh.lock")" = "$$ live-owner-token" ]
 rm -f "$LOCK_APP/pool-refresh.lock"
 
 # A dead PID may be reclaimed under the serialized recovery guard.
