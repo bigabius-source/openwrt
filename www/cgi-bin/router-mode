@@ -101,7 +101,7 @@ if jq -e '.["sulfat-psiphon-mode"]=="standalone"' "$APP/settings.json" >/dev/nul
   if [ -n "$region" ]; then
     jq -n --arg region "$region" '{outbounds:[{type:"psiphon",tag:"Psiphon",egress_region:$region}],endpoints:[]}' > "$APP/psiphon-standalone-input.json"
   else
-    printf '%s\\n' '{"outbounds":[{"type":"psiphon","tag":"Psiphon"}],"endpoints":[]}' > "$APP/psiphon-standalone-input.json"
+    printf '%s\n' '{"outbounds":[{"type":"psiphon","tag":"Psiphon"}],"endpoints":[]}' > "$APP/psiphon-standalone-input.json"
   fi
 else
   [ -s "$APP/subscription.txt" ] || { json_error "Сначала добавь подписку или выбери самостоятельный Psiphon."; exit 0; }
