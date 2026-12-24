@@ -41,4 +41,36 @@ date +%s > "$PERSIST/catalog/bbbbbbbbbbbbbbbb/time.txt"
 APP="$APP" SULFAT_PERSIST_DIR="$PERSIST" sh "$ROOT/www/cgi-bin/server-pool" > "$TMP/pool-response.txt"
 grep -Fq 'Profile-Update-Interval: 8' "$TMP/pool-response.txt"
 sed '1,4d' "$TMP/pool-response.txt" | jq -e '.outbounds|length==2' >/dev/null
+# Refresh-lock regression checks: live owners are preserved and dead owners are reclaimed.
+LOCK_APP="$TMP/lock-app"
+LOCK_PERSIST="$TMP/lock-persist"
+mkdir -p "$LOCK_APP" "$LOCK_PERSIST/catalog"
+cp "$ROOT/server-pool.sh" "$LOCK_APP/server-pool.sh"
+chmod 0755 "$LOCK_APP/server-pool.sh"
+
+# A normal refresh must publish and then release its own atomic lock.
+APP="$LOCK_APP" SULFAT_PERSIST_DIR="$LOCK_PERSIST" sh "$ROOT/www/cgi-bin/server-pool" > "$TMP/empty-pool-response.txt"
+[ ! -e "$LOCK_APP/pool-refresh.lock" ]
+[ ! -d "$LOCK_APP/pool-refresh.lock.recovery" ]
+
+# A live owner's lock must not be removed or replaced by another request.
+printf '%s %s\n' "$" "live-owner-token" > "$LOCK_APP/pool-refresh.lock"
+APP="$LOCK_APP" SULFAT_PERSIST_DIR="$LOCK_PERSIST" sh "$ROOT/www/cgi-bin/server-pool" > "$TMP/live-lock-response.txt"
+[ "$(cat "$LOCK_APP/pool-refresh.lock")" = "$ live-owner-token" ]
+rm -f "$LOCK_APP/pool-refresh.lock"
+
+# A dead PID may be reclaimed under the serialized recovery guard.
+printf '%s %s\n' "99999999" "stale-owner-token" > "$LOCK_APP/pool-refresh.lock"
+APP="$LOCK_APP" SULFAT_PERSIST_DIR="$LOCK_PERSIST" sh "$ROOT/www/cgi-bin/server-pool" > "$TMP/stale-lock-response.txt"
+[ ! -e "$LOCK_APP/pool-refresh.lock" ]
+[ ! -d "$LOCK_APP/pool-refresh.lock.recovery" ]
+
+# Legacy directory locks and ownerless/ambiguous locks fail closed.
+mkdir "$LOCK_APP/pool-refresh.lock"
+printf '%s\n' '
+ > "$LOCK_APP/pool-refresh.lock/pid"
+APP="$LOCK_APP" SULFAT_PERSIST_DIR="$LOCK_PERSIST" sh "$ROOT/www/cgi-bin/server-pool" > "$TMP/legacy-lock-response.txt"
+[ -d "$LOCK_APP/pool-refresh.lock" ]
+rm -rf "$LOCK_APP/pool-refresh.lock"
+
 echo "Shared pool deduplication, source-safe deletion and 8-hour refresh endpoint passed."
