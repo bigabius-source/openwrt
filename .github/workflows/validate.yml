@@ -46,6 +46,9 @@ jobs:
           ! grep -q 'sleep 20' www/cgi-bin/start
           ! grep -q 'AUTH_USER=sulfat' install.sh
           grep -q 'router-mode.enabled' install.sh
+          grep -Fq 'REPO_BRANCH="${SULFAT_REPO_BRANCH:-main}"' install.sh
+          grep -Fq 'SULFAT_REPO_BRANCH=__SULFAT_REPO_BRANCH__ sh /tmp/sulfat-router-install.sh' install.sh
+          grep -Fq 'repo-branch' www/cgi-bin/system-update
           grep -Fq 'CORE_URL_PRIMARY=' install.sh
           grep -Fq 'CORE_URL_FALLBACK=' install.sh
           grep -Fq 'REPO_CDN=' install.sh
