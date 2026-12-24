@@ -10,7 +10,7 @@ CORE_URL_PRIMARY="https://api.github.com/repos/bigabius-source/openwrt/releases/
 CORE_URL_FALLBACK=""
 CORE_SHA256="51ebaf9f7bd3b7dbaf67f23fb4f027228f8ea25d6a8d230efbb09d21ea25f7fb"
 REPO_BRANCH="${SULFAT_REPO_BRANCH:-main}"
-case "$REPO_BRANCH" in ""|*[!A-Za-z0-9._/-]*) die "Некорректное имя ветки репозитория." ;; esac
+case "$REPO_BRANCH" in ""|*[!A-Za-z0-9._/-]*) echo "Некорректное имя ветки репозитория." >&2; exit 1 ;; esac
 REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/$REPO_BRANCH"
 REPO_CDN="https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@$REPO_BRANCH"
 STAGE_DIR="/tmp/.sulfat-router-stage.$$"
