@@ -63,18 +63,38 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          from pathlib import Path
           s=Path('install.sh').read_text()
-          stage=s.index('say "Загружаю Hiddify Core')
-          stop=s.index('Останавливаю предыдущую установку Sulfat')
-          remove=s.index('rm -rf "$APP_DIR"', stop)
+          stage=s.index('say "Загружаю манифест зеркала Hiddify Core Sulfat')
+          verify=s.index('CORE_ACTUAL_SHA256="$(sha256sum "$STAGE_DIR/core.tar.gz"')
+          persist=s.index('mkdir -p "$PERSIST_DIR"')
           cert=s.index('PANEL_CERT="$PERSIST_DIR/panel.crt"')
-          assert cert < stop < remove < stage
-          assert 'for f in subscription-source.txt subscription-cache.txt' in s
+          stop=s.index('Останавливаю предыдущую установку Sulfat после проверки новой версии')
+          backup=s.index('mv "$APP_DIR" "$BACKUP_DIR"', stop)
+          rollback=s.index('mv "$BACKUP_DIR" "$APP_DIR"')
+          assert stage < verify < persist < cert < stop < backup, 'Payload verification and persistent migration must precede replacement'
+          syntax=s.index('say "Проверяю синтаксис всех загруженных shell-скриптов')
+          api=s.index('Локальный Core API не запустился')
+          default_mode=s.index('Постоянный прозрачный режим включён по умолчанию')
+          assert verify < syntax < persist, 'Every downloaded shell script must pass syntax checks before persistent writes'
+          assert api < default_mode, 'Default routing marker must be written only after the new Core API is healthy'
+          assert 'Предыдущая HTTPS-панель снова запущена' in s
+          assert 'BACKUP_DIR' in s and 'mv "$BACKUP_DIR" "$APP_DIR"' in s
+
+          assert rollback < stop, 'Rollback handler must be installed before replacement'
+          assert '[ "$CORE_MIRROR_VERSION" = "$CORE_VERSION" ]' in s
+          assert '[ "$CORE_MIRROR_SHA256" = "$CORE_SHA256" ]' in s
+          assert 'tar -tzf "$STAGE_DIR/core.tar.gz"' in s
+          assert 'CORE_VERSION_OUTPUT="$("$STAGE_DIR/hiddify-core" version 2>&1)"' in s
+          assert 'sh -n "$script" || die' in s
           assert '[ -s "$PERSIST_DIR/$f" ] || cp "$APP_DIR/$f" "$PERSIST_DIR/$f"' in s
           assert 'mv "$CORE_BIN" "$STAGE_DIR/hiddify-core"' in s
           assert 'mv "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"' in s
           assert 'cp "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"' not in s
-          print('Low-memory installer ordering verified.')
+          assert 'if [ "$REPLACEMENT_ACTIVE" = 1 ] && [ "$result" -ne 0 ]; then' in s
+          assert '"$APP_DIR/hiddify-core" grpcweb --listen 127.0.0.1:18088 --workdir "$APP_DIR/work"' in s
+          assert '"$APP_DIR/hiddify-core" grpcweb --connect --grpc 127.0.0.1:17078' not in s
+          print('Installer preflight, payload integrity, rollback ordering and low-memory staging verified.')
           PY
       - name: Run existing router and panel smoke tests
         run: |

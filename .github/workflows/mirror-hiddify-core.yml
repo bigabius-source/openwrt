@@ -2,7 +2,7 @@ name: Mirror Hiddify Core
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/core-mirror-staging-main]
     paths:
       - '.github/workflows/mirror-hiddify-core.yml'
       - 'licenses/THIRD-PARTY-NOTICES.md'
@@ -21,12 +21,33 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          gh release download v6.1.1 --repo hiddify/hiddify-core --pattern 'hiddify-core-linux-amd64-musl.tar.gz' --dir dist
-          curl -fL --retry 3 'https://raw.githubusercontent.com/hiddify/hiddify-core/v6.1.1/LICENSE.md' -o dist/LICENSE-HIDDIFY-CORE-GPL-3.0.txt
-          curl -fL --retry 3 'https://github.com/hiddify/hiddify-core/archive/refs/tags/v6.1.1.tar.gz' -o dist/hiddify-core-v6.1.1-source.tar.gz
+          # Reuse the binary, license and source already mirrored in Sulfat.
+          # This publishing workflow no longer needs the upstream Hiddify repository.
+          gh release download hiddify-core-v6.1.1 --repo "$GITHUB_REPOSITORY" --dir dist
+          test -s dist/hiddify-core-linux-amd64-musl.tar.gz
+          test -s dist/LICENSE-HIDDIFY-CORE-GPL-3.0.txt
+          test -s dist/hiddify-core-v6.1.1-source.tar.gz
           cd dist
           sha256sum hiddify-core-linux-amd64-musl.tar.gz > SHA256SUMS
           cat SHA256SUMS
+      - name: Publish CDN-friendly split mirror branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p core-publish/core
+          split -b 8m -d -a 3 dist/hiddify-core-linux-amd64-musl.tar.gz core-publish/core/part-
+          part_count="$(find core-publish/core -maxdepth 1 -type f -name 'part-*' | wc -l | tr -d ' ')"
+          core_sha="$(sha256sum dist/hiddify-core-linux-amd64-musl.tar.gz | awk '{print $1}')"
+          printf 'version=v6.1.1\nparts=%s\nsha256=%s\n' "$part_count" "$core_sha" > core-publish/core/manifest
+          cd core-publish
+          git init -b core-mirror-v6.1.1
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add core
+          git commit -m "Publish split Hiddify Core v6.1.1 mirror"
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --force origin HEAD:refs/heads/core-mirror-v6.1.1
       - name: Publish mirror release in this repository
         uses: softprops/action-gh-release@v2
         with:
