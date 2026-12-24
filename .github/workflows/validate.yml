@@ -48,16 +48,23 @@ jobs:
           grep -Fq 'CORE_URL_FALLBACK=' install.sh
           grep -Fq 'REPO_CDN=' install.sh
           grep -Fq 'download_repo_file()' install.sh
+          for f in connection-mode start stop router-mode save-subscription; do
+            grep -Fq 'https://${HTTP_HOST:-}' "www/cgi-bin/$f"
+          done
           ! grep -E 'wget .* -[tT]([[:space:]]|$)' install.sh
           python3 - <<'PY'
           from pathlib import Path
           s=Path('install.sh').read_text()
-          stage=s.index('Stage and validate every required download')
+          stage=s.index('say "Загружаю Hiddify Core')
           stop=s.index('Останавливаю предыдущую установку Sulfat')
           remove=s.index('rm -rf "$APP_DIR"', stop)
-          assert stage < stop < remove, 'Downloads must be staged before stopping/removing the active runtime'
-          assert 'Текущая установка не изменена' in s[stage:stop]
-          print('Installer staging order and non-destructive download failures verified.')
+          cert=s.index('PANEL_CERT="$PERSIST_DIR/panel.crt"')
+          assert cert < stop < remove < stage, 'Old runtime must be removed before replacement downloads'
+          assert '[ -s "$PERSIST_DIR/$f" ] || cp "$APP_DIR/$f" "$PERSIST_DIR/$f"' in s
+          assert 'mv "$CORE_BIN" "$STAGE_DIR/hiddify-core"' in s
+          assert 'mv "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"' in s
+          assert 'cp "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"' not in s
+          print('Clean update order and tmpfs duplicate avoidance verified.')
           PY
           awk '/^cat > \/etc\/init.d\/sulfat-router <<.SULFAT_INIT.$/ {copy=1; next} copy && /^SULFAT_INIT$/ {exit} copy {print}' install.sh > /tmp/sulfat-init
           test -s /tmp/sulfat-init

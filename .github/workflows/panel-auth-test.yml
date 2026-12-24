@@ -1,8 +1,10 @@
 name: Sulfat panel authentication test
 
 on:
+  pull_request:
+    branches: [main]
   push:
-    branches: [main, merge/panel-auth-main, test/panel-auth, test/panel-auth-ui-ping]
+    branches: [main, merge/panel-auth-main, test/panel-auth, test/panel-auth-ui-ping, fix/panel-https-origin-low-memory-update]
   workflow_dispatch:
 
 jobs:
@@ -53,18 +55,25 @@ jobs:
           grep -Fq 'authLanguageSelect' www/i18n.js
           grep -Fq 'Object.assign(dict.fa' www/i18n.js
           grep -Fq 'Object.assign(dict.zh' www/i18n.js
+          for f in connection-mode start stop router-mode save-subscription; do
+            grep -Fq 'https://${HTTP_HOST:-}' "www/cgi-bin/$f"
+          done
       - name: Check installer stages before replacing the running panel
         run: |
           python3 - <<'PY'
           from pathlib import Path
           s=Path('install.sh').read_text()
-          stage=s.index('Stage and validate every required download')
+          stage=s.index('say "Загружаю Hiddify Core')
           stop=s.index('Останавливаю предыдущую установку Sulfat')
           remove=s.index('rm -rf "$APP_DIR"', stop)
           cert=s.index('PANEL_CERT="$PERSIST_DIR/panel.crt"')
-          assert cert < stage < stop < remove
-          assert 'Текущая установка не изменена' in s[stage:stop]
-          print('Installer ordering verified.')
+          assert cert < stop < remove < stage
+          assert 'for f in subscription-source.txt subscription-cache.txt' in s
+          assert '[ -s "$PERSIST_DIR/$f" ] || cp "$APP_DIR/$f" "$PERSIST_DIR/$f"' in s
+          assert 'mv "$CORE_BIN" "$STAGE_DIR/hiddify-core"' in s
+          assert 'mv "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"' in s
+          assert 'cp "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"' not in s
+          print('Low-memory installer ordering verified.')
           PY
       - name: Run existing router and panel smoke tests
         run: |

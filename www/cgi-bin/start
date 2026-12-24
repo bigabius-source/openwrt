@@ -16,7 +16,7 @@ body="$(dd bs=1 count="$len" 2>/dev/null)"
 case "$body" in action=1\&subscription=*\&settings=*) encoded="${body#action=1\&subscription=}"; encoded="${encoded%%&settings=*}"; encoded_settings="${body#*&settings=}";; subscription=*settings=*) [ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Нет маркера защищённого действия"}'; exit 0; }; encoded="${body#subscription=}"; encoded="${encoded%%&settings=*}"; encoded_settings="${body#*&settings=}";;
   *) echo '{"error":"Ожидались поля action, subscription и settings"}'; exit 0;;
 esac
-[ -n "${HTTP_ORIGIN:-}" ] && [ "$HTTP_ORIGIN" = "http://${HTTP_HOST:-}" ] || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }
+case "${HTTP_ORIGIN:-}" in "http://${HTTP_HOST:-}"|"https://${HTTP_HOST:-}") ;; *) echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0;; esac
 # Base64 uses only three characters that encodeURIComponent escapes.
 urldecode() {
   printf '%s' "$1" | awk '

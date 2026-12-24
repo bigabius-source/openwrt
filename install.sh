@@ -140,10 +140,12 @@ if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ "$catalog_has_entries" -eq
   chmod 0700 "$PERSIST_DIR/catalog" "$PERSIST_DIR/catalog/$legacy_id"
   chmod 0600 "$PERSIST_DIR/catalog/$legacy_id"/*
 fi
-# One-time migration from the previous runtime-only installation.
-if [ -d "$APP_DIR" ] && { [ -s "$APP_DIR/subscription-source.txt" ] || [ -s "$APP_DIR/subscription.txt" ]; } && [ ! -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -s "$PERSIST_DIR/subscription.txt" ]; then
+# Migrate every missing persistent profile file from the previous runtime before removing /tmp.
+# /etc/sulfat/subscriptions is the source of truth; never overwrite newer persistent data.
+if [ -d "$APP_DIR" ]; then
   for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt subscription.txt settings.json subscription-parsed.json; do
-    [ ! -s "$APP_DIR/$f" ] || cp "$APP_DIR/$f" "$PERSIST_DIR/$f"
+    [ -s "$APP_DIR/$f" ] || continue
+    [ -s "$PERSIST_DIR/$f" ] || cp "$APP_DIR/$f" "$PERSIST_DIR/$f"
   done
   for stored in "$PERSIST_DIR"/*; do [ ! -f "$stored" ] || chmod 0600 "$stored"; done
 fi
@@ -168,47 +170,6 @@ if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -s /etc/sulfat/router-mo
   chmod 0600 /etc/sulfat/router-mode.enabled
   say "Постоянный прозрачный режим включён по умолчанию; отключение через панель сохранит выбор."
 fi
-# Stage and validate every required download BEFORE stopping or removing a working installation.
-# Use the tested Sulfat-owned Release asset through GitHub API; uclient-fetch follows its redirect.
-say "Загружаю Hiddify Core из зеркала Sulfat через GitHub API…"
-mkdir -p "$STAGE_DIR/core" "$STAGE_DIR/www/cgi-bin"
-if ! wget -q --header="Accept: application/octet-stream" -O "$STAGE_DIR/core.tar.gz" "$CORE_URL_PRIMARY" || [ ! -s "$STAGE_DIR/core.tar.gz" ]; then
-  rm -f "$STAGE_DIR/core.tar.gz"
-fi
-[ -s "$STAGE_DIR/core.tar.gz" ] || die "Не удалось скачать Hiddify Core из зеркала Sulfat через GitHub API. Текущая установка не изменена."
-CORE_ACTUAL_SHA256="$(sha256sum "$STAGE_DIR/core.tar.gz" | awk '{print $1}')"
-[ "$CORE_ACTUAL_SHA256" = "$CORE_SHA256" ] || die "SHA-256 Core не совпадает. Текущая установка не изменена."
-tar -tzf "$STAGE_DIR/core.tar.gz" >/dev/null 2>&1 || die "Архив Core повреждён. Текущая установка не изменена."
-tar -xzf "$STAGE_DIR/core.tar.gz" -C "$STAGE_DIR/core"
-CORE_BIN="$(find "$STAGE_DIR/core" -type f -name hiddify-core | head -n 1)"
-[ -n "$CORE_BIN" ] || die "В архиве Core не найден hiddify-core. Текущая установка не изменена."
-cp "$CORE_BIN" "$STAGE_DIR/hiddify-core"; chmod 0755 "$STAGE_DIR/hiddify-core"
-rm -rf "$STAGE_DIR/core" "$STAGE_DIR/core.tar.gz"
-say "Загружаю и проверяю файлы панели до остановки текущей установки…"
-download_repo_file "licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$STAGE_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" || die "Не удалось загрузить лицензию Core с обоих адресов. Текущая установка не изменена."
-for f in index.html style.css app.js auth.js diagnostics.js i18n.js i18n.css; do
-  download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Текущая установка не изменена."
-done
-for f in cgi-bin/language cgi-bin/auth-status cgi-bin/auth-login cgi-bin/auth-logout cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool cgi-bin/refresh-subscription; do
-  download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Текущая установка не изменена."
-done
-for f in auth-lib.sh auth-guard.sh; do
-  download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Текущая установка не изменена."
-done
-for f in server-pool.sh router-runtime.sh log-cap.sh; do
-  download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Текущая установка не изменена."
-done
-# Preserve only the user's subscription source and validated profile cache
-# across the clean runtime reset. Everything else in the old app directory is removed.
-PRESERVE_DIR="/tmp/.sulfat-reinstall-preserve"
-# Keep a previous preservation snapshot if an earlier install attempt failed.
-mkdir -p "$PRESERVE_DIR"
-chmod 0700 "$PRESERVE_DIR"
-if [ -d "$APP_DIR" ]; then
-  for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
-    [ ! -s "$APP_DIR/$f" ] || cp "$APP_DIR/$f" "$PRESERVE_DIR/$f"
-  done
-fi
 # A reinstall is a full runtime reset. Stop only Sulfat-owned processes and
 # remove only the temporary application directory; never touch UCI/network config.
 if [ -d "$APP_DIR" ]; then
@@ -227,17 +188,44 @@ if [ -d "$APP_DIR" ]; then
   stop_matching "$APP_DIR/www"
   rm -rf "$APP_DIR"
 fi
+# Release the old runtime from tmpfs before downloading the replacement. Persistent data stays in /etc/sulfat.
+# The old runtime has already been stopped and removed. Download into the freed tmpfs space.
+# Use the tested Sulfat-owned Release asset through GitHub API; uclient-fetch follows its redirect.
+say "Загружаю Hiddify Core из зеркала Sulfat через GitHub API…"
+mkdir -p "$STAGE_DIR/core" "$STAGE_DIR/www/cgi-bin"
+if ! wget -q --header="Accept: application/octet-stream" -O "$STAGE_DIR/core.tar.gz" "$CORE_URL_PRIMARY" || [ ! -s "$STAGE_DIR/core.tar.gz" ]; then
+  rm -f "$STAGE_DIR/core.tar.gz"
+fi
+[ -s "$STAGE_DIR/core.tar.gz" ] || die "Не удалось скачать Hiddify Core из зеркала Sulfat через GitHub API. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
+CORE_ACTUAL_SHA256="$(sha256sum "$STAGE_DIR/core.tar.gz" | awk '{print $1}')"
+[ "$CORE_ACTUAL_SHA256" = "$CORE_SHA256" ] || die "SHA-256 Core не совпадает. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
+tar -tzf "$STAGE_DIR/core.tar.gz" >/dev/null 2>&1 || die "Архив Core повреждён. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
+tar -xzf "$STAGE_DIR/core.tar.gz" -C "$STAGE_DIR/core"
+CORE_BIN="$(find "$STAGE_DIR/core" -type f -name hiddify-core | head -n 1)"
+[ -n "$CORE_BIN" ] || die "В архиве Core не найден hiddify-core. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
+mv "$CORE_BIN" "$STAGE_DIR/hiddify-core"; chmod 0755 "$STAGE_DIR/hiddify-core"
+rm -rf "$STAGE_DIR/core" "$STAGE_DIR/core.tar.gz"
+say "Загружаю и проверяю файлы панели…"
+download_repo_file "licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$STAGE_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" || die "Не удалось загрузить лицензию Core с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
+for f in index.html style.css app.js auth.js diagnostics.js i18n.js i18n.css; do
+  download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
+done
+for f in cgi-bin/language cgi-bin/auth-status cgi-bin/auth-login cgi-bin/auth-logout cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool cgi-bin/refresh-subscription; do
+  download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
+done
+for f in auth-lib.sh auth-guard.sh; do
+  download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
+done
+for f in server-pool.sh router-runtime.sh log-cap.sh; do
+  download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Старая временная установка уже удалена; повтори запуск установщика после восстановления доступа к GitHub."
+done
 say "Подготавливаю проверенный runtime в /tmp…"
 mkdir -p "$APP_DIR/www/cgi-bin" "$APP_DIR/work" "$APP_DIR/data"; cd "$APP_DIR"
-cp "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"
+mv "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"
 cp "$STAGE_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$APP_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt"
 
 mkdir -p "$APP_DIR/work" "$APP_DIR/data"
-for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
-  [ ! -s "$PRESERVE_DIR/$f" ] || cp "$PRESERVE_DIR/$f" "$APP_DIR/$f"
-done
 chmod 0600 "$APP_DIR"/subscription* "$APP_DIR/settings.json" 2>/dev/null || true
-rm -rf "$PRESERVE_DIR"
 if [ -s "$APP_DIR/subscription-source.txt" ]; then
   say "Ссылка подписки и проверенный кэш восстановлены после чистой установки."
 fi
