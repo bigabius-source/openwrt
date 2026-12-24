@@ -136,7 +136,7 @@ textarea::placeholder,input::placeholder{color:#667286}
 .server-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
 .server-option{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:11px 12px;border:1px solid #2b3547;border-radius:9px;background:#171f2c;color:#e0e6f1;text-align:left}
 .server-option:hover{border-color:#9e88f2}
-.server-option.active{border-color:#4b9e7e;background:#15271f}
+.server-option.active{border-color:#4b9e7e;background:#15271f}.server-option.primary{border-color:#9b88e8;border-style:dashed;background:#1d1a2c}.server-option.primary .server-meta{color:#c3b4ff}.server-option.fallback-active{border-color:#4b9e7e;background:#15271f;box-shadow:0 0 0 1px #4b9e7e55}
 .server-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
 .server-meta{flex:none;color:#9ba7ba;font-size:10px;white-space:nowrap}
 .server-option.active .server-meta{color:var(--green)}
