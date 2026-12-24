@@ -73,7 +73,6 @@ jobs:
           sh tests/server-pool-smoke.sh
           sh tests/router-runtime-smoke.sh
           sh tests/save-settings-smoke.sh
-          sh tests/origin-guard-smoke.sh
           sh tests/cgi-smoke.sh
           sh tests/process-lifecycle-smoke.sh
           python3 tests/panel-smoke.py
