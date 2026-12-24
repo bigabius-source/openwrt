@@ -68,8 +68,9 @@ jobs:
            cert=s.index('PANEL_CERT="$PERSIST_DIR/panel.crt"')
            stop=s.index('Останавливаю предыдущую установку Sulfat после проверки новой версии')
            backup=s.index('mv "$APP_DIR" "$BACKUP_DIR"', stop)
-           rollback=s.index('mv "$BACKUP_DIR" "$APP_DIR"', stop)
-           assert stage < verify < persist < cert < stop < backup < rollback, 'Payload verification and persistent migration must precede replacement'
+           rollback=s.index('mv "$BACKUP_DIR" "$APP_DIR"')
+           assert stage < verify < persist < cert < stop < backup, 'Payload verification and persistent migration must precede replacement'
+          assert rollback < stop, 'Rollback handler must be installed before replacement'
            assert '[ "$CORE_MIRROR_VERSION" = "$CORE_VERSION" ]' in s
            assert '[ "$CORE_MIRROR_SHA256" = "$CORE_SHA256" ]' in s
            assert 'tar -tzf "$STAGE_DIR/core.tar.gz"' in s
