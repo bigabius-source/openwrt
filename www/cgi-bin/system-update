@@ -17,5 +17,5 @@ wget -q -T 45 -O /etc/sulfat/update-runner.sh "$BASE/update-runner.sh" || { rm -
 chmod 0700 /tmp/sulfat-router-update.sh /etc/sulfat/update-runner.sh
 rm -f /etc/sulfat/update.exit /etc/sulfat/update.exit.tmp /etc/sulfat/update.state.tmp
 printf 'running\n' > /etc/sulfat/update.state
-nohup sh /etc/sulfat/update-runner.sh "$REPO_BRANCH" </dev/null >/dev/null 2>&1 &
+start-stop-daemon -S -b -x /etc/sulfat/update-runner.sh -- "$REPO_BRANCH" || { printf 'error\n' > /etc/sulfat/update.state; echo '{"error":"Не удалось запустить диспетчер обновления."}'; exit 0; }
 echo '{"ok":true,"started":true,"message":"Обновление запущено."}'
