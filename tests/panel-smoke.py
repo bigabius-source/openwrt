@@ -48,12 +48,7 @@ assert "settings['chain-status']==='unblocker'&&unblocker.mode==='psiphon'" in j
 assert "Psiphon включён, но Core не создал Psiphon outbound" in (root / "www/cgi-bin/start").read_text(encoding="utf-8"), "Start must validate Psiphon outbound before replacing a live Core"
 assert 'option value="standalone"' in html and "settings['sulfat-psiphon-mode']=psiphonMode" in js, "Standalone Psiphon mode must be available without a subscription"
 assert "router-mode?action=enable" in js, "Standalone Psiphon must activate the shared transparent router handler"
-assert (root / "www/cgi-bin/start-psiphon").exists(), "Standalone Psiphon CGI must exist"
-psiphon_start = (root / "www/cgi-bin/start-psiphon").read_text(encoding="utf-8")
-assert 'router_active=0' in psiphon_start and 'router-runtime.sh"*watch*' in psiphon_start, "Standalone Psiphon must verify live transparent-mode processes instead of trusting a stale marker"
-assert '[ ! -s "$APP/router.mode" ] ||' not in psiphon_start, "A stale router.mode marker must not block standalone Psiphon"
-assert '[ "$body" = "action=1" ]' in psiphon_start and 'HTTP_X_SULFAT_ACTION' in psiphon_start, "Standalone Psiphon must accept the protected-action marker from header or POST body"
-assert 'CONTENT_LENGTH:-0' in psiphon_start and '-le 4096' in psiphon_start, "Standalone Psiphon action body must be size-limited"
+assert not (root / "www/cgi-bin/start-psiphon").exists(), "Obsolete local-only Psiphon CGI must not ship in production"
 print("Panel management, DNS, subscription, failover and Psiphon UI smoke checks passed.")
 
 assert 'PSIPHON_STANDALONE=0' in (root / "www/cgi-bin/router-mode").read_text(encoding="utf-8"), "Router mode must detect standalone Psiphon without requiring a subscription"
