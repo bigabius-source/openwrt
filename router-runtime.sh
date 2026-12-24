@@ -2,6 +2,7 @@
 # Runtime-only helpers for Hiddify Core router mode.
 APP="${APP:-/tmp/sulfat-router}"
 LOG="$APP/router-mode.log"
+OWNED_DIR="$APP/router-network-owned"
 
 log_router() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo router)" "$*" >> "$LOG"; }
 
@@ -29,6 +30,7 @@ prepare_router_path() {
 
 
 check_route_collisions() {
+  if [ -e "$OWNED_DIR" ]; then log_router "previous ownership manifest exists; refusing preflight"; return 1; fi
   for family in 4 6; do
     rules="$(ip -"$family" rule show 2>/dev/null || true)"
     if printf '%s\n' "$rules" | awk -F: '$1+0 >= 9000 && $1+0 <= 9010 {found=1} END {exit !found}'; then
@@ -48,18 +50,100 @@ check_route_collisions() {
   return 0
 }
 
-cleanup_core_network() {
-  # Hiddify Core v6.1.1 pins sing-tun defaults: route table 2022,
-  # rule priorities 9000-9010, and auto-redirect fallback priority 32768.
-  nft delete table inet sing-box >/dev/null 2>&1 || true
+ snapshot_core_network() {
+  core_pid="$1"
+  tun="$2"
+  case "$core_pid" in ''|*[!0-9]*) return 1;; esac
+  case "$tun" in ''|*[!A-Za-z0-9_.-]*) return 1;; esac
+  [ ! -e "$OWNED_DIR" ] || return 1
+  tmp="$APP/.router-network-owned.$$"
+  [ ! -e "$tmp" ] || return 1
+  mkdir "$tmp" || return 1
+  printf '%s\n' "$core_pid" > "$tmp/core.pid"
+  printf '%s\n' "$tun" > "$tmp/tun"
+  token_file="$(mktemp "$APP/.router-owner.XXXXXX" 2>/dev/null || true)"
+  [ -n "$token_file" ] || { rm -rf "$tmp"; return 1; }
+  token="\${token_file##*/}"
+  rm -f "$token_file"
+  printf '%s\n' "$token" > "$tmp/token"
+  if nft list table inet sing-box >/dev/null 2>&1; then
+    nft -a list table inet sing-box 2>/dev/null | sed -E 's/counter packets [0-9]+ bytes [0-9]+/counter/g' > "$tmp/nft.table" || { rm -rf "$tmp"; return 1; }
+    printf '1\n' > "$tmp/nft.present"
+  else
+    : > "$tmp/nft.table"
+    printf '0\n' > "$tmp/nft.present"
+  fi
   for family in 4 6; do
-    for priority in 9000 9001 9002 9003 9004 9005 9006 9007 9008 9009 9010; do
-      ip -"$family" rule del priority "$priority" >/dev/null 2>&1 || true
-    done
-    ip -"$family" rule del priority 32768 table 2022 >/dev/null 2>&1 || true
-    ip -"$family" route flush table 2022 >/dev/null 2>&1 || true
+    ip "-$family" rule show > "$tmp/ip$family.rules.all" 2>/dev/null || { rm -rf "$tmp"; return 1; }
+    awk -F: '($1+0 >= 9000 && $1+0 <= 9010) || ($1+0 == 32768 && /lookup 2022/)' "$tmp/ip$family.rules.all" > "$tmp/ip$family.rules"
+    ip "-$family" route show table 2022 > "$tmp/ip$family.routes" 2>/dev/null || { rm -rf "$tmp"; return 1; }
+    rm -f "$tmp/ip$family.rules.all"
   done
-  log_router "removed residual Core nftables and policy-routing state"
+  chmod 0700 "$tmp"
+  chmod 0600 "$tmp"/*
+  mv "$tmp" "$OWNED_DIR" || { rm -rf "$tmp"; return 1; }
+  log_router "captured network ownership snapshot for Core pid $core_pid and TUN $tun"
+}
+
+cleanup_core_network() {
+  [ -d "$OWNED_DIR" ] || { log_router "no ownership manifest; preserving Core network objects"; return 0; }
+  tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
+  owned_tun="$(cat "$OWNED_DIR/tun" 2>/dev/null || true)"
+  if [ -z "$owned_tun" ] || [ "$tun" != "$owned_tun" ]; then
+    log_router "ownership manifest TUN mismatch; preserving network objects"
+    return 1
+  fi
+
+  if [ "$(cat "$OWNED_DIR/nft.present" 2>/dev/null || true)" = 1 ]; then
+    current="$APP/.router-nft-current.$$"
+    if nft -a list table inet sing-box 2>/dev/null | sed -E 's/counter packets [0-9]+ bytes [0-9]+/counter/g' > "$current"; then
+      if cmp -s "$OWNED_DIR/nft.table" "$current"; then
+        nft delete table inet sing-box >/dev/null 2>&1 || log_router "failed to delete unchanged sing-box table"
+      else
+        log_router "sing-box table changed since ownership snapshot; preserving it"
+      fi
+    else
+      log_router "sing-box table is already absent"
+    fi
+    rm -f "$current"
+  fi
+
+  for family in 4 6; do
+    current_rules="$APP/.router-ip$family-rules-current.$$"
+    current_routes="$APP/.router-ip$family-routes-current.$$"
+    if ip "-$family" rule show > "$current_rules" 2>/dev/null; then
+      awk -F: '($1+0 >= 9000 && $1+0 <= 9010) || ($1+0 == 32768 && /lookup 2022/)' "$current_rules" > "$current_rules.filtered"
+      if cmp -s "$OWNED_DIR/ip$family.rules" "$current_rules.filtered"; then
+        while IFS= read -r rule; do
+          [ -n "$rule" ] || continue
+          priority="\${rule%%:*}"
+          case "$priority" in ''|*[!0-9]*) continue;; esac
+          count="$(awk -F: -v p="$priority" '$1+0 == p+0 {n++} END {print n+0}' "$OWNED_DIR/ip$family.rules")"
+          if [ "$count" = 1 ]; then
+            ip "-$family" rule del priority "$priority" >/dev/null 2>&1 || log_router "failed to delete unchanged IPv$family rule priority $priority"
+          else
+            log_router "duplicate IPv$family rule priority $priority; preserving it"
+          fi
+        done < "$OWNED_DIR/ip$family.rules"
+      else
+        log_router "IPv$family policy rules changed since ownership snapshot; preserving them"
+      fi
+    else
+      log_router "cannot inspect IPv$family policy rules; preserving them"
+    fi
+    if ip "-$family" route show table 2022 > "$current_routes" 2>/dev/null; then
+      if cmp -s "$OWNED_DIR/ip$family.routes" "$current_routes"; then
+        [ ! -s "$OWNED_DIR/ip$family.routes" ] || ip "-$family" route flush table 2022 >/dev/null 2>&1 || log_router "failed to flush unchanged IPv$family route table 2022"
+      else
+        log_router "IPv$family route table 2022 changed since ownership snapshot; preserving it"
+      fi
+    else
+      log_router "cannot inspect IPv$family route table 2022; preserving it"
+    fi
+    rm -f "$current_rules" "$current_rules.filtered" "$current_routes"
+  done
+  rm -rf "$OWNED_DIR"
+  log_router "finished conservative cleanup of unchanged network objects recorded for this Core generation"
 }
 
 detect_tun_interface() {
@@ -74,12 +158,14 @@ detect_tun_interface() {
 
 ensure_fw4_rules() {
   tun="$1"
+  token="$(cat "$OWNED_DIR/token" 2>/dev/null || true)"
+  [ -n "$token" ] || { log_router "missing ownership token; refusing fw4 rule creation"; return 1; }
   nft list chain inet fw4 input >/dev/null 2>&1 || { log_router "fw4 input chain is unavailable"; return 1; }
   nft list chain inet fw4 forward >/dev/null 2>&1 || { log_router "fw4 forward chain is unavailable"; return 1; }
   for spec in "input:iifname" "forward:iifname" "forward:oifname"; do
     chain="${spec%%:*}"
     direction="${spec#*:}"
-    comment="sulfat-runtime-${chain}-${direction}-${tun}"
+    comment="sulfat-runtime-${token}-${chain}-${direction}-${tun}"
     if ! nft -a list chain inet fw4 "$chain" 2>/dev/null | grep -Fq "$comment"; then
       nft insert rule inet fw4 "$chain" "$direction" "$tun" accept comment "$comment" || {
         log_router "failed to add temporary fw4 rule: $comment"
@@ -93,9 +179,11 @@ ensure_fw4_rules() {
 cleanup_fw4_rules() {
   tun="$1"
   [ -n "$tun" ] || return 0
+  token="$(cat "$OWNED_DIR/token" 2>/dev/null || true)"
+  [ -n "$token" ] || { log_router "missing ownership token; preserving fw4 rules"; return 0; }
   for chain in input forward; do
-    nft -a list chain inet fw4 "$chain" 2>/dev/null | awk -v prefix="sulfat-runtime-" -v chain="$chain" -v tun="$tun" '
-      index($0, "comment \"" prefix chain "-") && index($0, tun "\"") {
+    nft -a list chain inet fw4 "$chain" 2>/dev/null | awk -v prefix="comment \"sulfat-runtime-\${token}-" -v chain="$chain" -v tun="$tun" '
+      index($0, prefix chain "-") && index($0, "-" tun "\"") {
         for (i=1; i<=NF; i++) if ($i=="handle") print $(i+1)
       }' | while IFS= read -r handle; do
         case "$handle" in ''|*[!0-9]*) continue;; esac
@@ -145,7 +233,8 @@ case "${1:-}" in
   prepare-path) prepare_router_path ;;
   ensure) ensure_fw4_rules "$2" ;;
   preflight) check_route_collisions ;;
+  snapshot) snapshot_core_network "$2" "$3" ;;
   cleanup) cleanup_fw4_rules "$2"; cleanup_core_network ;;
   watch) router_watch "$2" "$3" ;;
-  *) echo "usage: $0 prepare-path|ensure TUN|cleanup TUN|watch PID TUN" >&2; exit 2 ;;
+  *) echo "usage: $0 prepare-path|preflight|snapshot PID TUN|ensure TUN|cleanup TUN|watch PID TUN" >&2; exit 2 ;;
 esac
