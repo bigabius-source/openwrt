@@ -47,7 +47,7 @@ assert "settings['chain-status']='unblocker'" in js and "settings.unblocker={mod
 assert "settings['chain-status']==='unblocker'&&unblocker.mode==='psiphon'" in js, "Psiphon mode must restore from saved settings"
 assert "Psiphon включён, но Core не создал Psiphon outbound" in (root / "www/cgi-bin/start").read_text(encoding="utf-8"), "Start must validate Psiphon outbound before replacing a live Core"
 assert 'option value="standalone"' in html and "settings['sulfat-psiphon-mode']=psiphonMode" in js, "Standalone Psiphon mode must be available without a subscription"
-assert "fetch('/cgi-bin/start-psiphon'" in js, "Standalone Psiphon must use its dedicated start handler"
+assert "router-mode?action=enable" in js, "Standalone Psiphon must activate the shared transparent router handler"
 assert (root / "www/cgi-bin/start-psiphon").exists(), "Standalone Psiphon CGI must exist"
 psiphon_start = (root / "www/cgi-bin/start-psiphon").read_text(encoding="utf-8")
 assert 'router_active=0' in psiphon_start and 'router-runtime.sh"*watch*' in psiphon_start, "Standalone Psiphon must verify live transparent-mode processes instead of trusting a stale marker"
