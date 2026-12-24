@@ -46,4 +46,7 @@ assert 'id="psiphonRegion"' in html and 'id="savePsiphonSettings"' in html, "Psi
 assert "settings['chain-status']='unblocker'" in js and "settings.unblocker={mode:'psiphon',psiphon:{region,'protocol-mode':'auto'}}" in js, "Psiphon settings must use Core 6.2.1 nested chain schema"
 assert "settings['chain-status']==='unblocker'&&unblocker.mode==='psiphon'" in js, "Psiphon mode must restore from saved settings"
 assert "Psiphon включён, но Core не создал Psiphon outbound" in (root / "www/cgi-bin/start").read_text(encoding="utf-8"), "Start must validate Psiphon outbound before replacing a live Core"
+assert 'option value="standalone"' in html and "settings['sulfat-psiphon-mode']=psiphonMode" in js, "Standalone Psiphon mode must be available without a subscription"
+assert "fetch('/cgi-bin/start-psiphon'" in js, "Standalone Psiphon must use its dedicated start handler"
+assert (root / "www/cgi-bin/start-psiphon").exists(), "Standalone Psiphon CGI must exist"
 print("Panel management, DNS, subscription, failover and Psiphon UI smoke checks passed.")
