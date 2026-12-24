@@ -120,6 +120,8 @@ jobs:
         run: sh tests/server-pool-smoke.sh
       - name: Test runtime-only router firewall helpers
         run: sh tests/router-runtime-smoke.sh
+      - name: Test HTTPS same-origin validation
+        run: sh tests/origin-guard-smoke.sh
       - name: Test protected settings save marker
         run: sh tests/save-settings-smoke.sh
       - name: Check panel JavaScript and structure
