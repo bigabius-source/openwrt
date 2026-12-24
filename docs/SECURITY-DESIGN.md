@@ -1,398 +1,398 @@
-# Sulfat Router: архитектура безопасности и обоснование решений
+# Sulfat Router: Security Architecture and Design Rationale
 
-**Дата проверки:** 24 декабря 2026 года  
-**Проверенная ветка:** `main`  
-**Проверенный commit:** `7582c0d45a6b620a8f4baa9396a94fcf36d2f744`  
-**Платформа проекта:** OpenWrt 25.12+, x86_64  
+**Review date:** 24 December 2026  
+**Reviewed branch:** `main`  
+**Source revision reviewed for the audit:** `7582c0d45a6b620a8f4baa9396a94fcf36d2f744`  
+**Project platform:** OpenWrt 25.12+, x86_64  
 **Proxy engine:** Hiddify Core v6.2.1  
-**Статус:** архитектурное описание; не является сертификатом безопасности или подтверждением production-ready состояния.
+**Status:** Architectural assessment. This document is not a security certification or a claim that the project is production-ready.
 
-## 1. Назначение и подход к оценке
+## 1. Purpose and assessment approach
 
-Sulfat — приложение для маршрутизаторов OpenWrt, а не обычный серверный веб-сервис. Оно должно работать на устройствах с небольшим постоянным хранилищем, ограниченной RAM и сетевыми условиями, которые могут затруднять загрузку компонентов.
+Sulfat is an application for OpenWrt routers, not a conventional server-side web service. It is designed for devices with limited persistent storage, constrained RAM and network conditions that may make component downloads difficult.
 
-Поэтому некоторые решения отличаются от привычной серверной схемы. Само по себе такое отличие не является уязвимостью. Но ограничения оборудования не оправдывают отсутствие проверки целостности, небезопасное выполнение обновлений или удаление чужих системных объектов.
+Some design choices therefore differ from conventional server deployments. A difference is not automatically a vulnerability. However, hardware constraints do not justify skipping integrity checks, executing unsafe updates or deleting system objects owned by other components.
 
-В документе используются три оценки:
+This document uses three assessment categories:
 
-- **Обоснованное архитектурное решение** — необходимо для целевой платформы и имеет техническое объяснение.
-- **Осознанный компромисс** — обеспечивает совместимость или экономию ресурсов, но оставляет остаточный риск.
-- **Требует исправления или дополнительной проверки** — риск не является неизбежным следствием архитектуры.
+- **Justified architectural decision** — required by the target platform and supported by a technical rationale.
+- **Accepted trade-off** — improves compatibility or reduces resource use but leaves residual risk.
+- **Requires remediation or further verification** — the risk is not an unavoidable consequence of the architecture.
 
-## 2. Ресурсная модель и runtime в RAM
+## 2. Resource model and RAM-based runtime
 
-README проекта указывает ориентиры около **170 МБ RAM** для обычной работы и **3–5 МБ постоянного места** для файлов панели и сохранённых данных. Это приблизительные требования, а не гарантия работы на любом устройстве с такими характеристиками. Фактическое потребление зависит от количества серверов, соединений и конфигурации маршрутизации.
+The project README gives approximate requirements of **170 MB RAM** during normal operation and **3–5 MB of persistent storage** for panel files and saved application data. These are estimates, not guarantees for every device. Actual usage depends on the number of servers, active connections and routing configuration.
 
-Бинарник Hiddify Core, панель, рабочие файлы и логи размещаются в `/tmp/sulfat-router`. Постоянные данные, включая каталог подписок и TLS-ключ панели, хранятся отдельно в `/etc/sulfat`.
+The Hiddify Core binary, panel, working files and logs are placed under `/tmp/sulfat-router`. Persistent data, including the subscription catalog and the panel TLS key, is stored separately under `/etc/sulfat`.
 
-### Почему используется /tmp
+### Why /tmp is used
 
-- Не требуется постоянно занимать flash крупным бинарником Core и всем runtime.
-- Постоянное хранилище остаётся для конфигурации и пользовательских данных.
-- Установщик может подготовить staging-каталог и проверить загружаемые компоненты до переключения runtime.
-- Временные файлы и логи не смешиваются с постоянной конфигурацией.
+- The relatively large Core binary and runtime do not permanently consume flash storage.
+- Persistent storage remains available for configuration and user data.
+- The installer can prepare a staging directory and validate downloads before switching the active runtime.
+- Temporary files and logs remain separate from persistent configuration.
 
-Это осознанное решение под устройства с малым постоянным диском и достаточной RAM.
+This is a deliberate design choice for devices with limited persistent storage and sufficient RAM.
 
-### Почему нужно восстановление после перезагрузки
+### Why reboot recovery is required
 
-Содержимое `/tmp` очищается при перезагрузке. Поэтому загрузочная служба Sulfat заново получает установщик и восстанавливает панель и Core. Подписки и пользовательские настройки при этом берутся из постоянного каталога `/etc/sulfat`.
+The contents of `/tmp` are cleared on reboot. The Sulfat boot service therefore downloads the installer again and restores the panel and Core. Subscriptions and user settings are read from the persistent `/etc/sulfat` directory.
 
-Это не означает, что пользователь должен каждый раз вручную переустанавливать приложение. Это означает, что runtime восстанавливается из внешнего источника при старте.
+This does not mean that users should manually reinstall the application after every reboot. It means that the runtime is reconstructed from an external source during startup.
 
-Остаточные ограничения:
+Residual limitations:
 
-- после reboot нужен доступ хотя бы к одному предусмотренному источнику загрузки;
-- восстановление занимает время и зависит от DNS, маршрутизации, фильтрации и доступности GitHub/CDN;
-- если все источники недоступны, панель и Core могут не восстановиться автоматически;
-- локальный SSH-доступ и процедура ручного восстановления остаются важными средствами аварийного доступа.
+- At least one configured download source must be reachable after reboot.
+- Recovery takes time and depends on DNS, routing, filtering and GitHub/CDN availability.
+- If all sources are unavailable, the panel and Core may not be restored automatically.
+- Local SSH access and a manual recovery procedure remain important emergency-access mechanisms.
 
-**Оценка:** обоснованное архитектурное решение с явной зависимостью от сети. Оно не должно описываться как безусловная гарантия доступности после reboot.
+**Assessment:** A justified architectural decision with an explicit network dependency. It must not be described as an unconditional availability guarantee after reboot.
 
-## 3. Локальный HTTPS и самоподписанный сертификат
+## 3. Local HTTPS and self-signed certificates
 
-Панель предназначена для доступа из локальной сети по LAN-адресу маршрутизатора. У типичного домашнего роутера нет собственного публичного домена, публичного IP и возможности автоматически получить сертификат от публичного центра сертификации.
+The panel is intended to be accessed from the local network using the router's LAN address. A typical home router does not have its own public domain, public IP address or a straightforward way to obtain a certificate from a public certificate authority.
 
-Поэтому установщик создаёт самоподписанный сертификат и сохраняет его вместе с приватным ключом в постоянном каталоге Sulfat. Каталог ограничен правами доступа; приватный ключ устанавливается с режимом `0600`.
+The installer therefore creates a self-signed certificate and stores it with its private key in Sulfat's persistent directory. Directory permissions are restricted; the private key is assigned mode `0600`.
 
-Генератор сначала пытается добавить IP Subject Alternative Name для LAN IP. Если этот вариант генерации не срабатывает, в коде есть fallback-генерация без явно заданного SAN. Поэтому нельзя утверждать, что SAN гарантирован во всех случаях: это следует проверять по фактически созданному сертификату.
+The certificate generator first attempts to add an IP Subject Alternative Name (SAN) for the LAN IP. If that generation path fails, the code has a fallback that does not explicitly set a SAN. A SAN must therefore not be assumed to exist in every generated certificate; the actual certificate should be inspected.
 
-### Что даёт и чего не даёт self-signed TLS
+### What self-signed TLS does and does not provide
 
-HTTPS шифрует соединение. Но самоподписанный сертификат не становится автоматически доверенным для браузера и сам по себе не подтверждает пользователю подлинность маршрутизатора. Предупреждение браузера ожидаемо, пока сертификат не установлен в доверенные или пользователь не подтвердил исключение.
+HTTPS encrypts the connection. A self-signed certificate is not automatically trusted by browsers and does not, by itself, prove the router's identity to the user. A browser warning is expected until the certificate is installed as trusted or the user explicitly accepts an exception.
 
-Следовательно:
+Therefore:
 
-- шифрование канала и доверие к личности сервера — разные свойства;
-- сертификат следует проверять и доверять ему только для ожидаемого локального устройства;
-- панель нельзя публиковать в интернете, пробрасывать наружу или открывать через публичный reverse proxy;
-- если нужна проверка имени/IP без предупреждения браузера, требуется отдельная модель доверия: собственный CA, доверенный сертификат или управляемая установка сертификата.
+- Channel encryption and server identity verification are separate properties.
+- The certificate should be checked and trusted only for the expected local device.
+- The panel must not be published to the internet, port-forwarded externally or exposed through a public reverse proxy.
+- Avoiding browser warnings requires a separate trust model, such as a private CA, a trusted certificate or managed certificate installation.
 
-**Оценка:** обоснованное решение для локальной панели при отсутствии публичной PKI, но не эквивалент публично доверенному TLS.
+**Assessment:** A justified choice for a local panel without public PKI, but not equivalent to publicly trusted TLS.
 
-## 4. Подписки: IP-адреса, HTTP и TLS
+## 4. Subscriptions: IP addresses, HTTP and TLS
 
-Sulfat должен поддерживать источники подписок, заданные как доменным именем, так и IP-адресом. Запрет IP-адресов сломал бы часть реальных сценариев и не является корректной универсальной мерой защиты.
+Sulfat needs to support subscription sources specified by either a hostname or an IP address. Prohibiting IP-based sources would break legitimate use cases and is not a sound universal security measure.
 
-IP-адрес сам по себе не делает TLS невозможным: сертификат может содержать IP SAN. Проблема возникает, если сертификат не соответствует IP, выдан на другое имя, самоподписан или цепочка доверия не проверяется. Также сервер может зависеть от SNI с доменным именем.
+An IP address does not inherently prevent TLS: a certificate can contain an IP SAN. Problems arise when the certificate does not match the IP, is issued for a different hostname, is self-signed or has an untrusted chain. A server may also depend on a hostname in SNI.
 
-### Точное поведение текущей реализации
+### Observed implementation behavior
 
-В обработчиках сохранения, обновления и выдачи подписки сначала выполняется обычная загрузка с проверкой TLS. Если она завершается ошибкой, код проверяет, является ли host буквальным IPv4-адресом. Только для такого IPv4 предусмотрена повторная попытка с `wget --no-check-certificate`.
+The subscription save, update and retrieval handlers first attempt a normal download with TLS verification enabled. If that fails, the code checks whether the host is a literal IPv4 address. Only for that IPv4 case is a retry with `wget --no-check-certificate` provided.
 
-Комментарий в коде связывает этот fallback со случаями, когда IPv4 URL обслуживается сертификатом, выданным на hostname. Однако `--no-check-certificate` отключает проверку сертификата целиком, а не только проверку совпадения имени. Поэтому такой повторный запрос не подтверждает подлинность TLS-сервера.
+A code comment associates this fallback with IPv4 URLs served using a certificate issued for a hostname. However, `--no-check-certificate` disables certificate verification as a whole; it does not merely bypass hostname matching. The retry therefore does not authenticate the TLS server.
 
-Это не означает, что все IP-источники работают без проверки TLS: обычная проверка выполняется первой, а fallback ограничен буквальным IPv4. Это также не означает, что fallback безопасен: при его использовании остаётся риск MITM.
+This does not mean that all IP-based sources bypass TLS verification: the normal verified request is attempted first, and the fallback is limited to literal IPv4 addresses. It also does not make the fallback safe: a MITM risk remains when it is used.
 
-Отдельно: локальный тест HTTPS-панели в установщике также использует `--no-check-certificate`, поскольку проверяет собственный самоподписанный сертификат на локальном адресе. Этот локальный тест нельзя смешивать с загрузкой внешней подписки.
+Separately, the installer's local HTTPS panel test also uses `--no-check-certificate` because it tests the panel's own self-signed certificate on a local address. That local test must not be confused with downloading an external subscription.
 
 ### HTTP
 
-Код принимает URL со схемами `http://` и `https://`. HTTP не обеспечивает TLS-защиту содержимого подписки, поэтому посредник, способный изменить трафик, потенциально может подменить профиль.
+The code accepts `http://` and `https://` URLs. HTTP does not protect subscription contents with TLS, so an intermediary able to modify the traffic may be able to replace the profile.
 
-**Позиция проекта:**
+**Project position:**
 
-- поддержку IP-based источников сохранять;
-- не считать наличие IP причиной для автоматического отключения TLS-проверки;
-- не удалять IPv4 fallback до проверки реальных совместимых сценариев и возможностей клиента;
-- явно обозначать HTTP и fallback без проверки сертификата как менее защищённые режимы;
-- изучить независимую проверку целостности/подписи содержимого, если формат источника её поддерживает;
-- проверить обработку редиректов, конечный адрес назначения и содержимое ответа.
+- Preserve support for IP-based sources.
+- Do not treat the presence of an IP address as a reason to disable TLS verification automatically.
+- Do not remove the IPv4 fallback before checking real compatibility cases and client capabilities.
+- Clearly identify HTTP and certificate-verification bypass as less secure modes.
+- Investigate independent content integrity or signature verification if the source format supports it.
+- Verify redirect handling, the final destination address and response content.
 
-**Оценка:** поддержка IP — обоснованное требование совместимости. HTTP и IPv4 fallback без проверки сертификата — осознанные, но существенные риски, требующие отдельного решения.
+**Assessment:** IP support is a justified compatibility requirement. HTTP and the IPv4 fallback without certificate verification are accepted but significant risks that require a separate decision.
 
-## 5. Целостность загрузки и цепочка поставки
+## 5. Download integrity and software supply chain
 
 ### Hiddify Core
 
-В `install.sh` закреплено ожидаемое значение SHA-256 архива Hiddify Core v6.2.1. Установщик получает манифест зеркала, сравнивает версию и SHA-256 из манифеста с закреплённым значением, загружает части архива, собирает архив и сверяет фактическую контрольную сумму с закреплённой. Затем проверяется архив и бинарник Core.
+The installer pins an expected SHA-256 value for the Hiddify Core v6.2.1 archive. It obtains the mirror manifest, compares the manifest version and checksum with the pinned values, downloads the archive parts, reconstructs the archive and checks the resulting checksum against the pinned value. It then validates the archive and Core binary.
 
-Это полезная проверка целостности относительно значения, встроенного в установщик.
+This is a useful integrity check against the value embedded in the installer.
 
-Но она не защищает от подмены самого установщика: если начальный installer загружен из изменяемой ветки и исполняется от root, изменение этой ветки может изменить и проверку, и закреплённое значение.
+It does not protect against replacement of the installer itself. If the initial installer is downloaded from a mutable branch and executed as root, a change to that branch could change both the verification logic and the pinned value.
 
-### Bootstrap и восстановление
+### Bootstrap and recovery
 
-Начальная загрузка и boot recovery получают `install.sh` через GitHub Contents API, Raw GitHub и/или jsDelivr. Эти адреса являются альтернативными маршрутами доставки одного и того же репозитория, а не независимыми источниками доверия.
+Initial bootstrap and boot recovery obtain `install.sh` through the GitHub Contents API, Raw GitHub and/or jsDelivr. These are alternative delivery routes for the same repository, not independent trust sources.
 
-На момент проверки ветка `main` не была защищена branch protection. Само по себе это не доказывает компрометацию, но означает, что ссылка на изменяемую ветку не является неизменяемой точкой доверия.
+At the time of the reviewed audit, branch protection was not enabled for `main`. This does not prove that the repository was compromised, but a mutable branch URL is not an immutable trust anchor.
 
-Загрузчик исполняется с привилегиями root. Это реальный риск цепочки поставки.
+The downloaded installer executes with root privileges. This is a genuine supply-chain risk.
 
-### Обновление панели
+### Panel updates
 
-`update-panel.sh` загружает набор файлов во временный staging-каталог, проверяет наличие и непустой размер, выполняет отдельные проверки shell-синтаксиса и наличие ожидаемого auth guard в скрипте запуска. Затем файлы перемещаются в активный runtime.
+`update-panel.sh` downloads a set of files into a temporary staging directory, checks that required files exist and are non-empty, runs shell syntax checks and checks for the expected authentication guard in the launcher. The files are then moved into the active runtime.
 
-Эти меры помогают обнаружить неполную загрузку и некоторые ошибки содержимого, но не удостоверяют происхождение файлов криптографически. SHA-256 по доверенному подписанному манифесту для всего набора обновляемых файлов не проверяется.
+These measures can detect incomplete downloads and some content errors, but they do not cryptographically authenticate file origin. The complete update set is not verified against a trusted, signed manifest containing SHA-256 hashes.
 
-### Требуемое направление усиления
+### Recommended hardening
 
-1. Закрепить конкретный commit SHA для bootstrap/recovery, а не полагаться только на изменяемую ветку.
-2. Ввести подписанный манифест релиза, проверяемый публичным ключом, встроенным в уже установленную доверенную версию.
-3. Проверять хеши всех файлов панели и исполняемых скриптов до активации.
-4. Определить безопасную процедуру ротации ключей и восстановления.
-5. Сохранять возможность отката, не требуя одновременного размещения нескольких полных копий на устройстве с малой RAM/flash.
+1. Pin a specific commit SHA for bootstrap and recovery instead of relying only on a mutable branch.
+2. Introduce a signed release manifest verified using a public key embedded in an already trusted installation.
+3. Verify hashes for every panel file and executable script before activation.
+4. Define a safe key-rotation and recovery procedure.
+5. Preserve rollback capability without requiring multiple complete runtime copies to coexist on devices with limited RAM/flash.
 
-Один лишь манифест с хешами, загруженный с того же изменяемого источника, не решает проблему доверия к источнику.
+A hash manifest downloaded from the same mutable source does not, by itself, solve the source-trust problem.
 
-**Оценка:** закреплённый хеш Core — полезная существующая мера, но mutable bootstrap и отсутствие криптографической проверки обновления панели — реальные проблемы, а не особенности малоресурсного оборудования.
+**Assessment:** The pinned Core hash is a useful existing control. Mutable bootstrap and the absence of cryptographic verification for panel updates are real issues, not unavoidable consequences of low-resource hardware.
 
-## 6. Сетевые правила и владение объектами
+## 6. Network rules and object ownership
 
-Для прозрачного режима Sulfat взаимодействует с firewall4/nftables и policy routing. Перед запуском выполняется проверка конфликтов:
+Transparent mode interacts with firewall4/nftables and policy routing. Before startup, the runtime checks for conflicts involving:
 
-- приоритеты IP rules 9000–9010;
-- fallback rule с приоритетом 32768 и таблицей 2022;
-- непустое содержимое таблицы маршрутизации 2022;
-- существование таблицы nftables `inet sing-box`;
-- наличие файла `/etc/nftables.d/0-sing-box-auto-redirect.nft`.
+- IP rule priorities 9000–9010;
+- a fallback rule at priority 32768 using routing table 2022;
+- non-empty contents in routing table 2022;
+- the nftables table `inet sing-box`;
+- the file `/etc/nftables.d/0-sing-box-auto-redirect.nft`.
 
-Для собственных временных правил в цепочках fw4 используются комментарии с префиксом `sulfat-runtime-`, и при очистке этих правил учитываются их комментарии и handles.
+Temporary rules created in fw4 chains use comments with the `sulfat-runtime-` prefix. Cleanup of those rules takes their comments and handles into account.
 
-Однако функция очистки остаточного сетевого состояния Core удаляет таблицу `inet sing-box`, правила с приоритетами 9000–9010, правило с приоритетом 32768 для таблицы 2022 и очищает таблицу маршрутизации 2022. Эти операции выполняются по имени таблицы/номеру приоритета, а не после индивидуального подтверждения принадлежности каждого объекта Sulfat.
+However, the Core residual-network-state cleanup removes the `inet sing-box` table, rules with priorities 9000–9010, the priority-32768 rule for table 2022 and routes in table 2022. These operations are based on table names and rule priorities; they do not individually verify that each object belongs to Sulfat.
 
-Предварительная проверка конфликтов не исключает ситуацию, когда чужие объекты появились после проверки или были созданы другим компонентом.
+A preflight conflict check cannot rule out foreign objects being created after the check or by another component.
 
-**Это реальный риск владения системными объектами.** Его нельзя оправдать только тем, что используемые значения соответствуют настройкам Hiddify Core.
+**This is a real system-object ownership risk.** It cannot be justified solely because the values match Hiddify Core's expected configuration.
 
-Требуемое направление:
+Recommended direction:
 
-- определять принадлежность объектов по устойчивым признакам, а не только по номеру;
-- удалять только объекты, созданные Sulfat/Core в рамках контролируемого запуска;
-- не очищать чужую таблицу или правила, если принадлежность не доказана;
-- тестировать повторный запуск, аварийное завершение, остановку и восстановление.
+- Identify ownership using stable attributes, not only numeric priorities.
+- Remove only objects created by Sulfat/Core during a controlled run.
+- Do not flush a foreign table or rule when ownership has not been established.
+- Test restart, crash, stop and recovery scenarios.
 
-В комментарии `router-runtime.sh` также осталось упоминание Hiddify Core v6.1.1, хотя текущая целевая версия — v6.2.1. Это документационное расхождение, не самостоятельная уязвимость.
+A comment in `router-runtime.sh` also refers to Hiddify Core v6.1.1 although the current target is v6.2.1. This is a documentation inconsistency, not a vulnerability by itself.
 
-## 7. Авторизация и внутренние CGI-вызовы
+## 7. Authentication and internal CGI calls
 
-Панель использует OpenWrt `rpcd` session API и вход под системной учётной записью root. Пароль роутера приложением не сохраняется. Проверка сессии выполняется на серверной стороне; cookie использует атрибуты `HttpOnly`, `Secure` и `SameSite=Strict`.
+The panel uses the OpenWrt `rpcd` session API and authenticates users through the system root account. The application does not store the router password. Session validation is performed server-side; the cookie uses `HttpOnly`, `Secure` and `SameSite=Strict` attributes.
 
-Core API и локальный relay привязаны к loopback. Это уменьшает поверхность сетевого доступа и отделяет внутренние интерфейсы от LAN listener панели.
+The Core API and local relay are bound to loopback. This reduces network exposure and separates internal interfaces from the panel's LAN listener.
 
-### Внутренние исключения
+### Internal exceptions
 
-`auth-guard.sh` пропускает запросы с loopback-адресов, а также вызовы с переменной окружения `SULFAT_INTERNAL_ACTION=1`. Комментарии в коде указывают, что исключения нужны для приватного loopback relay/Core и загрузочных внутренних действий.
+`auth-guard.sh` allows requests from loopback addresses and calls carrying the environment variable `SULFAT_INTERNAL_ACTION=1`. Code comments state that these exceptions are needed for the private loopback relay/Core and internal boot actions.
 
-Это механизм доверия между локальными компонентами, а не альтернативная аутентификация для браузера.
+This is a trust mechanism between local components, not an alternative browser authentication method.
 
-Некоторые обработчики, в частности `router-mode` и `stop`, при внутреннем действии также пропускают проверки маркера защищённого действия и Origin. В текущих вызовах boot hook и других CGI-обработчиков переменная передаётся локальным shell-процессом.
+Some handlers, including `router-mode` and `stop`, also skip the protected-action marker and Origin checks for internal actions. In the current call paths, the boot hook and other CGI handlers pass the variable to local shell processes.
 
-Нельзя автоматически считать, что HTTP-заголовок может превратиться в переменную окружения CGI с таким именем: для этого нужен конкретный путь передачи данных. Поэтому одно наличие переменной не доказывает удалённую эксплуатацию. Но границу доверия всё равно необходимо проверить.
+An HTTP header cannot automatically be assumed to become a CGI environment variable with this name; a concrete data-flow path would be required. The mere presence of the variable therefore does not prove remote exploitability. Nevertheless, the trust boundary must be verified.
 
-Нужно подтвердить:
+The following points need confirmation:
 
-- какие процессы могут устанавливать внутреннюю переменную;
-- какие CGI доступны через LAN listener и какие — только через loopback;
-- может ли внешний клиент управлять значениями CGI environment;
-- какие действия выполняются в каждом внутреннем исключении;
-- проверяются ли Origin и маркер защищённого действия для всех браузерных изменяющих запросов.
+- Which processes can set the internal environment variable.
+- Which CGI endpoints are reachable through the LAN listener and which are loopback-only.
+- Whether an external client can influence CGI environment values.
+- Which operations are allowed by each internal exception.
+- Whether Origin and protected-action checks cover all browser-originated state-changing requests.
 
-**Оценка:** внутренние вызовы необходимы, но обход должен быть узким, явно ограниченным и протестированным. Удалённая уязвимость не объявляется доказанной без воспроизводимого сценария.
+**Assessment:** Internal calls are necessary, but bypasses must be narrow, explicitly constrained and tested. A remote vulnerability is not claimed without a reproducible exploit path.
 
-## 8. Сохранение конфигурации и поведение при ошибках
+## 8. Configuration persistence and failure handling
 
-Постоянные подписки и пользовательские настройки хранятся отдельно от runtime. При обновлении установщик использует staging и проверяет необходимые загрузки до замены работающей версии.
+Persistent subscriptions and user settings are stored separately from the runtime. During installation, staging is used and required downloads are validated before the active version is replaced.
 
-Для подписок применяется схема сохранения предыдущих данных: неудачная загрузка или разбор нового профиля не должны уничтожать последнюю рабочую копию.
+Subscription updates use a preservation approach: a failed download or parse of a new profile should not destroy the last working copy.
 
-Эти механизмы важны для ограниченных устройств, где нельзя постоянно хранить несколько полных runtime-копий. Однако успешная проверка файлов не гарантирует корректность всей сетевой конфигурации после переключения. Отдельно нужны тесты запуска Core, восстановления прозрачного режима, остановки и reboot.
+These mechanisms matter on constrained devices where multiple full runtime copies cannot be stored permanently. However, successful file validation does not guarantee that the complete network configuration will work after a switch. Core startup, transparent-mode recovery, stop and reboot paths require separate tests.
 
-## 9. Threat Model — модель угроз
+## 9. Threat model
 
-Модель ниже описывает границы доверия и активы, которые Sulfat должен защищать. Она не означает, что все перечисленные атаки уже воспроизведены или предотвращаются текущей реализацией.
+The following model describes trust boundaries and assets Sulfat is expected to protect. It does not mean that every listed attack has been reproduced or is prevented by the current implementation.
 
-| Угроза / нарушитель | Что защищаем | Основной путь воздействия | Текущее положение и остаточный риск |
+| Threat actor or event | Assets to protect | Main attack path | Current position and residual risk |
 |---|---|---|---|
-| Компрометация GitHub, учётной записи сопровождающего или изменяемой ветки | Целостность installer, панели, скриптов и Core mirror metadata | Подмена файлов, загружаемых и исполняемых от root | Mutable bootstrap и отсутствие подписанного манифеста панели остаются существенными рисками (раздел 5). |
-| Злонамеренный или скомпрометированный источник подписки | Настройки прокси, маршрутизации и DNS; доступность соединения | Подмена профиля по HTTP, через недоверенный TLS fallback либо вредоносные параметры профиля | Поддержка HTTP и IPv4 fallback без проверки сертификата допускают подмену содержимого при атаке на канал. Парсер Core не является системой доверия к издателю подписки. |
-| Компрометация прокси-сервера или его оператора | Конфиденциальность и целостность пользовательского трафика | Наблюдение за трафиком после выхода из туннеля, изменение незашифрованного трафика, блокировка | Sulfat не может гарантировать добросовестность выбранного прокси. Сквозное шифрование приложений остаётся необходимым. |
-| Атакующий в локальной сети | Root-доступ к роутеру, сессия панели и изменение настроек | Попытки обойти авторизацию/CSRF, использовать уязвимость панели или перехватить локальный доступ | Панель ограничена root-аутентификацией и HTTPS, но self-signed сертификат требует осознанного доверия. Внутренние CGI исключения требуют дальнейшей проверки (раздел 7). |
-| Подмена DNS или компрометация DNS-резолвера | Корректность разрешения имён и назначения соединений | Подмена ответов, перенаправление на ложный сервер, отказ разрешения | DNS зависит от выбранной конфигурации Core, upstream и локального сетевого окружения. Полная защита от DNS-подмены не заявляется; нужен отдельный тест каждого DNS-режима. |
-| Отказ всех прокси / блокировка сетевого пути | Доступность интернета и предсказуемость маршрутизации | Недоступность основного пула и резервного Psiphon | Автоматический fallback не равен гарантированной доступности. Текущая политика при полном отказе не подтверждена как fail-closed (раздел 10). |
-| Компрометация или отказ Psiphon | Целостность и доступность аварийного канала, маршрутов и DNS | Недоверенный/недоступный резервный outbound, отказ встроенного туннеля, подмена сервиса | Sulfat использует Psiphon как встроенный outbound Hiddify Core. Отдельная проверка доступности Psiphon-туннеля в watcher отсутствует; доверие к самому внешнему сервису не контролируется Sulfat. |
-| Локальный процесс или другой пакет с root-привилегиями | Системные firewall-объекты, policy routing и конфигурация роутера | Конфликт или удаление nftables/ip rule/route объектов | Очистка Core state использует имена таблиц и номера приоритетов; индивидуальное владение каждым объектом не подтверждается (раздел 6). |
+| Compromised GitHub account, maintainer account or mutable branch | Integrity of installer, panel, scripts and Core mirror metadata | Replacing files downloaded and executed as root | Mutable bootstrap and the absence of a signed panel manifest remain significant risks (Section 5). |
+| Malicious or compromised subscription source | Proxy, routing and DNS settings; connection availability | Profile replacement over HTTP, through an untrusted TLS fallback or via malicious profile parameters | HTTP and the IPv4 certificate-verification bypass can permit content substitution when the delivery channel is attacked. The Core parser is not a publisher-trust system. |
+| Compromised proxy server or operator | Confidentiality and integrity of user traffic | Observing traffic after it exits the tunnel, modifying unencrypted traffic or blocking connections | Sulfat cannot guarantee that a selected proxy operator is trustworthy. Application-level end-to-end encryption remains necessary. |
+| Local network attacker | Router root access, panel session and configuration integrity | Authentication/CSRF bypass attempts, panel exploitation or interception of local access | The panel uses root authentication and HTTPS, but the self-signed certificate requires deliberate trust. Internal CGI exceptions need further review (Section 7). |
+| DNS manipulation or resolver compromise | Correct name resolution and connection destinations | Forged responses, redirection to an impostor server or resolution failure | DNS depends on the Core configuration, upstream and local network environment. Complete protection against DNS manipulation is not claimed; each DNS mode needs separate testing. |
+| All proxies unavailable or network path blocked | Internet availability and predictable routing | Loss of both the primary subscription pool and Psiphon fallback | Automatic fallback is not an availability guarantee. Current behavior during total failure has not been verified as fail-closed (Section 10). |
+| Psiphon compromise or failure | Integrity and availability of the emergency path, routes and DNS | Untrusted/unavailable fallback outbound, embedded tunnel failure or service manipulation | Sulfat uses Psiphon as an embedded Hiddify Core outbound. The watcher has no separate Psiphon tunnel availability probe, and Sulfat does not control trust in the external service itself. |
+| Local process or another root-level package | System firewall objects, policy routing and router configuration | Conflicts with or deletion of nftables/IP rule/route objects | Core state cleanup uses table names and numeric priorities; ownership of each object is not individually confirmed (Section 6). |
 
-### Границы ответственности
+### Responsibility boundaries
 
-- Sulfat отвечает за загрузку и применение собственных файлов, запуск Core, формирование runtime-конфигурации и управление принадлежащими ему временными сетевыми объектами.
-- Hiddify Core отвечает за реализацию прокси-протоколов, TUN и встроенного Psiphon outbound. Наличие компонента в бинарнике не является гарантией доступности внешней сети.
-- Подписка и выбранные прокси-серверы являются внешними недоверенными источниками конфигурации и сетевого сервиса.
-- OpenWrt, firewall4, DNS-службы, WAN-провайдер и локальные устройства находятся за пределами полного контроля Sulfat. Их фактическое поведение должно проверяться совместно.
+- Sulfat is responsible for downloading and applying its own files, starting Core, generating runtime configuration and managing temporary network objects that belong to it.
+- Hiddify Core implements proxy protocols, TUN and the embedded Psiphon outbound. The presence of a component in the binary does not guarantee external network availability.
+- Subscription sources and selected proxy servers are external, untrusted sources of configuration and network service.
+- OpenWrt, firewall4, DNS services, the WAN provider and local devices are not fully controlled by Sulfat. Their actual behavior must be tested together.
 
-## 10. Emergency Connectivity and Psiphon Failover
+## 10. Emergency connectivity and Psiphon failover
 
-### Назначение и область действия
+### Purpose and scope
 
-Psiphon — необязательный резервный outbound, встроенный в используемый Hiddify Core. В автоматическом режиме он предназначен для временного восстановления proxy-маршрута, когда сохранённый пул подписок недоступен. Это не отдельный процесс Psiphon, не независимый второй TUN и не гарантированный канал восстановления самого роутера.
+Psiphon is an optional fallback outbound embedded in the Hiddify Core used by Sulfat. In automatic mode, it is intended to temporarily restore the proxy route when the saved subscription pool is unavailable. It is not a separate Psiphon process, an independent second TUN or a guaranteed recovery channel for the router itself.
 
-В standalone-режиме Core собирает конфигурацию с outbound типа `psiphon` и tag `Psiphon`. Sulfat проверяет, что Core включил этот outbound в основной selector. Запускается тот же router-mode lifecycle и TUN-путь, что и для обычного пула. Сохранённые direct-правила остаются частью конфигурации Core. По документации компонента Psiphon transport в этой интеграции TCP-only; UDP через него не поддерживается.
+In standalone mode, Core builds a configuration with an outbound of type `psiphon` and the tag `Psiphon`. Sulfat checks that Core has included this outbound in the main selector. The same router-mode lifecycle and TUN path are used as for the normal pool. Saved direct-routing rules remain part of the Core configuration. According to the component documentation, Psiphon transport in this integration is TCP-only; UDP is not supported.
 
-### Условия перехода в аварийный режим
+### Conditions for entering emergency mode
 
-По текущему `psiphon-failover.sh`:
+According to the current `psiphon-failover.sh` implementation:
 
-1. Watcher работает только когда включён режим `auto`, router mode активен и процесс Hiddify Core считается живым.
-2. Проверка пула подписок запускается примерно раз в 60 секунд.
-3. Проверка вызывает Core URL-test для группы `select`, затем читает Core status и считает серверы с положительным измеренным delay в допустимом диапазоне.
-4. После трёх последовательных неудачных проверок и при истёкшем cooldown в 300 секунд watcher инициирует переход в standalone Psiphon.
-5. Переход перезапускает общий router-mode lifecycle: отключает текущий Core/TUN, выполняет очистку runtime-состояния и запускает Core с Psiphon-конфигурацией.
+1. The watcher runs only when `auto` mode is enabled, router mode is active and the Hiddify Core process is considered alive.
+2. Subscription-pool checks run approximately every 60 seconds.
+3. A check invokes the Core URL test for the `select` group, then reads Core status and counts servers with a positive measured delay within the accepted range.
+4. After three consecutive failed checks, and when the 300-second cooldown has expired, the watcher initiates a switch to standalone Psiphon.
+5. The transition restarts the shared router-mode lifecycle: it stops the current Core/TUN, cleans up runtime state and starts Core with the Psiphon configuration.
 
-Это пороговая стратегия доступности, а не мгновенное переключение. Время перехода зависит от длительности URL-test, остановки Core, создания нового TUN и запуска gRPC relay.
+This is a threshold-based availability strategy, not an instant switch. Transition time depends on URL-test duration, Core shutdown, TUN creation and gRPC relay startup.
 
-### Контроль состояния и повторные подключения
+### Health monitoring and reconnection
 
-В текущем watcher есть проверка PID/командной строки Core и доступности локального Core API во время проверки серверного пула. Но это **не эквивалентно проверке работоспособности Psiphon-туннеля**:
+The current watcher checks the Core PID/command line and local Core API availability while checking the server pool. However, this is **not equivalent to verifying that the Psiphon tunnel works**:
 
-- watcher не выполняет отдельный end-to-end probe через Psiphon outbound;
-- наличие живого процесса Core не доказывает, что Psiphon установил рабочее соединение;
-- отдельного Sulfat-цикла повторного подключения Psiphon нет;
-- повторное подключение и внутренняя работа Psiphon реализуются встроенным компонентом Hiddify Core и не контролируются отдельным watchdog Sulfat.
+- The watcher does not perform a separate end-to-end probe through the Psiphon outbound.
+- A live Core process does not prove that Psiphon has established a working connection.
+- Sulfat does not have a separate Psiphon reconnection loop.
+- Reconnection and internal Psiphon behavior are handled by the embedded Hiddify Core component and are not controlled by a dedicated Sulfat watchdog.
 
-Если Core остаётся живым, но Psiphon не может установить соединение, watcher может оставаться в standalone-режиме, пока не восстановится пул подписок. Если сам Core завершается, router watchdog очищает сетевое runtime-состояние; failover watcher также прекращает работу после потери Core. Автоматический перезапуск Psiphon при таком отказе данным механизмом не гарантируется.
+If Core remains alive but Psiphon cannot connect, the watcher may remain in standalone mode until the subscription pool recovers. If Core exits, the router watchdog clears network runtime state; the failover watcher also stops after Core is lost. This mechanism does not guarantee automatic Psiphon restart after such a failure.
 
-### Защита от циклических переключений и возврат
+### Loop prevention and return to subscriptions
 
-Watcher использует следующие ограничители:
+The watcher uses these safeguards:
 
-- три последовательных неудачных проверки пула до перехода на Psiphon;
-- две успешные проверки возможности собрать пул и принять его Core до попытки возврата;
-- cooldown 300 секунд с момента последнего изменения состояния;
-- в standalone-режиме проверка восстановления пула выполняется примерно раз в 300 секунд.
+- Three consecutive failed pool checks before switching to Psiphon.
+- Two successful checks confirming that the pool can be rebuilt and accepted by Core before attempting to return.
+- A 300-second cooldown since the last state change.
+- While in standalone mode, pool recovery is checked approximately every 300 seconds.
 
-Важное ограничение: перед возвратом watcher проверяет, что сохранённый пул можно собрать и что Core может построить конфигурацию. Это **не подтверждает фактическую доступность серверов**. После переключения обратно на subscription mode обычные URL-test проверки снова оценивают доступность; при трёх последовательных неудачах возможен повторный переход на Psiphon с учётом cooldown.
+An important limitation: before returning, the watcher checks whether the saved pool can be rebuilt and Core can construct its configuration. This **does not establish actual server reachability**. After switching back to subscription mode, normal URL tests evaluate availability again; three consecutive failures may trigger another Psiphon transition, subject to the cooldown.
 
-При неудачном переходе код пытается восстановить предыдущий режим и записывает причину в state/log. Однако это восстановление также зависит от успешного запуска Core и TUN. Успешный результат не гарантируется, если отказ затронул сам Core, TUN, firewall или системные ресурсы.
+If a transition fails, the code attempts to restore the previous mode and records the reason in state/log. This recovery also depends on Core and TUN starting successfully. Success is not guaranteed if the failure affects Core itself, TUN, firewall or system resources.
 
-### Очистка маршрутов и поведение при отказе Psiphon
+### Route cleanup and behavior when Psiphon fails
 
-Оба режима используют один и тот же TUN и общую процедуру очистки. При остановке/перезапуске router mode watchdog удаляет временные fw4 accept rules с комментариями Sulfat и вызывает очистку Core network state для IPv4 и IPv6: таблицы `inet sing-box`, IP rules с приоритетами 9000–9010 и fallback rule 32768/table 2022, а также маршруты таблицы 2022.
+Both modes use the same TUN and shared cleanup procedure. When router mode stops or restarts, the watchdog removes temporary fw4 accept rules carrying Sulfat comments and invokes Core network-state cleanup for IPv4 and IPv6: the `inet sing-box` table, IP rules with priorities 9000–9010, the fallback rule at priority 32768/table 2022 and routes in table 2022.
 
-Эта очистка не является отдельной «очисткой маршрутов Psiphon»: отдельная таблица Psiphon в Sulfat не создаётся. Она очищает общие объекты Core/TUN. При этом сохраняется ранее описанный риск: часть объектов удаляется по номеру/имени без индивидуального подтверждения владения.
+This is not a separate “Psiphon route cleanup”: Sulfat does not create a dedicated Psiphon routing table. The procedure cleans up shared Core/TUN objects. The previously described risk remains: some objects are removed by number/name without individually confirming ownership.
 
-Если Psiphon не работает, но Core остаётся живым, Sulfat не переводит трафик в отдельный безопасный блокирующий режим и не гарантирует автоматический возврат к WAN или к подпискам. Если Core завершается, runtime watchdog очищает TUN-правила и таблицы. В коде Sulfat не обнаружен отдельный kill-switch, который после такой очистки гарантированно блокировал бы прямой выход LAN-трафика.
+If Psiphon fails while Core remains alive, Sulfat does not switch traffic into a separate safe blocking mode and does not guarantee automatic fallback to WAN or subscriptions. If Core exits, the runtime watchdog clears TUN rules and tables. No separate Sulfat kill switch was identified that would guarantee blocking direct LAN egress after this cleanup.
 
-**Предварительная оценка fail-open / fail-closed:** текущая реализация не даёт оснований заявлять fail-closed. После удаления TUN/policy-routing правил обычный маршрут OpenWrt может снова стать доступным, что создаёт риск прямого выхода трафика. Но фактическое поведение зависит от firewall forwarding, IPv4/IPv6, DNS и конфигурации конкретного роутера. До динамических испытаний статус следует обозначать как **не подтверждённый; возможен fail-open**, а не как гарантированную блокировку или гарантированный прямой выход.
+**Preliminary fail-open/fail-closed assessment:** The current implementation does not support a claim of fail-closed behavior. Once TUN/policy-routing rules are removed, the ordinary OpenWrt route may become available again, creating a risk of direct traffic egress. Actual behavior depends on firewall forwarding, IPv4/IPv6, DNS and the specific router configuration. Until dynamic tests are completed, the status must be described as **not established; fail-open may be possible**, rather than as guaranteed blocking or guaranteed direct egress.
 
-Для IPv4 и IPv6 очистка правил выполняется явно для обоих семейств. Это само по себе не доказывает отсутствие утечки: нужно отдельно проверить пакеты LAN-клиента во время остановки Core, исчезновения TUN, неудачного старта Psiphon, переключения режимов и отказа DNS. DNS также нельзя описать единым обещанием: поведение зависит от того, какие DNS-маршруты и upstream заданы в Core и что остаётся активным в OpenWrt после остановки процесса.
+Cleanup is explicitly performed for both IPv4 and IPv6. This alone does not prove that leaks are impossible. LAN-client packets must be checked during Core shutdown, TUN disappearance, failed Psiphon startup, mode transitions and DNS failure. DNS behavior also cannot be summarized as a single guarantee: it depends on the DNS routes and upstreams configured in Core and on what remains active in OpenWrt after the process stops.
 
-## 11. Security Validation — проверяемость и результаты испытаний
+## 11. Security validation and test evidence
 
-В этом разделе разделяются автоматические проверки исходного кода, тесты с имитацией системных команд и испытания на реальном роутере. Успешный статический smoke test не является динамическим подтверждением сетевой безопасности.
+This section distinguishes automated source checks, tests using mocked system commands and tests on a real router. A successful static smoke test is not dynamic evidence of network security.
 
-### Имеющиеся автоматические проверки
+### Existing automated checks
 
-| Проверка | Что реально проверяет | Результат по исходникам | Чего не доказывает |
+| Check | What it actually tests | Result based on the source | What it does not prove |
 |---|---|---|---|
-| `tests/psiphon-failover-smoke.sh` | Shell syntax и наличие ожидаемых констант, вызовов API, маркеров интеграции и UI-условий через `grep` | Скрипт является статической проверкой; он не запускает watcher и не моделирует переходы | Не доказывает корректность таймингов, переходов, повторных подключений или доступность Psiphon |
-| `tests/router-runtime-smoke.sh` | Запускает `router-runtime.sh` с поддельными `ip`/`nft` командами и проверяет preflight, создание/удаление временных правил и вызовы очистки | Тестирует логику shell в изолированной имитации | Не проверяет реальный kernel routing, fw4, утечки, DNS или поведение WAN |
-| Shell syntax checks в CI | Синтаксис выбранных shell-файлов | Подтверждают только синтаксическую корректность проверенных файлов | Не доказывают безопасность логики и runtime-поведение |
-| Просмотр текущих скриптов `psiphon-failover.sh`, `router-mode`, `router-runtime.sh` | Позволяет сопоставить задуманную схему с реализованными условиями и командами | Выполнен анализ исходников ветки `main` на commit `7582c0d45a6b620a8f4baa9396a94fcf36d2f744` | Не заменяет запуск тестов и испытания на устройстве |
+| `tests/psiphon-failover-smoke.sh` | Shell syntax and the presence of expected constants, API calls, integration markers and UI conditions using `grep` | A static check; it does not run the watcher or simulate transitions | Correct timing, transitions, reconnections or Psiphon availability |
+| `tests/router-runtime-smoke.sh` | Runs `router-runtime.sh` with fake `ip`/`nft` commands and checks preflight, temporary-rule creation/removal and cleanup calls | Tests shell logic in an isolated mock environment | Real kernel routing, fw4, leaks, DNS or WAN behavior |
+| CI shell syntax checks | Syntax of selected shell files | Confirms syntax only for the files checked | Logic security or runtime behavior |
+| Review of `psiphon-failover.sh`, `router-mode` and `router-runtime.sh` | Compares the intended design with implemented conditions and commands | Source review was performed for branch `main` at revision `7582c0d45a6b620a8f4baa9396a94fcf36d2f744` | Does not replace test execution or device testing |
 
-### Журнал динамических испытаний
+### Dynamic test log
 
-| Дата | Прошивка / устройство | Сценарий | Ожидаемый результат | Фактический результат | Статус |
+| Date | Firmware/device | Scenario | Expected result | Observed result | Status |
 |---|---|---|---|---|---|
-| Не зафиксировано | OpenWrt 25.12.x, x86_64 — целевая платформа проекта | Потеря всех subscription-серверов, переход на Psiphon и проверка TCP-доступности | Трафик proxy-маршрута проходит через Psiphon; direct-правила не меняются | Нет воспроизводимого протокола с packet capture и логами в текущем аудиторском наборе | Не подтверждено |
-| Не зафиксировано | То же | Отказ самого Psiphon при живом Core | Поведение должно быть заранее определено; не должно быть скрытой утечки | Отдельный probe Psiphon в watcher отсутствует; сетевой результат не измерен | Не подтверждено |
-| Не зафиксировано | То же | Остановка/аварийное завершение Core при включённом router mode | Заранее выбранная fail-open или fail-closed политика для IPv4, IPv6 и DNS | Код очищает Core/TUN routing state; наличие kill-switch не подтверждено | Не подтверждено |
-| Не зафиксировано | То же | Переключение subscription → Psiphon → subscription под нагрузкой | Нет пакетов в обход заданной политики; нет зависших маршрутов | Нет packet capture на WAN/LAN и сопоставленных логов переключения | Не подтверждено |
-| Не зафиксировано | То же | Повторный reboot и восстановление при недоступном пуле | Предсказуемое восстановление или явная ошибка без повреждения конфигурации | Требуется отдельный протокол испытания | Не подтверждено |
+| Not recorded | OpenWrt 25.12.x, x86_64 — project target | Loss of all subscription servers, switch to Psiphon and verify TCP connectivity | Proxy-routed traffic uses Psiphon; direct rules remain unchanged | No reproducible packet-capture and log record is available in the current audit set | Not verified |
+| Not recorded | Same | Psiphon itself fails while Core remains alive | Behavior is explicitly defined; no hidden traffic leak | No separate Psiphon probe exists in the watcher; network result was not measured | Not verified |
+| Not recorded | Same | Core stops or crashes while router mode is enabled | A preselected fail-open or fail-closed policy for IPv4, IPv6 and DNS | Code clears Core/TUN routing state; a kill switch has not been confirmed | Not verified |
+| Not recorded | Same | Subscription → Psiphon → subscription transition under load | No packets bypass the configured policy; no stale routes remain | No correlated WAN/LAN packet captures and transition logs are available | Not verified |
+| Not recorded | Same | Repeated reboot and recovery while the pool is unavailable | Predictable recovery or an explicit error without configuration damage | A separate test record is required | Not verified |
 
-Для каждого будущего испытания следует сохранять: точную версию OpenWrt и ядра, архитектуру и модель устройства, версию/commit Sulfat, режим DNS и маршрутизации, состав тестового пула без секретов, время начала/окончания, логи Core и watcher, `ip rule`, таблицы маршрутов IPv4/IPv6, снимки nftables и packet capture на LAN/WAN. Подписки, ключи, пароли и публичные IP, которые оператор не хочет раскрывать, должны быть удалены или замаскированы.
+For each future test, record the exact OpenWrt and kernel versions, architecture and device model, Sulfat version/commit, DNS and routing modes, test-pool composition without secrets, start/end times, Core and watcher logs, `ip rule`, IPv4/IPv6 route tables, nftables snapshots and LAN/WAN packet captures. Subscription URLs, keys, passwords and public IP addresses the operator does not wish to disclose must be removed or masked.
 
-### Критерии приёмки сетевой политики
+### Network-policy acceptance criteria
 
-До заявления о fail-closed или об отсутствии утечек нужно подтвердить на реальном устройстве:
+Before claiming fail-closed behavior or absence of leaks, verify on a real device:
 
-1. IPv4 TCP и UDP при остановке Core, исчезновении TUN и неудачном запуске Psiphon.
-2. IPv6 TCP и UDP в тех же сценариях; отдельно проверить отсутствие обхода IPv4-only правил.
-3. DNS-запросы LAN-клиентов и самого роутера до, во время и после переключения; проверить, не появляется ли незапланированный WAN resolver.
-4. Прямые RU-маршруты и пользовательские direct-правила — не должны случайно уходить в Psiphon или менять направление.
-5. Повторные переключения и длительный отказ обоих каналов — без циклического перезапуска, оставшихся правил и неконтролируемого прямого выхода.
+1. IPv4 TCP and UDP during Core shutdown, TUN disappearance and failed Psiphon startup.
+2. IPv6 TCP and UDP in the same scenarios; specifically check for bypass of IPv4-only rules.
+3. DNS requests from LAN clients and the router before, during and after transitions; check for an unintended WAN resolver.
+4. RU direct routes and user-defined direct rules; they must not unexpectedly enter Psiphon or change direction.
+5. Repeated transitions and prolonged failure of both paths, without restart loops, stale rules or uncontrolled direct egress.
 
-Пока эти измерения не выполнены, результат обозначается как «не проверено», а не «пройдено».
+Until these measurements are completed, the result must be marked **not verified**, not passed.
 
-## 12. Сводка замечаний аудита
+## 12. Audit findings summary
 
-| Область | Техническая позиция | Оценка |
+| Area | Technical position | Assessment |
 |---|---|---|
-| Runtime в `/tmp` | Экономия постоянного хранилища; настройки хранятся отдельно | Обоснованное решение |
-| Восстановление после reboot | Нужно из-за очистки `/tmp` | Обоснованное решение с сетевой зависимостью |
-| Self-signed HTTPS | Локальная панель без публичной PKI | Обоснованное решение с ограничением доверия |
-| IP-based подписки | Нужны для совместимости | Сохранять |
-| HTTP подписки | Нет транспортной TLS-защиты | Осознанный риск |
-| IPv4 fallback с `--no-check-certificate` | Совместимость с отдельными источниками, но проверка сертификата отключается целиком | Требует усиления/ограничения |
-| Bootstrap из изменяемой ветки | Root execution of mutable code | Реальная проблема цепочки поставки |
-| Обновление панели без подписанного manifest | Размер и синтаксис не удостоверяют источник | Реальная проблема целостности |
-| Очистка правил по priority/table | Не подтверждается владение каждым объектом | Требует исправления |
-| Внутренние CGI исключения | Нужны для локальных вызовов | Требуют проверки границ доверия |
-| Psiphon failover | Общий Core/TUN lifecycle; три неудачных проверки пула, cooldown 300 секунд | Нет отдельного контроля фактической доступности Psiphon |
-| Возврат с Psiphon | Две проверки сборки пула, затем live URL-test после переключения | Сборка конфигурации не равна доступности серверов |
-| Отказ Core/Psiphon | Watchdog очищает Core/TUN state | Fail-closed и отсутствие утечек не подтверждены |
-| Модель угроз | Определены активы, нарушители и границы доверия | Не является доказательством предотвращения атак |
-| Security Validation | Есть статические smoke checks и тест с имитацией ip/nft | Нет зафиксированных динамических packet-capture испытаний на роутере |
-| Комментарий о Core v6.1.1 | Устаревшее описание | Документационная ошибка |
+| Runtime in `/tmp` | Saves persistent storage; settings are stored separately | Justified decision |
+| Reboot recovery | Required because `/tmp` is cleared | Justified decision with network dependency |
+| Self-signed HTTPS | Local panel without public PKI | Justified decision with a trust limitation |
+| IP-based subscriptions | Required for compatibility | Preserve support |
+| HTTP subscriptions | No transport-level TLS protection | Accepted risk |
+| IPv4 fallback using `--no-check-certificate` | Supports some sources but disables certificate verification entirely | Requires hardening/restriction |
+| Bootstrap from a mutable branch | Executes mutable code as root | Supply-chain issue |
+| Panel update without a signed manifest | File size and syntax do not authenticate origin | Integrity issue |
+| Cleanup by rule priority/table | Does not confirm ownership of each object | Requires remediation |
+| Internal CGI exceptions | Needed for local calls | Trust boundaries require testing |
+| Psiphon failover | Shared Core/TUN lifecycle; three failed pool checks; 300-second cooldown | No separate verification of actual Psiphon availability |
+| Return from Psiphon | Two pool-build checks, followed by live URL tests after switching | Configuration build does not prove server reachability |
+| Core/Psiphon failure | Watchdog clears Core/TUN state | Fail-closed behavior and absence of leaks are unverified |
+| Threat model | Assets, threat actors and trust boundaries are identified | Not proof that attacks are prevented |
+| Security validation | Static smoke checks and an ip/nft mock test exist | No recorded dynamic router packet-capture tests |
+| Core v6.1.1 comment | Outdated description | Documentation defect |
 
-## 13. Приоритеты дальнейшей работы
+## 13. Recommended work priorities
 
-### Приоритет 1 — политика отказа и предотвращение утечек
+### Priority 1 — Failure policy and leak prevention
 
-- выбрать и явно задокументировать fail-open или fail-closed для IPv4, IPv6 и DNS;
-- если требуется fail-closed — спроектировать и испытать kill-switch, который сохраняется при остановке Core и исчезновении TUN;
-- проверить поведение WAN/LAN packet capture при отказе Core, Psiphon и обоих каналов;
-- не заявлять отсутствие утечек до прохождения этих испытаний.
+- Explicitly choose and document fail-open or fail-closed behavior for IPv4, IPv6 and DNS.
+- If fail-closed is required, design and test a kill switch that remains effective when Core stops and TUN disappears.
+- Capture WAN/LAN traffic during Core, Psiphon and total-path failures.
+- Do not claim that leaks are impossible until these tests pass.
 
-### Приоритет 2 — контроль аварийного канала Psiphon
+### Priority 2 — Psiphon fallback health monitoring
 
-- добавить проверку фактической доступности через Psiphon, а не только проверку PID Core;
-- определить поведение при живом Core и неработающем Psiphon;
-- определить ограниченные повторные попытки/перезапуски и защиту от циклов;
-- проверять реальную доступность subscription-серверов до возврата из standalone, а не только возможность собрать конфигурацию;
-- проверить очистку сетевых объектов после каждого успешного и неуспешного перехода.
+- Add a real availability check through Psiphon, not just a Core PID check.
+- Define behavior when Core is alive but Psiphon is not working.
+- Define bounded retry/restart behavior and loop prevention.
+- Verify actual subscription-server reachability before returning from standalone mode, rather than checking only whether a configuration can be built.
+- Verify network-object cleanup after every successful and failed transition.
 
-### Приоритет 3 — владение сетевыми объектами
+### Priority 3 — Network-object ownership
 
-- определить надёжные признаки принадлежности nftables/ip rule/route;
-- удалять только объекты Sulfat/Core;
-- проверить сценарии аварийной остановки и повторного запуска для IPv4 и IPv6.
+- Define reliable ownership markers for nftables, IP rules and routes.
+- Remove only Sulfat/Core-owned objects.
+- Test crash, stop and restart scenarios for IPv4 and IPv6.
 
-### Приоритет 4 — цепочка поставки
+### Priority 4 — Software supply chain
 
-- закрепить commit bootstrap;
-- добавить подписанный manifest;
-- проверять файлы панели и исполняемые скрипты до активации;
-- определить ротацию доверенного ключа.
+- Pin the bootstrap commit.
+- Add a signed manifest.
+- Verify panel files and executable scripts before activation.
+- Define trusted-key rotation.
 
-### Приоритет 5 — подписки и TLS
+### Priority 5 — Subscriptions and TLS
 
-- сохранить поддержку IP-адресов;
-- исследовать причины отказа TLS для IPv4 URL;
-- по возможности использовать проверку сертификата с корректным IP SAN или доверенным CA;
-- сделать fallback без проверки сертификата явным и ограниченным;
-- отдельно предупреждать о HTTP;
-- проверить редиректы, адрес назначения и содержимое ответа.
+- Preserve IP-address support.
+- Investigate TLS failures for IPv4 URLs.
+- Prefer certificate verification using a correct IP SAN or trusted CA where possible.
+- Make any certificate-verification bypass explicit and narrowly scoped.
+- Warn separately about HTTP.
+- Verify redirects, destination addresses and response contents.
 
-### Приоритет 6 — CGI и внутреннее доверие
+### Priority 6 — CGI and internal trust
 
-- составить карту вызывающих процессов;
-- минимизировать внутренние исключения;
-- проверить loopback и CGI environment;
-- добавить негативные тесты внешних запросов.
+- Map the calling processes.
+- Minimize internal exceptions.
+- Verify loopback handling and the CGI environment.
+- Add negative tests for external requests.
 
-### Приоритет 7 — динамическая валидация
+### Priority 7 — Dynamic validation
 
-- выполнять тесты отказа Core, Psiphon и обоих каналов на целевом роутере;
-- фиксировать IPv4/IPv6/DNS packet capture, логи и таблицы маршрутов;
-- сохранять версию прошивки, commit Sulfat, сценарий, ожидаемый и фактический результат;
-- отделять статические CI-проверки от испытаний на реальном устройстве.
+- Test Core, Psiphon and total-path failures on the target router.
+- Record IPv4/IPv6/DNS packet captures, logs and route tables.
+- Preserve firmware version, Sulfat commit, scenario, expected result and observed result.
+- Keep static CI checks distinct from real-device tests.
 
-## 14. Заключение
+## 14. Conclusion
 
-Sulfat использует runtime в RAM, автоматическое восстановление, локальный самоподписанный HTTPS и поддержку IP-based подписок по конкретным причинам, связанным с эксплуатацией на OpenWrt.
+Sulfat uses a RAM-based runtime, automatic recovery, local self-signed HTTPS and IP-based subscription support for specific operational reasons related to OpenWrt deployment.
 
-Эти решения нельзя оценивать в отрыве от целевого оборудования и сетевой среды. Но они также не отменяют необходимости безопасной цепочки поставки, проверки целостности обновлений, точного владения системными сетевыми объектами и строгой границы между браузерными и внутренними привилегированными вызовами.
+These choices must be evaluated in the context of the target hardware and network environment. They do not remove the need for a secure software supply chain, update-integrity verification, precise ownership of system network objects or a strict trust boundary between browser-facing and privileged internal calls.
 
-На текущем этапе Sulfat следует описывать как **проект с документированной моделью безопасности, выявленными рисками и определённым планом их устранения**. Это описание зрелости процесса, а не утверждение о доказанной безопасности приложения.
+At this stage, Sulfat should be described as **a project with a documented security model, identified risks and a defined remediation plan**. This describes the maturity of the security process; it is not a claim that the application has been proven secure.
 
-Цель проекта — сохранить совместимость и работоспособность на целевых роутерах, устраняя реальные риски без необоснованного разрушения архитектуры. Выводы о fail-open/fail-closed, DNS и отсутствии утечек должны опираться на воспроизводимые динамические испытания, а не только на чтение исходного кода.
+The project goal is to preserve compatibility and functionality on target routers while addressing real risks without unnecessarily dismantling the architecture. Conclusions about fail-open/fail-closed behavior, DNS and the absence of leaks must be based on reproducible dynamic tests, not source review alone.
