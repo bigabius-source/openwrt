@@ -67,8 +67,7 @@ APP="$LOCK_APP" SULFAT_PERSIST_DIR="$LOCK_PERSIST" sh "$ROOT/www/cgi-bin/server-
 
 # Legacy directory locks and ownerless/ambiguous locks fail closed.
 mkdir "$LOCK_APP/pool-refresh.lock"
-printf '%s\n' '
- > "$LOCK_APP/pool-refresh.lock/pid"
+printf '%s\n' 'invalid-owner' > "$LOCK_APP/pool-refresh.lock/pid"
 APP="$LOCK_APP" SULFAT_PERSIST_DIR="$LOCK_PERSIST" sh "$ROOT/www/cgi-bin/server-pool" > "$TMP/legacy-lock-response.txt"
 [ -d "$LOCK_APP/pool-refresh.lock" ]
 rm -rf "$LOCK_APP/pool-refresh.lock"
