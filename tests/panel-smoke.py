@@ -73,5 +73,5 @@ assert 'CONTENT_LENGTH' in language and '-le 4096' in language, "Language endpoi
 assert 'REQUEST_METHOD' in api_cgi and 'HTTP_ORIGIN' in api_cgi, "Core API proxy must enforce HTTP method and same-origin POST"
 assert '[ "$request_method" = "$method" ]' in api_cgi, "Core API proxy must not execute POST actions through GET"
 assert 'SameSite=Strict' in auth_login, "Session cookie must retain strict same-site policy"
-assert 'username == "root"' in auth_guard, "Session guard must continue to require the root account"
+assert '.values.username == "root"' in auth_guard, "Session guard must continue to require the root account"
 print("CGI authentication and CSRF boundary checks passed.")
