@@ -13,6 +13,7 @@ Sulfat Router is an active experimental project. The goal is to provide a small,
 | Panel authentication | OpenWrt `rpcd` root session, server-side CGI guard, HTTPS-only LAN listener on port 8088 |
 | Subscription catalog | Persistent subscription data is stored under `/etc/sulfat/subscriptions` |
 | Manual server failover | Implemented: two failed URL-test results switch to `lowest`; two successful results return to the saved manual server. CI smoke tests pass; real-router outage/recovery test remains pending |
+| Psiphon maintenance-connectivity mode | Optional automatic fallback integrated through Hiddify Core v6.2.1; three failed pool checks switch to Psiphon, two successful recovery checks return to subscriptions. CI state-machine checks pass; live Psiphon service and real-router recovery tests remain pending |
 | DNS and split-routing controls | Implemented in the panel; behavior still needs device-level validation |
 | Transparent router mode | Experimental; not yet fully validated end to end |
 | Other architectures | Not currently supported |
@@ -21,7 +22,7 @@ Sulfat Router is an active experimental project. The goal is to provide a small,
 
 - **Project-tested:** VLESS over TCP with REALITY security and Vision flow (`xtls-rprx-vision`) has passed the Sulfat Core parse/build checks.
 - **Recognized URI inputs, not blanket compatibility claims:** VLESS, VMess, Trojan, Shadowsocks, TUIC and Hysteria 2 URI schemes are accepted by the input handler. Each URI variant still depends on the bundled Core parser and configuration builder.
-- **Not independently verified in Sulfat:** VMess, Trojan, Shadowsocks, Hysteria 2, TUIC, WireGuard, AmneziaWG, SOCKS, HTTP proxy, ShadowTLS, NaiveProxy, Mieru, Psiphon, DNSTT, MasterDNS and Soar have not each passed separate end-to-end Sulfat tests.
+- **Not independently verified end to end in Sulfat:** VMess, Trojan, Shadowsocks, Hysteria 2, TUIC, WireGuard, AmneziaWG, SOCKS, HTTP proxy, ShadowTLS, NaiveProxy, Mieru, Psiphon, DNSTT, MasterDNS and Soar. Psiphon has separate Core configuration/build and failover-state-machine smoke checks, but live connectivity to the external Psiphon network and real-router recovery are not certified.
 
 ## Important limitations
 
