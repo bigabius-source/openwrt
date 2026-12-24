@@ -76,7 +76,7 @@ fi
 # Publish a complete owner record atomically: ln creates the lock name in one step.
 owner_tmp="$(mktemp "$APP/.pool-refresh-owner.XXXXXX" 2>/dev/null || true)"
 if [ -n "$owner_tmp" ]; then
- LOCK_OWNER="$ ${owner_tmp##*/}"
+ LOCK_OWNER="$$ ${owner_tmp##*/}"
  printf '%s\n' "$LOCK_OWNER" > "$owner_tmp"
  if ln "$owner_tmp" "$LOCK" 2>/dev/null; then
   if [ -f "$LOCK" ] && [ ! -d "$LOCK" ] &&
