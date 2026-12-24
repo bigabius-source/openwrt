@@ -62,6 +62,8 @@ async function refreshRouterMode(){
   $('routerModeToggle').textContent=enabled?'Отключить прозрачный режим':'Включить прозрачный режим';
   $('modeLabel').textContent=persistent?'Прозрачный режим': 'Локальный прокси';
   $('routerModeState').textContent=enabled?'Прозрачный режим включён ('+(d.tun||'TUN')+'). Автовосстановление включено.':persistent?'Прозрачный режим временно выключен. Нажми кнопку подключения, чтобы включить его снова.':'Работает режим локального прокси.';
+  if(enabled&&$('psiphonMode')?.value==='auto'&&d.psiphon_failover==='standalone')$('routerModeState').textContent+=' Автоматический резерв Psiphon активен: подписка недоступна.';
+  else if(enabled&&$('psiphonMode')?.value==='auto'&&d.psiphon_failover==='subscription')$('routerModeState').textContent+=' Автоматический резерв Psiphon ожидает отказа всех серверов подписки.';
  }catch(e){$('routerModeState').textContent='Не удалось получить состояние прозрачного режима.'}
 }
 async function refreshConnectionPolicyStatus(){
@@ -233,7 +235,7 @@ function makeSettings(){
  ].filter(rule=>rule.rule_set?.length||rule.domain_suffixes?.length||rule.ip_cidrs?.length);
  const settings={'remote-dns-address':remote,'direct-dns-address':direct,'remote-dns-domain-strategy':'prefer_ipv4','direct-dns-domain-strategy':'prefer_ipv4','enable-clash-api':true,'clash-api-port':16756,'url-test-interval':Math.round(parseInt($('pingInterval')?.value||connectionPolicy.interval||'5m',10)*60),'balancer-strategy':'round-robin','route-rule':{rules}};
  const psiphonMode=$('psiphonMode')?.value||'off';
- if(psiphonMode==='psiphon'||psiphonMode==='standalone'){
+ if(psiphonMode==='auto'||psiphonMode==='psiphon'||psiphonMode==='standalone'){
   const region=$('psiphonRegion')?.value||'AUTO';
   if(!/^(AUTO|[A-Z]{2})$/.test(region))throw new Error('Некорректный регион Psiphon');
   settings['sulfat-psiphon-mode']=psiphonMode;
@@ -248,7 +250,7 @@ function makeSettings(){
 $('remoteDns').onchange=()=>{$('remoteDnsCustom').hidden=$('remoteDns').value!=='custom'};
 $('directDns').onchange=()=>{$('directDnsCustom').hidden=$('directDns').value!=='custom'};
 function syncPsiphonControls(){
- const enabled=['psiphon','standalone'].includes($('psiphonMode')?.value);
+ const enabled=['auto','psiphon','standalone'].includes($('psiphonMode')?.value);
  $('psiphonRegionField').hidden=!enabled;
  $('psiphonRegion').disabled=!enabled;
 }
@@ -363,7 +365,14 @@ async function connectNow(){
    const response=await fetch('/cgi-bin/stop',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
    const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||'Не удалось подготовить Core к прозрачному режиму');
   }
-  if(persistent&&selectedMode!=='standalone'){
+  const settings=JSON.stringify(makeSettings());
+  // Automatic failover is a transparent-router feature. Persist the selected
+  // mode/settings before router-mode reads settings.json.
+  if(persistent||selectedMode==='auto'){
+   const saved=await fetch('/cgi-bin/save-settings',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&settings='+encodeURIComponent(settings),credentials:'same-origin'});
+   const savedResult=await saved.json();if(!saved.ok||savedResult.error||!savedResult.saved)throw new Error(savedResult.error||'Не удалось сохранить настройки перед запуском');
+  }
+  if((persistent||selectedMode==='auto')&&selectedMode!=='standalone'){
    const action=routerEnabled?'disable':'enable';
    const response=await fetch('/cgi-bin/router-mode?action='+action,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
    const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||(action==='enable'?'Не удалось включить прозрачную маршрутизацию':'Не удалось отключить прозрачную маршрутизацию'));
@@ -371,7 +380,6 @@ async function connectNow(){
    await refresh();return;
   }
   const mode=selectedMode;
-  const settings=JSON.stringify(makeSettings());
   if(mode==='standalone'){
    const saved=await fetch('/cgi-bin/save-settings',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Sulfat-Action':'1'},body:'action=1&settings='+encodeURIComponent(settings),credentials:'same-origin'});
    const savedResult=await saved.json();if(!saved.ok||savedResult.error||!savedResult.saved)throw new Error(savedResult.error||'Не удалось сохранить настройки Psiphon');
@@ -470,7 +478,7 @@ async function restorePanelSettings(){
   setDns('remoteDns','remoteDnsCustom',settings['remote-dns-address']);
   setDns('directDns','directDnsCustom',settings['direct-dns-address']==='1.1.1.1'?'local':settings['direct-dns-address']);
   const unblocker=settings.unblocker||{};
-  $('psiphonMode').value=settings['sulfat-psiphon-mode']==='standalone'?'standalone':(settings['chain-status']==='unblocker'&&unblocker.mode==='psiphon'?'psiphon':'off');
+  $('psiphonMode').value=settings['sulfat-psiphon-mode']==='auto'?'auto':(settings['sulfat-psiphon-mode']==='standalone'?'standalone':(settings['chain-status']==='unblocker'&&unblocker.mode==='psiphon'?'psiphon':'off'));
   const region=String(settings['sulfat-psiphon-region']||unblocker.psiphon?.region||'AUTO').toUpperCase();
   $('psiphonRegion').value=Array.from($('psiphonRegion').options).some(option=>option.value===region)?region:'AUTO';
   syncPsiphonControls();

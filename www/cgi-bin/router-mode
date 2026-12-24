@@ -27,11 +27,14 @@ if [ "$action" = status ]; then
   case "$wp" in ''|*[!0-9]*) wp="";; esac
   persistent_mode=false
   [ ! -s /etc/sulfat/router-mode.enabled ] || persistent_mode=true
+  psiphon_failover="disabled"
+  [ ! -s /etc/sulfat/psiphon-failover.state ] || psiphon_failover="$(sed -n 's/^mode=//p' /etc/sulfat/psiphon-failover.state | head -n 1)"
+  psiphon_reason="$(sed -n 's/^reason=//p' /etc/sulfat/psiphon-failover.state 2>/dev/null | head -n 1)"
   if [ -s "$APP/router.mode" ] && [ -n "$pid" ] && [ -n "$wp" ] && kill -0 "$pid" 2>/dev/null && kill -0 "$wp" 2>/dev/null && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core" && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq -- "--router" && [ -r "/proc/$wp/cmdline" ] && tr '\000' ' ' < "/proc/$wp/cmdline" | grep -Fq "$RUNTIME watch"; then
     tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
-    printf '{"ok":true,"router_mode":true,"persistent_mode":%s,"tun":"%s"}\n' "$persistent_mode" "$tun"
+    printf '{"ok":true,"router_mode":true,"persistent_mode":%s,"tun":"%s","psiphon_failover":"%s","psiphon_reason":"%s"}\n' "$persistent_mode" "$tun" "$psiphon_failover" "$psiphon_reason"
   else
-    printf '{"ok":true,"router_mode":false,"persistent_mode":%s}\n' "$persistent_mode"
+    printf '{"ok":true,"router_mode":false,"persistent_mode":%s,"psiphon_failover":"%s","psiphon_reason":"%s"}\n' "$persistent_mode" "$psiphon_failover" "$psiphon_reason"
   fi
   exit 0
 fi
@@ -80,9 +83,12 @@ disable_router() {
 }
 
 if [ "$action" = disable ]; then
+  if [ "${SULFAT_FAILOVER_TRANSITION:-0}" != 1 ] && [ -x "$APP/psiphon-failover.sh" ]; then
+    APP="$APP" sh "$APP/psiphon-failover.sh" stop >/dev/null 2>&1 || true
+  fi
   disable_router
   mkdir -p /etc/sulfat
-  printf 'disabled\\n' > /etc/sulfat/router-mode.disabled
+  printf 'disabled\n' > /etc/sulfat/router-mode.disabled
   chmod 0600 /etc/sulfat/router-mode.disabled
   echo '{"ok":true,"router_mode":false,"persistent_mode":true,"temporarily_disabled":true}'
   exit 0
@@ -93,7 +99,26 @@ rm -f /etc/sulfat/router-mode.disabled
 [ -x "$APP/hiddify-core" ] || { json_error "Hiddify Core не найден. Повторно запусти install.sh."; exit 0; }
 [ -s "$APP/settings.json" ] || { json_error "Сначала сохрани настройки DNS и маршрутов."; exit 0; }
 PSIPHON_STANDALONE=0
-if jq -e '.["sulfat-psiphon-mode"]=="standalone"' "$APP/settings.json" >/dev/null 2>&1; then
+AUTO_POOL_AVAILABLE=0
+if jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1; then
+  if SULFAT_PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}" sh "$APP/server-pool.sh" >> "$APP/router-mode.log" 2>&1 && jq -e '((.outbounds // [])|length)>0 or ((.endpoints // [])|length)>0' "$APP/server-pool.json" >/dev/null 2>&1; then
+    AUTO_POOL_AVAILABLE=1
+    # A user-requested start with a valid saved pool must prefer subscription servers.
+    # The watcher writes "subscription" before its own recovery transition, so this
+    # also safely repairs a stale standalone marker left by an earlier test session.
+    if [ "$(sed -n 's/^mode=//p' /etc/sulfat/psiphon-failover.state 2>/dev/null | head -n 1)" != subscription ]; then
+      printf 'mode=subscription\nreason=subscription-pool-available\nchanged=%s\n' "$(date +%s)" > /etc/sulfat/psiphon-failover.state
+      chmod 0600 /etc/sulfat/psiphon-failover.state
+    fi
+  else
+    mkdir -p /etc/sulfat
+    printf 'mode=standalone\nreason=no-subscription-servers\nchanged=%s\n' "$(date +%s)" > /etc/sulfat/psiphon-failover.state
+    chmod 0600 /etc/sulfat/psiphon-failover.state
+  fi
+fi
+FAILOVER_MODE="$(sed -n 's/^mode=//p' /etc/sulfat/psiphon-failover.state 2>/dev/null | head -n 1)"
+if jq -e '.["sulfat-psiphon-mode"]=="standalone"' "$APP/settings.json" >/dev/null 2>&1 ||
+   { [ "$FAILOVER_MODE" = standalone ] && jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1; }; then
   PSIPHON_STANDALONE=1
   region="$(jq -r '.["sulfat-psiphon-region"] // "AUTO"' "$APP/settings.json")"
   case "$region" in AUTO) region="";; [A-Z][A-Z]) ;; *) json_error "Некорректный регион Psiphon."; exit 0;; esac
@@ -104,7 +129,21 @@ if jq -e '.["sulfat-psiphon-mode"]=="standalone"' "$APP/settings.json" >/dev/nul
     printf '%s\n' '{"outbounds":[{"type":"psiphon","tag":"Psiphon"}],"endpoints":[]}' > "$APP/psiphon-standalone-input.json"
   fi
 else
-  [ -s "$APP/subscription.txt" ] || { json_error "Сначала добавь подписку или выбери самостоятельный Psiphon."; exit 0; }
+  if [ ! -s "$APP/subscription.txt" ]; then
+    if ! { jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1 && { [ "$FAILOVER_MODE" = standalone ] || [ "$AUTO_POOL_AVAILABLE" = 1 ]; }; }; then
+      json_error "Сначала добавь подписку или выбери самостоятельный Psiphon."
+      exit 0
+    fi
+  fi
+fi
+SETTINGS_ARG="$APP/settings.json"
+if [ "$PSIPHON_STANDALONE" -eq 1 ] && jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1; then
+  if ! jq '.["sulfat-psiphon-mode"]="standalone"' "$APP/settings.json" > "$APP/psiphon-failover-settings.json"; then
+    json_error "Не удалось подготовить настройки автоматического Psiphon."
+    exit 0
+  fi
+  chmod 0600 "$APP/psiphon-failover-settings.json"
+  SETTINGS_ARG="$APP/psiphon-failover-settings.json"
 fi
 [ -c /dev/net/tun ] || { json_error "Нет /dev/net/tun. Прозрачный режим не запущен."; exit 0; }
 command -v nft >/dev/null 2>&1 || { json_error "Не найдена команда nft."; exit 0; }
@@ -133,6 +172,9 @@ if [ -s "$APP/router.mode" ]; then
   wp="$(cat "$APP/router-watchdog.pid" 2>/dev/null || true)"
   case "$wp" in ''|*[!0-9]*) wp="";; esac
   if [ -n "$current" ] && [ -n "$wp" ] && kill -0 "$current" 2>/dev/null && kill -0 "$wp" 2>/dev/null && [ -r "/proc/$current/cmdline" ] && tr '\000' ' ' < "/proc/$current/cmdline" | grep -Fq "$APP/hiddify-core" && tr '\000' ' ' < "/proc/$current/cmdline" | grep -Fq -- "--router" && [ -r "/proc/$wp/cmdline" ] && tr '\000' ' ' < "/proc/$wp/cmdline" | grep -Fq "$RUNTIME watch"; then
+    if [ -x "$APP/psiphon-failover.sh" ] && jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1; then
+      APP="$APP" sh "$APP/psiphon-failover.sh" start >/dev/null 2>&1 || true
+    fi
     echo '{"ok":true,"router_mode":true,"message":"Прозрачный режим уже включён."}'
     exit 0
   fi
@@ -169,7 +211,7 @@ fi
 if [ "$PSIPHON_STANDALONE" -eq 1 ]; then
   # Standalone Psiphon uses the exact same Core settings (DNS + route rules)
   # and the same transparent TUN runtime as subscription mode.
-  if ! "$APP/hiddify-core" build -c "$APP/psiphon-standalone-input.json" -d "$APP/settings.json" -o "$APP/config-router-check.json" >> "$APP/router-mode.log" 2>&1; then
+  if ! "$APP/hiddify-core" build -c "$APP/psiphon-standalone-input.json" -d "$SETTINGS_ARG" -o "$APP/config-router-check.json" >> "$APP/router-mode.log" 2>&1; then
     json_error "Core не смог собрать Psiphon с текущими DNS и правилами маршрутизации."
     exit 0
   fi
@@ -191,7 +233,7 @@ else
     json_error "В сохранённых подписках нет серверов для подключения."
     exit 0
   fi
-  if ! "$APP/hiddify-core" build -c "$APP/server-pool.json" -d "$APP/settings.json" -o "$APP/config-router-check.json" >> "$APP/router-mode.log" 2>&1; then
+  if ! "$APP/hiddify-core" build -c "$APP/server-pool.json" -d "$SETTINGS_ARG" -o "$APP/config-router-check.json" >> "$APP/router-mode.log" 2>&1; then
     json_error "Hiddify Core не принял общий пул серверов. Прозрачный режим не запущен."
     exit 0
   fi
@@ -206,7 +248,7 @@ for entry in /sys/class/net/*/tun_flags; do
 done
 printf '%s\n' "starting" > "$APP/router.mode"
 cd "$APP"
-env PATH="$APP/bin" "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 --router </dev/null >> "$APP/core.log" 2>&1 &
+env PATH="$APP/bin" "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$SETTINGS_ARG" --listen 127.0.0.1:17078 --router </dev/null >> "$APP/core.log" 2>&1 &
 newpid=$!
 echo "$newpid" > "$APP/core.pid"
 
@@ -233,7 +275,7 @@ if [ -z "$TUN" ] || ! kill -0 "$newpid" 2>/dev/null; then
   sh "$RUNTIME" cleanup "" >/dev/null 2>&1 || true
   rm -f "$APP/router.mode" "$APP/router.tun" "$APP/tun.before"
   if [ "$WAS_RUNNING" -eq 1 ]; then
-    "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 </dev/null >> "$APP/core.log" 2>&1 &
+    "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$SETTINGS_ARG" --listen 127.0.0.1:17078 </dev/null >> "$APP/core.log" 2>&1 &
     echo $! > "$APP/core.pid"
   fi
   json_error "Core не создал TUN-интерфейс. Проверь core.log; обычный прокси-режим восстановлен, если он работал до переключения."
@@ -264,7 +306,7 @@ if ! sh "$RUNTIME" ensure "$TUN"; then
   sh "$RUNTIME" cleanup "$TUN" >/dev/null 2>&1 || true
   rm -f "$APP/router.mode" "$APP/router.tun" "$APP/tun.before"
   if [ "$WAS_RUNNING" -eq 1 ]; then
-    "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 </dev/null >> "$APP/core.log" 2>&1 &
+    "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$SETTINGS_ARG" --listen 127.0.0.1:17078 </dev/null >> "$APP/core.log" 2>&1 &
     echo $! > "$APP/core.pid"
   fi
   json_error "Не удалось добавить временные разрешающие правила в firewall4. Core остановлен; прежний режим восстановлен, если он работал."
@@ -280,7 +322,7 @@ sleep 1
 if ! kill -0 "$watchpid" 2>/dev/null; then
   disable_router
   if [ "$WAS_RUNNING" -eq 1 ]; then
-    "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$APP/settings.json" --listen 127.0.0.1:17078 </dev/null >> "$APP/core.log" 2>&1 &
+    "$APP/hiddify-core" -D "$APP/work" run -c "$CONFIG_ARG" -d "$SETTINGS_ARG" --listen 127.0.0.1:17078 </dev/null >> "$APP/core.log" 2>&1 &
     echo $! > "$APP/core.pid"
   fi
   json_error "Не запустился watchdog временных firewall-правил. Прозрачный режим отключён."
@@ -289,4 +331,11 @@ fi
 mkdir -p /etc/sulfat
 printf 'enabled\n' > /etc/sulfat/router-mode.enabled
 chmod 0600 /etc/sulfat/router-mode.enabled
+if [ -x "$APP/psiphon-failover.sh" ] && jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1; then
+  [ -s /etc/sulfat/psiphon-failover.state ] || {
+    printf 'mode=subscription\nreason=initial\nchanged=%s\n' "$(date +%s)" > /etc/sulfat/psiphon-failover.state
+    chmod 0600 /etc/sulfat/psiphon-failover.state
+  }
+  APP="$APP" sh "$APP/psiphon-failover.sh" start >> "$APP/psiphon-failover.log" 2>&1 || true
+fi
 echo '{"ok":true,"router_mode":true,"message":"Прозрачная маршрутизация включена и будет восстановлена после перезагрузки."}'

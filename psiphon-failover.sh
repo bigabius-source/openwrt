@@ -1,0 +1,151 @@
+#!/bin/sh
+# Automatic subscription <-> standalone Psiphon failover for transparent router mode.
+set -u
+trap '' HUP
+APP="${APP:-/tmp/sulfat-router}"
+STATE="/etc/sulfat/psiphon-failover.state"
+PIDFILE="$APP/psiphon-failover.pid"
+LOG="$APP/psiphon-failover.log"
+API="http://127.0.0.1:18088"
+INTERVAL=60
+RECOVERY_INTERVAL=300
+BAD_LIMIT=3
+GOOD_LIMIT=2
+COOLDOWN=300
+
+log(){ printf '[%s] %s\n' "$(date)" "$*" >> "$LOG"; }
+read_setting(){
+  [ -s "$APP/settings.json" ] || return 1
+  jq -r '."sulfat-psiphon-mode" // "off"' "$APP/settings.json" 2>/dev/null
+}
+read_mode(){ sed -n 's/^mode=//p' "$STATE" 2>/dev/null | head -n 1; }
+read_time(){ sed -n 's/^changed=//p' "$STATE" 2>/dev/null | head -n 1; }
+write_state(){
+  mode="$1"; reason="$2"; tmp="$STATE.tmp.$$"
+  mkdir -p /etc/sulfat
+  {
+    printf 'mode=%s\n' "$mode"
+    printf 'reason=%s\n' "$reason"
+    printf 'changed=%s\n' "$(date +%s)"
+  } > "$tmp" && chmod 0600 "$tmp" && mv "$tmp" "$STATE"
+}
+core_alive(){
+  p="$(cat "$APP/core.pid" 2>/dev/null || true)"
+  case "$p" in ''|*[!0-9]*) return 1;; esac
+  kill -0 "$p" 2>/dev/null && [ -r "/proc/$p/cmdline" ] &&
+    tr '\000' ' ' < "/proc/$p/cmdline" | grep -Fq "$APP/hiddify-core"
+}
+pool_buildable(){
+  SULFAT_PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}" sh "$APP/server-pool.sh" >> "$LOG" 2>&1 || return 1
+  jq -e '((.outbounds // [])|length)>0 or ((.endpoints // [])|length)>0' "$APP/server-pool.json" >/dev/null 2>&1 || return 1
+  "$APP/hiddify-core" build -c "$APP/server-pool.json" -d "$APP/settings.json" -o "$APP/psiphon-recovery-check.json" >> "$LOG" 2>&1 || return 1
+  [ -s "$APP/psiphon-recovery-check.json" ]
+}
+healthy_subscription_servers(){
+  wget -qO "$APP/psiphon-failover-urltest.tmp" -T 60 --header='Content-Type: application/json' --post-data='{"tag":"select"}' "$API/api/urltest" 2>/dev/null || return 2
+  grep -q '"error"' "$APP/psiphon-failover-urltest.tmp" && { rm -f "$APP/psiphon-failover-urltest.tmp"; return 2; }
+  rm -f "$APP/psiphon-failover-urltest.tmp"
+  sleep 8
+  wget -qO "$APP/psiphon-failover-status.tmp" -T 10 "$API/api/status" 2>/dev/null || return 2
+  [ -s "$APP/psiphon-failover-status.tmp" ] || return 2
+  count="$(jq -r '[.proxies.items[]? | select((.tag // .Tag)=="select") | .items[]? | (.urlTestDelay // .url_test_delay // -1) | select(type=="number" and .>0 and .<65000)] | length' "$APP/psiphon-failover-status.tmp" 2>/dev/null || echo 0)"
+  rm -f "$APP/psiphon-failover-status.tmp"
+  case "$count" in ''|*[!0-9]*) count=0;; esac
+  [ "$count" -gt 0 ]
+}
+transition(){
+  target="$1"; reason="$2"
+  previous="$(read_mode)"
+  [ -n "$previous" ] || previous=subscription
+  [ "$previous" != "$target" ] || return 0
+  write_state "$target" "$reason" || return 1
+  log "Switching router mode from $previous to $target ($reason)"
+  # Reuse the one existing transparent TUN path. No UCI, LAN, firewall config,
+  # or routing-policy files are edited; router-mode owns temporary runtime rules.
+  QUERY_STRING=action=disable REQUEST_METHOD=POST SULFAT_INTERNAL_ACTION=1 SULFAT_FAILOVER_TRANSITION=1 sh "$APP/www/cgi-bin/router-mode" >> "$LOG" 2>&1 || { write_state "$previous" transition-disable-failed; return 1; }
+  if ! QUERY_STRING=action=enable REQUEST_METHOD=POST CONTENT_LENGTH=8 SULFAT_INTERNAL_ACTION=1 SULFAT_FAILOVER_TRANSITION=1 sh "$APP/www/cgi-bin/router-mode" >> "$LOG" 2>&1 <<'ACTION'
+action=1
+ACTION
+  then
+    log "Could not start target mode $target; restoring $previous"
+  fi
+  if QUERY_STRING=action=status sh "$APP/www/cgi-bin/router-mode" 2>/dev/null | grep -q '"router_mode":true'; then
+    log "Router mode restarted successfully in $target mode"
+    return 0
+  fi
+  write_state "$previous" transition-start-failed
+  QUERY_STRING=action=enable REQUEST_METHOD=POST CONTENT_LENGTH=8 SULFAT_INTERNAL_ACTION=1 SULFAT_FAILOVER_TRANSITION=1 sh "$APP/www/cgi-bin/router-mode" >> "$LOG" 2>&1 <<'ACTION'
+action=1
+ACTION
+  if QUERY_STRING=action=status sh "$APP/www/cgi-bin/router-mode" 2>/dev/null | grep -q '"router_mode":true'; then
+    log "Previous $previous mode restored after failed transition"
+  else
+    log "CRITICAL: failed to start target $target and failed to restore $previous"
+  fi
+  return 1
+}
+stop_watch(){
+  old="$(cat "$PIDFILE" 2>/dev/null || true)"
+  case "$old" in ''|*[!0-9]*) old="";; esac
+  if [ -n "$old" ] && [ "$old" != "$$" ] && [ -r "/proc/$old/cmdline" ]; then
+    cmd="$(tr '\000' ' ' < "/proc/$old/cmdline" 2>/dev/null || true)"
+    case "$cmd" in *"$APP/psiphon-failover.sh watch"*) kill "$old" 2>/dev/null || true;; esac
+  fi
+  rm -f "$PIDFILE"
+}
+watch_loop(){
+  bad=0; good=0; next_check=0
+  while [ -s "$APP/router.mode" ] && core_alive; do
+    [ "$(read_setting)" = auto ] || { log "Automatic Psiphon mode disabled; watcher exits"; break; }
+    now="$(date +%s)"
+    changed="$(read_time)"; case "$changed" in ''|*[!0-9]*) changed=0;; esac
+    mode="$(read_mode)"; [ "$mode" = standalone ] || mode=subscription
+    if [ "$now" -ge "$next_check" ]; then
+      if [ "$mode" = subscription ]; then
+        if healthy_subscription_servers; then
+          bad=0
+        else
+          bad=$((bad+1))
+          log "No healthy subscription server (check $bad/$BAD_LIMIT)"
+          if [ "$bad" -ge "$BAD_LIMIT" ] && [ $((now-changed)) -ge "$COOLDOWN" ]; then
+            transition standalone all-subscription-servers-unavailable || true
+            bad=0; good=0
+          fi
+        fi
+      else
+        if pool_buildable; then
+          good=$((good+1))
+          log "Subscription pool is valid again (recovery check $good/$GOOD_LIMIT)"
+          if [ "$good" -ge "$GOOD_LIMIT" ] && [ $((now-changed)) -ge "$COOLDOWN" ]; then
+            transition subscription subscription-pool-returned || true
+            good=0; bad=0
+          fi
+        else
+          good=0
+          log "Subscription pool is still empty or invalid; staying on standalone Psiphon"
+        fi
+      fi
+      if [ "$mode" = standalone ]; then next_check=$((now+RECOVERY_INTERVAL)); else next_check=$((now+INTERVAL)); fi
+    fi
+    sleep 5
+  done
+  rm -f "$PIDFILE"
+  log "Automatic Psiphon failover watcher stopped"
+}
+start_watch(){
+  [ "$(read_setting)" = auto ] || return 0
+  old="$(cat "$PIDFILE" 2>/dev/null || true)"
+  case "$old" in ''|*[!0-9]*) old="";; esac
+  if [ -n "$old" ] && kill -0 "$old" 2>/dev/null && [ -r "/proc/$old/cmdline" ] &&
+     tr '\000' ' ' < "/proc/$old/cmdline" | grep -Fq "$APP/psiphon-failover.sh"; then return 0; fi
+  rm -f "$PIDFILE"
+  sh "$APP/psiphon-failover.sh" watch </dev/null >> "$LOG" 2>&1 &
+  echo $! > "$PIDFILE"; chmod 0600 "$PIDFILE"
+}
+case "${1:-}" in
+  start) start_watch;;
+  watch) watch_loop;;
+  stop) stop_watch;;
+  inspect) printf 'mode=%s\nreason=%s\nchanged=%s\n' "$(read_mode)" "$(sed -n 's/^reason=//p' "$STATE" 2>/dev/null | head -n 1)" "$(read_time)";;
+  *) echo "usage: $0 start|watch|stop|inspect" >&2; exit 2;;
+esac

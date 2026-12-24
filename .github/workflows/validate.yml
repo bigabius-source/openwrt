@@ -21,6 +21,7 @@ jobs:
           sh -n router-runtime.sh
           sh -n log-cap.sh
           sh -n connection-watch.sh
+          sh -n psiphon-failover.sh
           sh -n tests/connection-watch-smoke.sh
           sh -n www/cgi-bin/status
           sh -n www/cgi-bin/api
@@ -188,6 +189,8 @@ jobs:
         run: sh tests/server-pool-smoke.sh
       - name: Test manual server health detection and automatic failover
         run: sh tests/connection-watch-smoke.sh
+      - name: Test automatic standalone Psiphon failover
+        run: sh tests/psiphon-failover-smoke.sh
       - name: Test runtime-only router firewall helpers
         run: sh tests/router-runtime-smoke.sh
       - name: Test protected settings save marker
@@ -198,7 +201,7 @@ jobs:
           node --check www/i18n.js
           grep -Fq 'id="updateSafetyText"' www/index.html
           grep -Fq 'style.css?v=20261224-panel26' www/index.html
-          grep -Fq 'app.js?v=20261224-psiphon4' www/index.html
+          grep -Fq 'app.js?v=20261224-psiphon-auto1' www/index.html
           grep -Fq 'i18n.js?v=i18n7' www/index.html
           grep -Fq 'The update may take about 5 minutes.' www/i18n.js
           grep -Fq 'href="/favicon.svg?v=20261224"' www/index.html
