@@ -12,11 +12,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download official Hiddify Core release
+      - name: Download the pinned Sulfat Hiddify Core asset
         run: |
           set -eu
-          curl -fL --retry 3 -o /tmp/hiddify-core.tar.gz \
-            https://github.com/hiddify/hiddify-core/releases/download/v6.1.1/hiddify-core-linux-amd64-musl.tar.gz
+          CORE_URL_PRIMARY="$(sed -n 's/^CORE_URL_PRIMARY="\(.*\)"/\1/p' install.sh)"
+          test -n "$CORE_URL_PRIMARY"
+          curl -fL --retry 3 -H 'Accept: application/octet-stream' -o /tmp/hiddify-core.tar.gz "$CORE_URL_PRIMARY"
           CORE_SHA256_EXPECTED="$(sed -n 's/^CORE_SHA256="\([0-9a-f]*\)"/\1/p' install.sh)"
           test -n "$CORE_SHA256_EXPECTED"
           echo "$CORE_SHA256_EXPECTED  /tmp/hiddify-core.tar.gz" | sha256sum -c -
