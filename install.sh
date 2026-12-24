@@ -168,17 +168,13 @@ if [ -s "$PERSIST_DIR/subscription-source.txt" ] && [ ! -s /etc/sulfat/router-mo
   chmod 0600 /etc/sulfat/router-mode.enabled
   say "Постоянный прозрачный режим включён по умолчанию; отключение через панель сохранит выбор."
 fi
-# Preserve only the user's subscription source and validated profile cache
-# across the clean runtime reset. Everything else in the old app directory is removed.
-PRESERVE_DIR="/tmp/.sulfat-reinstall-preserve"
-# Keep a previous preservation snapshot if an earlier install attempt failed.
-mkdir -p "$PRESERVE_DIR"
-chmod 0700 "$PRESERVE_DIR"
-if [ -d "$APP_DIR" ]; then
-  for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
-    [ ! -s "$APP_DIR/$f" ] || cp "$APP_DIR/$f" "$PRESERVE_DIR/$f"
-  done
-fi
+# Ensure any remaining volatile subscription data is persisted without making a second copy in tmpfs.
+for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
+  if [ -s "$APP_DIR/$f" ] && [ ! -s "$PERSIST_DIR/$f" ]; then
+    cp "$APP_DIR/$f" "$PERSIST_DIR/$f"
+    chmod 0600 "$PERSIST_DIR/$f"
+  fi
+done
 # A reinstall is a full runtime reset. Stop only Sulfat-owned processes and
 # remove only the temporary application directory; never touch UCI/network config.
 if [ -d "$APP_DIR" ]; then
@@ -234,14 +230,7 @@ cp "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"
 cp "$STAGE_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$APP_DIR/LICENSE-HIDDIFY-CORE-GPL-3.0.txt"
 
 mkdir -p "$APP_DIR/work" "$APP_DIR/data"
-for f in subscription-source.txt subscription-cache.txt subscription-cache-parsed.json subscription-cache-time.txt subscription-prefetch.txt subscription-prefetch-parsed.json subscription-prefetch-source.txt subscription-prefetch-time.txt; do
-  [ ! -s "$PRESERVE_DIR/$f" ] || cp "$PRESERVE_DIR/$f" "$APP_DIR/$f"
-done
-chmod 0600 "$APP_DIR"/subscription* "$APP_DIR/settings.json" 2>/dev/null || true
-rm -rf "$PRESERVE_DIR"
-if [ -s "$APP_DIR/subscription-source.txt" ]; then
-  say "Ссылка подписки и проверенный кэш восстановлены после чистой установки."
-fi
+
 say "Устанавливаю предварительно загруженные и проверенные файлы панели…"
 for f in index.html style.css app.js auth.js diagnostics.js i18n.js i18n.css cgi-bin/language cgi-bin/auth-status cgi-bin/auth-login cgi-bin/auth-logout cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool cgi-bin/refresh-subscription; do
   cp "$STAGE_DIR/www/$f" "$APP_DIR/www/$f"
