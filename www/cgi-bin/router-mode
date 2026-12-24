@@ -102,10 +102,10 @@ PSIPHON_STANDALONE=0
 AUTO_POOL_AVAILABLE=0
 if jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1 && [ ! -s "$APP/subscription.txt" ]; then
   if SULFAT_PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}" sh "$APP/server-pool.sh" >> "$APP/router-mode.log" 2>&1 && jq -e '((.outbounds // [])|length)>0 or ((.endpoints // [])|length)>0' "$APP/server-pool.json" >/dev/null 2>&1; then
-    :
+    AUTO_POOL_AVAILABLE=1
   else
     mkdir -p /etc/sulfat
-    printf 'mode=standalone\\nreason=no-subscription-servers\\nchanged=%s\\n' "$(date +%s)" > /etc/sulfat/psiphon-failover.state
+    printf 'mode=standalone\nreason=no-subscription-servers\nchanged=%s\n' "$(date +%s)" > /etc/sulfat/psiphon-failover.state
     chmod 0600 /etc/sulfat/psiphon-failover.state
   fi
 fi
