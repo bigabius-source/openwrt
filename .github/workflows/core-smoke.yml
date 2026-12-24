@@ -2,7 +2,7 @@ name: Hiddify Core smoke test
 
 on:
   push:
-    branches: [main]
+    branches: [main, test/hiddify-core-v6.2.1-clone]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
         run: |
           set -eu
           curl -fL --retry 3 -o /tmp/hiddify-core.tar.gz \
-            https://github.com/bigabius-source/openwrt/releases/download/hiddify-core-v6.1.1/hiddify-core-linux-amd64-musl.tar.gz
+            https://github.com/bigabius-source/openwrt/releases/download/hiddify-core-v6.2.1/hiddify-core-linux-amd64-musl.tar.gz
           CORE_SHA256_EXPECTED="$(sed -n 's/^CORE_SHA256="\([0-9a-f]*\)"/\1/p' install.sh)"
           test -n "$CORE_SHA256_EXPECTED"
           echo "$CORE_SHA256_EXPECTED  /tmp/hiddify-core.tar.gz" | sha256sum -c -
