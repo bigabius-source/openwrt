@@ -56,3 +56,6 @@ assert "Обновить страницу" in html, "Update recovery must clearl
 assert "Выбрать основной" not in js, "Primary subscription selection must not appear in the UI"
 assert "Источник общего пула" in js, "Subscriptions must be presented as shared-pool sources"
 assert "Серверы, которые есть в других подписках, останутся в общем пуле" in js, "Deletion confirmation must explain shared-node preservation"
+assert "connectionFailoverStatus" in html and "failover_active" in js, "Manual failover state must be visible in the panel"
+assert "fallback-active" in js and ".server-option.fallback-active" in css, "Active fallback server must be visually distinct"
+print("Manual failover UI smoke checks passed.")
