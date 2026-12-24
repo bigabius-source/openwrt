@@ -1,0 +1,7 @@
+version=v6.2.1
+parts=6
+sha256=81252178a934671db5be1dfd47545f644621ce25904921db2dd1b3de9f7e1c0d
+source=hiddify-core-v6.2.1-source.tar.gz
+psiphon_module=github.com/Psiphon-Labs/psiphon-tunnel-core@v1.0.11-0.20260202154140-a3384a551c62
+psiphon_commit=a3384a551c6243de67ae4d710ac4b4e80e4101b5
+psiphon_source=psiphon-tunnel-core-a3384a551c6243de67ae4d710ac4b4e80e4101b5-source.tar.gz
