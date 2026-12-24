@@ -88,6 +88,7 @@ check_route_collisions() {
 cleanup_core_network() {
   [ -d "$OWNED_DIR" ] || { log_router "no ownership manifest; preserving Core network objects"; return 0; }
   cleanup_safe=1
+  [ ! -e "$OWNED_DIR/fw4-cleanup-failed" ] || cleanup_safe=0
   tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
   owned_tun="$(cat "$OWNED_DIR/tun" 2>/dev/null || true)"
   if [ -z "$owned_tun" ] || [ "$tun" != "$owned_tun" ]; then
@@ -191,13 +192,15 @@ cleanup_fw4_rules() {
   [ -n "$tun" ] || return 0
   token="$(cat "$OWNED_DIR/token" 2>/dev/null || true)"
   [ -n "$token" ] || { log_router "missing ownership token; preserving fw4 rules"; return 0; }
+  rm -f "$OWNED_DIR/fw4-cleanup-failed"
   for chain in input forward; do
+    nft -a list chain inet fw4 "$chain" >/dev/null 2>&1 || { : > "$OWNED_DIR/fw4-cleanup-failed"; continue; }
     nft -a list chain inet fw4 "$chain" 2>/dev/null | awk -v prefix="comment \"sulfat-runtime-${token}-" -v chain="$chain" -v tun="$tun" '
       index($0, prefix chain "-") && index($0, "-" tun "\"") {
         for (i=1; i<=NF; i++) if ($i=="handle") print $(i+1)
       }' | while IFS= read -r handle; do
         case "$handle" in ''|*[!0-9]*) continue;; esac
-        nft delete rule inet fw4 "$chain" handle "$handle" >/dev/null 2>&1 || true
+        nft delete rule inet fw4 "$chain" handle "$handle" >/dev/null 2>&1 || : > "$OWNED_DIR/fw4-cleanup-failed"
       done
   done
   log_router "removed temporary fw4 rules for $tun"
