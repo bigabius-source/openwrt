@@ -170,11 +170,11 @@
           <article class="panel-card">
             <div class="card-heading-row"><div><h2>Режим выбора сервера</h2><p class="muted">Настройка сохраняется на диске роутера и применяется при запуске Core.</p></div></div>
             <div class="form-grid">
-              <div><label for="connectionMode">Режим подключения</label><select id="connectionMode"><option value="auto">Авто — самый быстрый сервер</option><option value="manual">Вручную — закреплённый сервер</option><option value="round_robin">Round Robin — по очереди для новых соединений</option></select></div>
+              <div><label for="connectionMode">Режим подключения</label><select id="connectionMode"><option value="auto">Авто — самый быстрый сервер</option><option value="manual">Вручную + резерв — выбранный сервер с авто-переключением</option><option value="round_robin">Round Robin — по очереди для новых соединений</option></select></div>
               <div><label for="pingInterval">Проверять серверы каждые</label><select id="pingInterval"><option value="1m">1 минута</option><option value="3m">3 минуты</option><option value="5m" selected>5 минут</option><option value="10m">10 минут</option><option value="15m">15 минут</option></select></div>
             </div>
             <p class="muted">В режиме «Авто» выбирается сервер с минимальной подтверждённой задержкой. В ручном режиме нажми на сервер ниже. Round Robin распределяет новые соединения между доступными серверами, не переключая весь роутер по таймеру.</p>
-            <p class="muted">Ручной режим не переключает сервер автоматически при сбое. Для автоматического обхода недоступных серверов выбери режим «Авто».</p>
+            <p class="muted" id="connectionFailoverStatus" aria-live="polite">В ручном режиме Sulfat проверяет основной сервер и автоматически переключается на минимальный пинг при сбое. После восстановления вернётся к выбранному серверу.</p>
           </article>
           <article class="panel-card"><div id="servers" class="servers"><p class="muted">Сохранённые серверы загружаются сразу, даже если Core ещё не запущен.</p></div></article>
         </section>
