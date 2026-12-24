@@ -9,6 +9,8 @@ grep -Fq 'COOLDOWN=300' "$ROOT/psiphon-failover.sh"
 grep -Fq 'api/urltest' "$ROOT/psiphon-failover.sh"
 grep -Fq 'server-pool.sh' "$ROOT/psiphon-failover.sh"
 grep -Fq 'SULFAT_FAILOVER_TRANSITION=1' "$ROOT/psiphon-failover.sh"
+grep -Fq 'resolve-mode' "$ROOT/www/cgi-bin/router-mode"
+grep -Fq 'confirmed $target mode' "$ROOT/psiphon-failover.sh"
 grep -Fq 'psiphon-failover.sh' "$ROOT/www/cgi-bin/router-mode"
 grep -Fq 'FAILOVER_MODE' "$ROOT/www/cgi-bin/router-mode"
 grep -Fq 'reason=subscription-pool-available' "$ROOT/www/cgi-bin/router-mode"
@@ -18,5 +20,18 @@ grep -Fq 'sulfat-psiphon-mode' "$ROOT/www/cgi-bin/router-mode"
 grep -Fq 'option value="auto"' "$ROOT/www/index.html"
 grep -Fq "psiphonMode==='auto'" "$ROOT/www/app.js"
 grep -Fq "d.psiphon_failover==='standalone'" "$ROOT/www/app.js"
+# Behavioral regression: a populated pool must not override an explicit standalone target.
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+printf 'mode=standalone\nreason=test\nchanged=1\n' > "$TMP/state"
+[ "$(APP="$TMP" STATE="$TMP/state" sh "$ROOT/psiphon-failover.sh" resolve-mode 1 1)" = standalone ]
+printf 'mode=subscription\nreason=test\nchanged=1\n' > "$TMP/state"
+[ "$(APP="$TMP" STATE="$TMP/state" sh "$ROOT/psiphon-failover.sh" resolve-mode 1 1)" = subscription ]
+if APP="$TMP" STATE="$TMP/state" sh "$ROOT/psiphon-failover.sh" resolve-mode 0 1 >/dev/null 2>&1; then
+  echo "Subscription target must fail when the pool is unavailable" >&2
+  exit 1
+fi
+[ "$(APP="$TMP" STATE="$TMP/state" sh "$ROOT/psiphon-failover.sh" resolve-mode 1 0)" = subscription ]
+[ "$(APP="$TMP" STATE="$TMP/state" sh "$ROOT/psiphon-failover.sh" resolve-mode 0 0)" = standalone ]
 ! grep -Eq 'uci[[:space:]]+(set|commit).*network|/etc/config/network' "$ROOT/psiphon-failover.sh"
 echo "Automatic Psiphon fallback state machine and shared router-mode integration checks passed."
