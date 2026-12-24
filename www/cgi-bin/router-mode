@@ -27,6 +27,9 @@ if [ "$action" = status ]; then
   case "$wp" in ''|*[!0-9]*) wp="";; esac
   persistent_mode=false
   [ ! -s /etc/sulfat/router-mode.enabled ] || persistent_mode=true
+  psiphon_failover="disabled"
+  [ ! -s /etc/sulfat/psiphon-failover.state ] || psiphon_failover="$(sed -n 's/^mode=//p' /etc/sulfat/psiphon-failover.state | head -n 1)"
+  psiphon_reason="$(sed -n 's/^reason=//p' /etc/sulfat/psiphon-failover.state 2>/dev/null | head -n 1)"
   if [ -s "$APP/router.mode" ] && [ -n "$pid" ] && [ -n "$wp" ] && kill -0 "$pid" 2>/dev/null && kill -0 "$wp" 2>/dev/null && [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$APP/hiddify-core" && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq -- "--router" && [ -r "/proc/$wp/cmdline" ] && tr '\000' ' ' < "/proc/$wp/cmdline" | grep -Fq "$RUNTIME watch"; then
     tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
     printf '{"ok":true,"router_mode":true,"persistent_mode":%s,"tun":"%s"}\n' "$persistent_mode" "$tun"
@@ -80,6 +83,9 @@ disable_router() {
 }
 
 if [ "$action" = disable ]; then
+  if [ "${SULFAT_FAILOVER_TRANSITION:-0}" != 1 ] && [ -x "$APP/psiphon-failover.sh" ]; then
+    APP="$APP" sh "$APP/psiphon-failover.sh" stop >/dev/null 2>&1 || true
+  fi
   disable_router
   mkdir -p /etc/sulfat
   printf 'disabled\\n' > /etc/sulfat/router-mode.disabled
@@ -93,7 +99,9 @@ rm -f /etc/sulfat/router-mode.disabled
 [ -x "$APP/hiddify-core" ] || { json_error "Hiddify Core не найден. Повторно запусти install.sh."; exit 0; }
 [ -s "$APP/settings.json" ] || { json_error "Сначала сохрани настройки DNS и маршрутов."; exit 0; }
 PSIPHON_STANDALONE=0
-if jq -e '.["sulfat-psiphon-mode"]=="standalone"' "$APP/settings.json" >/dev/null 2>&1; then
+FAILOVER_MODE="$(sed -n 's/^mode=//p' /etc/sulfat/psiphon-failover.state 2>/dev/null | head -n 1)"
+if jq -e '.["sulfat-psiphon-mode"]=="standalone"' "$APP/settings.json" >/dev/null 2>&1 ||
+   { [ "$FAILOVER_MODE" = standalone ] && jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1; }; then
   PSIPHON_STANDALONE=1
   region="$(jq -r '.["sulfat-psiphon-region"] // "AUTO"' "$APP/settings.json")"
   case "$region" in AUTO) region="";; [A-Z][A-Z]) ;; *) json_error "Некорректный регион Psiphon."; exit 0;; esac
@@ -133,6 +141,9 @@ if [ -s "$APP/router.mode" ]; then
   wp="$(cat "$APP/router-watchdog.pid" 2>/dev/null || true)"
   case "$wp" in ''|*[!0-9]*) wp="";; esac
   if [ -n "$current" ] && [ -n "$wp" ] && kill -0 "$current" 2>/dev/null && kill -0 "$wp" 2>/dev/null && [ -r "/proc/$current/cmdline" ] && tr '\000' ' ' < "/proc/$current/cmdline" | grep -Fq "$APP/hiddify-core" && tr '\000' ' ' < "/proc/$current/cmdline" | grep -Fq -- "--router" && [ -r "/proc/$wp/cmdline" ] && tr '\000' ' ' < "/proc/$wp/cmdline" | grep -Fq "$RUNTIME watch"; then
+    if [ -x "$APP/psiphon-failover.sh" ] && jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1; then
+      APP="$APP" sh "$APP/psiphon-failover.sh" start >/dev/null 2>&1 || true
+    fi
     echo '{"ok":true,"router_mode":true,"message":"Прозрачный режим уже включён."}'
     exit 0
   fi
@@ -289,4 +300,11 @@ fi
 mkdir -p /etc/sulfat
 printf 'enabled\n' > /etc/sulfat/router-mode.enabled
 chmod 0600 /etc/sulfat/router-mode.enabled
+if [ -x "$APP/psiphon-failover.sh" ] && jq -e '.["sulfat-psiphon-mode"]=="auto"' "$APP/settings.json" >/dev/null 2>&1; then
+  [ -s /etc/sulfat/psiphon-failover.state ] || {
+    printf 'mode=subscription\\nreason=initial\\nchanged=%s\\n' "$(date +%s)" > /etc/sulfat/psiphon-failover.state
+    chmod 0600 /etc/sulfat/psiphon-failover.state
+  }
+  APP="$APP" sh "$APP/psiphon-failover.sh" start >> "$APP/psiphon-failover.log" 2>&1 || true
+fi
 echo '{"ok":true,"router_mode":true,"message":"Прозрачная маршрутизация включена и будет восстановлена после перезагрузки."}'
