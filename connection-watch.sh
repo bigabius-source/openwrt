@@ -3,7 +3,7 @@
 set -u
 APP="${APP:-/tmp/sulfat-router}"
 POLICY="/etc/sulfat/connection-policy"
-STATE="$APP/connection-failover.state"
+STATE="/etc/sulfat/connection-failover.state"
 PIDFILE="$APP/connection-watch.pid"
 LOG="$APP/connection-watch.log"
 API="http://127.0.0.1:18088"
@@ -98,6 +98,9 @@ probe_manual() {
 watch_loop() {
   core_pid="$1"
   active=manual; bad_count=0; good_count=0; next_probe=0
+  previous_active="$(sed -n 's/^active=//p' "$STATE" 2>/dev/null | head -n 1)"
+  previous_manual="$(sed -n 's/^manual_outbound=//p' "$STATE" 2>/dev/null | head -n 1)"
+  if [ "$previous_active" = lowest ] && [ "$previous_manual" = "$OUTBOUND" ]; then active=lowest; fi
   while kill -0 "$core_pid" 2>/dev/null && core_matches "$core_pid"; do
     read_policy
     [ "$MODE" = manual ] && [ -n "$OUTBOUND" ] || break
@@ -145,6 +148,7 @@ watch_loop() {
 }
 start_watch() {
   core_pid="$1"
+  preserve="${2:-preserve}"
   read_policy
   stop_watch
   if [ "$MODE" = auto ]; then
@@ -157,8 +161,15 @@ start_watch() {
     return 0
   fi
   [ -n "$OUTBOUND" ] || return 1
-  api_select_retry "$OUTBOUND" || return 1
-  write_state manual "$OUTBOUND" "unknown" "checking-manual"
+  previous_active="$(sed -n 's/^active=//p' "$STATE" 2>/dev/null | head -n 1)"
+  previous_manual="$(sed -n 's/^manual_outbound=//p' "$STATE" 2>/dev/null | head -n 1)"
+  if [ "$preserve" != force ] && [ "$previous_active" = lowest ] && [ "$previous_manual" = "$OUTBOUND" ]; then
+    api_select_retry lowest || return 1
+    write_state lowest "lowest" "unknown" "manual-unavailable"
+  else
+    api_select_retry "$OUTBOUND" || return 1
+    write_state manual "$OUTBOUND" "unknown" "checking-manual"
+  fi
   sh "$APP/connection-watch.sh" watch "$core_pid" </dev/null >> "$LOG" 2>&1 &
   echo $! > "$PIDFILE"
   chmod 0600 "$PIDFILE"
@@ -166,7 +177,7 @@ start_watch() {
 }
 case "${1:-}" in
   inspect) read_manual_delay "$2" "$3" ;;
-  start) start_watch "${2:-}" ;;
+  start) start_watch "${2:-}" "${3:-preserve}" ;;
   watch) watch_loop "${2:-}" ;;
   stop) stop_watch ;;
   *) echo "usage: $0 start PID|watch PID|stop|inspect STATUS.json TAG" >&2; exit 2 ;;
