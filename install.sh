@@ -302,7 +302,7 @@ say "Локальный сервер подписки: $HTTPD_KIND; основн
 "$APP_DIR/log-cap.sh" >/dev/null 2>&1 &
 echo $! > "$APP_DIR/log-cap.pid"
 say "Панель Sulfat защищена учётной записью root и доступна по HTTPS: https://$LAN_IP:8088"
-say "Сетевые настройки, firewall, LAN IP и WireGuard не изменялись."
+say "Сетевые настройки устройства не изменялись."
 # Install a boot hook. It restores transparent mode whenever its persistent marker exists.
 mkdir -p /etc/init.d /etc/sulfat
 printf '%s\n' "$REPO_BRANCH" > /etc/sulfat/repo-branch
@@ -368,5 +368,5 @@ ACTION
   done
   [ "$restore_attempt" -le 3 ] || say "Не удалось восстановить прозрачный режим; подробности в /tmp/sulfat-router/router-mode.log"
 fi
-say "Сетевые настройки, firewall, LAN IP и WireGuard не изменялись."
+say "Сетевые настройки устройства не изменялись."
 say "Прозрачный режим закреплён как основной. Кнопка переключает его без повторной ручной настройки."
