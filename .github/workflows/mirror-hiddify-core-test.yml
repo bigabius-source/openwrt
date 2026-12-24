@@ -20,7 +20,8 @@ jobs:
           mkdir -p publish/core
           curl -fL --retry 3 -o /tmp/core.tar.gz https://github.com/hiddify/hiddify-core/releases/download/v6.2.1/hiddify-core-linux-amd64-musl.tar.gz
           echo "81252178a934671db5be1dfd47545f644621ce25904921db2dd1b3de9f7e1c0d  /tmp/core.tar.gz" | sha256sum -c -
-          tar -tzf /tmp/core.tar.gz > /tmp/core-files.txt\n          grep -q 'hiddify-core' /tmp/core-files.txt
+          tar -tzf /tmp/core.tar.gz > /tmp/core-files.txt
+          grep -q 'hiddify-core' /tmp/core-files.txt
           split -b 8m -d -a 3 /tmp/core.tar.gz publish/core/part-
           curl -fL --retry 3 -o publish/core/hiddify-core-v6.2.1-source.tar.gz https://codeload.github.com/hiddify/hiddify-core/tar.gz/refs/tags/v6.2.1
           tar -tzf publish/core/hiddify-core-v6.2.1-source.tar.gz >/dev/null
