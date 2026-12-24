@@ -1,5 +1,5 @@
 #!/bin/sh
-if [ -n "${REQUEST_METHOD:-}" ]; then case "${REMOTE_ADDR:-}" in 127.0.0.1|::1) ;; *) . /tmp/sulfat-router/auth-guard.sh;; esac; fi
+if [ -n "${REQUEST_METHOD:-}" ]; then . /tmp/sulfat-router/auth-guard.sh; fi
 APP=/tmp/sulfat-router
 printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
 [ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется POST-запрос."}'; exit 0; }
@@ -7,7 +7,7 @@ len="${CONTENT_LENGTH:-0}"; case "$len" in ''|*[!0-9]*) echo '{"error":"Неко
 [ "$len" -le 128 ] || { echo '{"error":"Слишком большой запрос."}'; exit 0; }
 body="$(dd bs=1 count="$len" 2>/dev/null)"
 case "$body" in action=1) ;; *) [ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Нет маркера действия."}'; exit 0; };; esac
-case "${HTTP_ORIGIN:-}" in "http://${HTTP_HOST:-}"|"https://${HTTP_HOST:-}") ;; *) echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0;; esac
+sulfat_origin_valid || { echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0; }
 (
  sleep 2
  if [ -x "$APP/www/cgi-bin/router-mode" ]; then QUERY_STRING=action=disable REQUEST_METHOD=POST SULFAT_INTERNAL_ACTION=1 sh "$APP/www/cgi-bin/router-mode" >/dev/null 2>&1 || true; fi
