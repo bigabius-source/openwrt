@@ -117,5 +117,17 @@ PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" cleanup tun0
 grep -q 'changed since ownership snapshot; preserving it' "$APP/router-mode.log"
 grep -q -- '-4 rule del priority 9001' "$APP/ip-cleanup.log"
 grep -q -- '-4 route del table 2022 default dev tun0 scope link' "$APP/ip-cleanup.log"
+
+# Simulate installer shutdown: Core has already removed all recorded network objects.
+: > "$APP/ip4-rules"
+: > "$APP/ip6-rules"
+: > "$APP/ip4-routes"
+: > "$APP/ip6-routes"
+rm -f "$APP/sing-box-table"
+: > "$APP/nft-state"
+PATH="$BIN:$PATH" APP="$APP" sh "$ROOT/router-runtime.sh" cleanup tun0
+[ ! -e "$APP/router-network-owned" ]
+grep -q 'all previously-owned IPv4 policy rules are already absent' "$APP/router-mode.log"
+grep -q 'all previously-owned IPv6 routes are already absent' "$APP/router-mode.log"
 rm -rf "$APP"
 echo "Ownership snapshots preserve modified foreign state and remove only unchanged recorded objects."
