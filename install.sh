@@ -140,7 +140,7 @@ if ! command -v jq >/dev/null 2>&1; then
 fi
 # Download the Sulfat-owned Core mirror as small raw Git files. This avoids
 # GitHub Release Asset redirects, which some OpenWrt fetch clients cannot follow.
-CORE_MIRROR_BRANCH="core-mirror-v6.2.1-test"
+CORE_MIRROR_BRANCH="core-mirror-v6.2.1"
 CORE_MIRROR_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/$CORE_MIRROR_BRANCH/core"
 CORE_MIRROR_CDN="https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@$CORE_MIRROR_BRANCH/core"
 say "Загружаю манифест зеркала Hiddify Core Sulfat…"
@@ -191,7 +191,7 @@ download_repo_file "licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt" "$STAGE_DIR/LICEN
 for f in index.html style.css app.js auth.js diagnostics.js i18n.js i18n.css favicon.svg; do
   download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Текущая установка Sulfat не затронута; повтори запуск после восстановления доступа к GitHub."
 done
-for f in cgi-bin/language cgi-bin/auth-status cgi-bin/auth-login cgi-bin/auth-logout cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool cgi-bin/refresh-subscription cgi-bin/start-psiphon; do
+for f in cgi-bin/language cgi-bin/auth-status cgi-bin/auth-login cgi-bin/auth-logout cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool cgi-bin/refresh-subscription; do
   download_repo_file "www/$f" "$STAGE_DIR/www/$f" || die "Не удалось загрузить www/$f с обоих адресов. Текущая установка Sulfat не затронута; повтори запуск после восстановления доступа к GitHub."
 done
 for f in auth-lib.sh auth-guard.sh; do
@@ -312,7 +312,7 @@ if [ -s "$APP_DIR/subscription-source.txt" ]; then
   say "Ссылка подписки и проверенный кэш восстановлены после чистой установки."
 fi
 say "Устанавливаю предварительно загруженные и проверенные файлы панели…"
-for f in index.html style.css app.js auth.js diagnostics.js i18n.js i18n.css favicon.svg cgi-bin/language cgi-bin/auth-status cgi-bin/auth-login cgi-bin/auth-logout cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool cgi-bin/refresh-subscription cgi-bin/start-psiphon; do
+for f in index.html style.css app.js auth.js diagnostics.js i18n.js i18n.css favicon.svg cgi-bin/language cgi-bin/auth-status cgi-bin/auth-login cgi-bin/auth-logout cgi-bin/api cgi-bin/status cgi-bin/start cgi-bin/stop cgi-bin/log cgi-bin/diagnostics cgi-bin/subscription cgi-bin/subscription-info cgi-bin/subscription-preview cgi-bin/delete-subscription cgi-bin/save-subscription cgi-bin/subscription-list cgi-bin/subscription-select cgi-bin/save-settings cgi-bin/panel-settings cgi-bin/connection-mode cgi-bin/router-check cgi-bin/router-mode cgi-bin/system-update cgi-bin/update-status cgi-bin/remove-sulfat cgi-bin/server-pool cgi-bin/refresh-subscription; do
   cp "$STAGE_DIR/www/$f" "$APP_DIR/www/$f"
 done
 cp "$STAGE_DIR/auth-lib.sh" "$APP_DIR/auth-lib.sh"
