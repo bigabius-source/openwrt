@@ -7,6 +7,8 @@ APP=/tmp/sulfat-router
 export SULFAT_PERSIST_DIR="$APP/persist"
 rm -rf "$APP"
 mkdir -p "$APP/work"
+cp "$ROOT/auth-lib.sh" "$APP/auth-lib.sh"
+cp "$ROOT/auth-guard.sh" "$APP/auth-guard.sh"
 cat > "$APP/hiddify-core" <<'EOF'
 #!/bin/sh
 case " $* " in
@@ -103,7 +105,7 @@ chmod 0755 "$APP/fakebin/sleep"
 EXPECTED='https://example.com/sub?token=abc+/='
 SETTINGS='{"remote-dns-address":"https://1.1.1.1/dns-query","direct-dns-address":"1.1.1.1","route-rule":{"rules":[{"list_order":10,"enabled":true,"name":"RU Direct","outbound":"direct","rule_set":["https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geosite-ru.srs","https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geoip-ru.srs"]}]}}'
 PAYLOAD="$(EXPECTED="$EXPECTED" SETTINGS="$SETTINGS" python3 -c 'import base64,os,urllib.parse; print(urllib.parse.urlencode({"subscription":os.environ["EXPECTED"],"settings":os.environ["SETTINGS"]}))')"
-printf '%s' "$PAYLOAD" | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$PAYLOAD" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-start-response.txt
+printf '%s' "$PAYLOAD" | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100:8088 HTTP_ORIGIN=https://192.168.80.100:8088 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$PAYLOAD" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-start-response.txt
 cat /tmp/sulfat-start-response.txt
 [ -s "$APP/subscription.txt" ]
 [ -s "$APP/settings.json" ]
@@ -127,7 +129,7 @@ OLD_SETTINGS="$(cat "$APP/settings.json")"
 OLD_SOURCE="$(cat "$APP/subscription-source.txt")"
 INVALID='INVALID'
 BAD_PAYLOAD="$(INVALID="$INVALID" EXPECTED="$EXPECTED" python3 -c 'import base64,os,urllib.parse; print(urllib.parse.urlencode({"subscription":os.environ["EXPECTED"],"settings":os.environ["INVALID"]}))')"
-printf '%s' "$BAD_PAYLOAD" | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$BAD_PAYLOAD" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-invalid-response.txt
+printf '%s' "$BAD_PAYLOAD" | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100:8088 HTTP_ORIGIN=https://192.168.80.100:8088 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$BAD_PAYLOAD" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-invalid-response.txt
 grep -q '"error"' /tmp/sulfat-invalid-response.txt
 [ "$(cat "$APP/core.pid")" = "$OLD_PID" ]
 [ "$(cat "$APP/settings.json")" = "$OLD_SETTINGS" ]
@@ -140,7 +142,7 @@ assert value.strip()=="https://example.com/sub?token=abc+/="
 PY
 FAIL_SETTINGS='{"remote-dns-address":"https://1.1.1.1/dns-query","direct-dns-address":"1.1.1.1","route-rule":{"rules":[{"list_order":1,"enabled":true,"name":"FAIL_RUN","outbound":"direct","domain_suffixes":["test.local"]}]}}'
 FAIL_PAYLOAD="$(FAIL_SETTINGS="$FAIL_SETTINGS" EXPECTED="$EXPECTED" python3 -c 'import base64,os,urllib.parse; print(urllib.parse.urlencode({"subscription":os.environ["EXPECTED"],"settings":os.environ["FAIL_SETTINGS"]}))')"
-printf '%s' "$FAIL_PAYLOAD" | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$FAIL_PAYLOAD" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-run-failure-response.txt
+printf '%s' "$FAIL_PAYLOAD" | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100:8088 HTTP_ORIGIN=https://192.168.80.100:8088 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$FAIL_PAYLOAD" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/start" > /tmp/sulfat-run-failure-response.txt
 cat /tmp/sulfat-run-failure-response.txt
 grep -q 'Предыдущее подключение восстановлено' /tmp/sulfat-run-failure-response.txt
 [ "$(cat "$APP/settings.json")" = "$OLD_SETTINGS" ]
@@ -178,11 +180,11 @@ PATH="$APP/fakebin:$PATH" sh "$ROOT/www/cgi-bin/subscription" > /tmp/sulfat-rela
 grep -q 'Profile-Update-Interval: 8' /tmp/sulfat-relay-response.txt
 grep -q 'vless://relay-test' /tmp/sulfat-relay-response.txt
 BODY='{"groupTag":"select","outboundTag":"Node"}'
-printf '%s' "$BODY" | PATH="$APP/fakebin:$PATH" QUERY_STRING=action=select REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$BODY" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/api" > /tmp/sulfat-api-select.txt
+printf '%s' "$BODY" | PATH="$APP/fakebin:$PATH" QUERY_STRING=action=select REQUEST_METHOD=POST HTTP_HOST=192.168.80.100:8088 HTTP_ORIGIN=https://192.168.80.100:8088 HTTP_X_SULFAT_ACTION=1 CONTENT_LENGTH="$(printf '%s' "$BODY" | wc -c | tr -d '[:space:]')" sh "$ROOT/www/cgi-bin/api" > /tmp/sulfat-api-select.txt
 grep -q '"ok":true' /tmp/sulfat-api-select.txt
 grep -q -- '--post-data={"groupTag":"select","outboundTag":"Node"}' "$APP/wget-args.txt"
 # Stop must signal the managed run supervisor and clear its PID without calling grpcweb /api/stop.
-printf 'action=1' | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 CONTENT_LENGTH=8 sh "$ROOT/www/cgi-bin/stop" > /tmp/sulfat-stop-response.txt
+printf 'action=1' | PATH="$APP/fakebin:$PATH" REQUEST_METHOD=POST HTTP_HOST=192.168.80.100:8088 HTTP_ORIGIN=https://192.168.80.100:8088 CONTENT_LENGTH=8 sh "$ROOT/www/cgi-bin/stop" > /tmp/sulfat-stop-response.txt
 grep -q '"ok":true' /tmp/sulfat-stop-response.txt
 [ ! -e "$APP/core.pid" ]
 BRIDGE_PID="$(cat "$APP/grpcweb.pid" 2>/dev/null || true)"
@@ -193,7 +195,7 @@ mkdir -p "$SULFAT_PERSIST_DIR/catalog/abcdef0123456789"
 printf '%s\\n' 'https://example.com/selected' > "$SULFAT_PERSIST_DIR/catalog/abcdef0123456789/source.txt"
 printf '%s\\n' 'vless://cached-node' > "$SULFAT_PERSIST_DIR/catalog/abcdef0123456789/cache.txt"
 printf '%s\\n' '{"outbounds":[{"tag":"cached-node"}]}' > "$SULFAT_PERSIST_DIR/catalog/abcdef0123456789/parsed.json"
-printf 'action=1&id=abcdef0123456789' | REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 CONTENT_LENGTH=28 sh "$ROOT/www/cgi-bin/subscription-select" > /tmp/sulfat-select-response.txt
+printf 'action=1&id=abcdef0123456789' | REQUEST_METHOD=POST HTTP_HOST=192.168.80.100:8088 HTTP_ORIGIN=https://192.168.80.100:8088 CONTENT_LENGTH=28 sh "$ROOT/www/cgi-bin/subscription-select" > /tmp/sulfat-select-response.txt
 grep -q '"selected":true' /tmp/sulfat-select-response.txt
 [ "$(cat "$SULFAT_PERSIST_DIR/active-id.txt")" = "abcdef0123456789" ]
 sh "$ROOT/www/cgi-bin/router-check" | sed '1,3d' > /tmp/sulfat-router-check.json
@@ -206,7 +208,7 @@ PY
 # Deleting a saved subscription must work even when uhttpd does not pass custom X-* headers to CGI.
 mkdir -p "$SULFAT_PERSIST_DIR/catalog/1234567890abcdef"
 printf '%s\\n' 'https://example.com/other' > "$SULFAT_PERSIST_DIR/catalog/1234567890abcdef/source.txt"
-printf 'action=1&id=1234567890abcdef' | REQUEST_METHOD=POST HTTP_HOST=192.168.80.100 HTTP_ORIGIN=http://192.168.80.100 CONTENT_LENGTH=28 sh "$ROOT/www/cgi-bin/delete-subscription" > /tmp/sulfat-delete-response.txt
+printf 'action=1&id=1234567890abcdef' | REQUEST_METHOD=POST HTTP_HOST=192.168.80.100:8088 HTTP_ORIGIN=https://192.168.80.100:8088 CONTENT_LENGTH=28 sh "$ROOT/www/cgi-bin/delete-subscription" > /tmp/sulfat-delete-response.txt
 cat /tmp/sulfat-delete-response.txt
 cat "$APP/server-pool.log" 2>/dev/null || true
 grep -q '"deleted":true' /tmp/sulfat-delete-response.txt
