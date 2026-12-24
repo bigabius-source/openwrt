@@ -1,6 +1,8 @@
 name: Sulfat panel authentication test
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main, merge/panel-auth-main, test/panel-auth, test/panel-auth-ui-ping, fix/panel-https-origin-low-memory-update]
   workflow_dispatch:
