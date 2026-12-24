@@ -367,7 +367,7 @@ fi
 if [ "$HTTPD_KIND" = busybox ]; then httpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -f </dev/null >/dev/null 2>&1 & else uhttpd -p 127.0.0.1:18089 -h "$APP_DIR/www" -x /cgi-bin -f </dev/null >/dev/null 2>&1 & fi
 echo $! > "$APP_DIR/subscription-httpd.pid"; sleep 1
 kill -0 "$(cat "$APP_DIR/subscription-httpd.pid")" 2>/dev/null || die "Не запустился локальный сервер подписки."
-"$APP_DIR/hiddify-core" grpcweb --connect --grpc 127.0.0.1:17078 --listen 127.0.0.1:18088 --workdir "$APP_DIR/work" </dev/null >> "$APP_DIR/grpcweb.log" 2>&1 &
+"$APP_DIR/hiddify-core" grpcweb --listen 127.0.0.1:18088 --workdir "$APP_DIR/work" </dev/null >> "$APP_DIR/grpcweb.log" 2>&1 &
 echo $! > "$APP_DIR/grpcweb.pid"; sleep 2
 wget -q -O /dev/null http://127.0.0.1:18088/api/status || die "Локальный Core API не запустился; открой «Диагностика» в панели или файл grpcweb.log."
 uhttpd -s "$LAN_IP:8088" -C "$PANEL_CERT" -K "$PANEL_KEY" -r "Sulfat Router" -h "$APP_DIR/www" -x /cgi-bin -f </dev/null >/dev/null 2>&1 &
