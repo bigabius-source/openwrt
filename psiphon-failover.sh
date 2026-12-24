@@ -3,7 +3,7 @@
 set -u
 trap '' HUP
 APP="${APP:-/tmp/sulfat-router}"
-STATE="/etc/sulfat/psiphon-failover.state"
+STATE="${STATE:-/etc/sulfat/psiphon-failover.state}"
 PIDFILE="$APP/psiphon-failover.pid"
 LOG="$APP/psiphon-failover.log"
 API="http://127.0.0.1:18088"
@@ -69,20 +69,47 @@ ACTION
   then
     log "Could not start target mode $target; restoring $previous"
   fi
-  if QUERY_STRING=action=status sh "$APP/www/cgi-bin/router-mode" 2>/dev/null | grep -q '"router_mode":true'; then
-    log "Router mode restarted successfully in $target mode"
+  status="$(QUERY_STRING=action=status sh "$APP/www/cgi-bin/router-mode" 2>/dev/null || true)"
+  if printf '%s\n' "$status" | grep -q '"router_mode":true' &&
+     printf '%s\n' "$status" | grep -Fq "\"psiphon_failover\":\"$target\""; then
+    log "Router mode restarted successfully in confirmed $target mode"
     return 0
   fi
+  log "Target mode $target was not confirmed by router-mode status: $status"
   write_state "$previous" transition-start-failed
   QUERY_STRING=action=enable REQUEST_METHOD=POST CONTENT_LENGTH=8 SULFAT_INTERNAL_ACTION=1 SULFAT_FAILOVER_TRANSITION=1 sh "$APP/www/cgi-bin/router-mode" >> "$LOG" 2>&1 <<'ACTION'
 action=1
 ACTION
-  if QUERY_STRING=action=status sh "$APP/www/cgi-bin/router-mode" 2>/dev/null | grep -q '"router_mode":true'; then
-    log "Previous $previous mode restored after failed transition"
+  status="$(QUERY_STRING=action=status sh "$APP/www/cgi-bin/router-mode" 2>/dev/null || true)"
+  if printf '%s\n' "$status" | grep -q '"router_mode":true' &&
+     printf '%s\n' "$status" | grep -Fq "\"psiphon_failover\":\"$previous\""; then
+    log "Previous $previous mode restored and confirmed after failed transition"
   else
     log "CRITICAL: failed to start target $target and failed to restore $previous"
   fi
   return 1
+}
+resolve_mode(){
+  pool_available="$1"; internal_transition="$2"
+  case "$pool_available" in 0|1) ;; *) return 2;; esac
+  case "$internal_transition" in 0|1) ;; *) return 2;; esac
+  if [ "$internal_transition" = 1 ]; then
+    current="$(read_mode)"
+    case "$current" in
+      standalone) printf 'standalone\n'; return 0;;
+      subscription)
+        [ "$pool_available" = 1 ] || return 1
+        printf 'subscription\n'
+        return 0
+        ;;
+      *) return 1;;
+    esac
+  fi
+  if [ "$pool_available" = 1 ]; then
+    printf 'subscription\n'
+  else
+    printf 'standalone\n'
+  fi
 }
 stop_watch(){
   old="$(cat "$PIDFILE" 2>/dev/null || true)"
@@ -145,6 +172,7 @@ start_watch(){
 case "${1:-}" in
   start) start_watch;;
   watch) watch_loop;;
+  resolve-mode) resolve_mode "${2:-}" "${3:-0}";;
   stop) stop_watch;;
   inspect) printf 'mode=%s\nreason=%s\nchanged=%s\n' "$(read_mode)" "$(sed -n 's/^reason=//p' "$STATE" 2>/dev/null | head -n 1)" "$(read_time)";;
   *) echo "usage: $0 start|watch|stop|inspect" >&2; exit 2;;
