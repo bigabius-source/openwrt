@@ -116,7 +116,11 @@ cleanup_core_network() {
     current_routes="$APP/.router-ip$family-routes-current.$$"
     if ip "-$family" rule show > "$current_rules" 2>/dev/null; then
       awk -F: '($1+0 >= 9000 && $1+0 <= 9010) || ($1+0 == 32768 && /lookup 2022/)' "$current_rules" > "$current_rules.filtered"
-      if cmp -s "$OWNED_DIR/ip$family.rules" "$current_rules.filtered"; then
+      if [ ! -s "$current_rules.filtered" ]; then
+        # Core may already have removed every recorded policy rule during shutdown.
+        # An empty live set is safe: there is nothing left to delete or preserve.
+        log_router "all previously-owned IPv$family policy rules are already absent"
+      elif cmp -s "$OWNED_DIR/ip$family.rules" "$current_rules.filtered"; then
         while IFS= read -r rule; do
           [ -n "$rule" ] || continue
           priority="${rule%%:*}"
@@ -145,7 +149,11 @@ cleanup_core_network() {
       cleanup_safe=0
     fi
     if ip "-$family" route show table 2022 > "$current_routes" 2>/dev/null; then
-      if cmp -s "$OWNED_DIR/ip$family.routes" "$current_routes"; then
+      if [ ! -s "$current_routes" ]; then
+        # Core may already have removed every recorded route during shutdown.
+        # An empty table is safe: there is nothing left to delete or preserve.
+        log_router "all previously-owned IPv$family routes are already absent"
+      elif cmp -s "$OWNED_DIR/ip$family.routes" "$current_routes"; then
         while IFS= read -r route; do
           [ -n "$route" ] || continue
           set -f
