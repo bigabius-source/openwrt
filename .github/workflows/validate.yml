@@ -52,7 +52,7 @@ jobs:
           grep -Fq 'REPO_BRANCH="${SULFAT_REPO_BRANCH:-main}"' install.sh
           grep -Fq 'SULFAT_REPO_BRANCH=__SULFAT_REPO_BRANCH__ sh /tmp/sulfat-router-install.sh' install.sh
           grep -Fq 'repo-branch' www/cgi-bin/system-update
-          grep -Fq 'CORE_MIRROR_BRANCH="core-mirror-v6.1.1"' install.sh
+          grep -Fq 'CORE_MIRROR_BRANCH="core-mirror-v6.2.1"' install.sh
           grep -Fq 'CORE_MIRROR_RAW=' install.sh
           grep -Fq 'CORE_MIRROR_CDN=' install.sh
           ! grep -Fq 'releases/assets/' install.sh
@@ -115,7 +115,7 @@ jobs:
           test_init=init.replace('__SULFAT_REPO_BRANCH__','ui/quiet-update-recovery-indicator')
           assert 'contents/install.sh?ref=ui/quiet-update-recovery-indicator' in test_init
           assert 'openwrt/ui/quiet-update-recovery-indicator/install.sh' in test_init
-          assert 'releases/download/hiddify-core-v6.1.1/hiddify-core-linux-amd64-musl.tar.gz' in smoke
+          assert 'core-mirror-v6.2.1' in smoke, 'Core smoke must use the stable Sulfat-owned mirror'
           assert 'github.com/hiddify/' not in smoke, 'Core smoke must not depend on upstream Hiddify releases'
           app=Path('www/app.js').read_text()
           assert '7e11719027184e7d3a3c9ac7f74e293cb66deb05/assets/rules/geosite-ru.srs' in app
