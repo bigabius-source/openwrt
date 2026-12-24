@@ -35,6 +35,7 @@ install_file() {
   tmp_file=""
 }
 say "Удаляю старые файлы панели, освобождая место в /tmp…"
+rm -rf "$APP"/.panel-update.*
 rm -f "$APP/www/index.html" "$APP/www/style.css" "$APP/www/app.js" "$APP/www/auth.js" "$APP/www/diagnostics.js" "$APP/www/i18n.js" "$APP/www/i18n.css"
 rm -f "$APP/auth-lib.sh" "$APP/auth-guard.sh" "$APP/server-pool.sh"
 for file in language auth-status auth-login auth-logout api status start stop log diagnostics subscription subscription-info subscription-preview delete-subscription save-subscription subscription-list subscription-select save-settings panel-settings connection-mode router-check router-mode system-update update-status remove-sulfat server-pool refresh-subscription; do
