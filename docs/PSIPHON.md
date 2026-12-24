@@ -9,7 +9,7 @@ Sulfat does not download, install or launch a separate Psiphon executable. The P
 - Go module version recorded in Hiddify Core v6.2.1 `go.mod`: `v1.0.11-0.20260202154140-a3384a551c62`.
 - Exact upstream source commit: [`a3384a551c6243de67ae4d710ac4b4e80e4101b5`](https://github.com/Psiphon-Labs/psiphon-tunnel-core/commit/a3384a551c6243de67ae4d710ac4b4e80e4101b5).
 - License declared by the upstream repository at that revision: **GNU GPL-3.0**.
-- License text: [GNU GPL-3.0](../licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt). The same unmodified GPL-3.0 license text is applicable to this dependency.
+- License text: [GNU GPL-3.0](../licenses/LICENSE-PSIPHON-TUNNEL-CORE-GPL-3.0.txt).
 - Corresponding source: the immutable source archive for the exact Psiphon commit is published as `psiphon-tunnel-core-a3384a551c6243de67ae4d710ac4b4e80e4101b5-source.tar.gz` in the [Sulfat Hiddify Core v6.2.1 mirror release](https://github.com/bigabius-source/openwrt/releases/tag/hiddify-core-v6.2.1), alongside its SHA-256 entry in `SHA256SUMS`.
 
 The module version is a Go pseudo-version identifying a particular source revision; it is not a separate Psiphon desktop/mobile app release number. Sulfat does not modify or rebrand the upstream Psiphon source.
