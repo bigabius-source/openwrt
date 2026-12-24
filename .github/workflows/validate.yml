@@ -68,7 +68,7 @@ jobs:
           remove=s.index('rm -rf "$APP_DIR"', stop)
           cert=s.index('PANEL_CERT="$PERSIST_DIR/panel.crt"')
           assert cert < stage < verify < stop < remove, 'New Core must be fully staged and verified before old runtime removal'
-          assert 'CORE_MIRROR_SHA256="$CORE_SHA256"' in s
+          assert '[ "$CORE_MIRROR_SHA256" = "$CORE_SHA256" ]' in s
           assert 'tar -tzf "$STAGE_DIR/core.tar.gz"' in s
           assert '[ -s "$PERSIST_DIR/$f" ] || cp "$APP_DIR/$f" "$PERSIST_DIR/$f"' in s
           assert 'mv "$CORE_BIN" "$STAGE_DIR/hiddify-core"' in s
