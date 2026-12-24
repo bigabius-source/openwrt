@@ -27,6 +27,24 @@ jobs:
           cd dist
           sha256sum hiddify-core-linux-amd64-musl.tar.gz > SHA256SUMS
           cat SHA256SUMS
+      - name: Publish CDN-friendly split mirror branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p core-publish/core
+          split -b 8m -d -a 3 dist/hiddify-core-linux-amd64-musl.tar.gz core-publish/core/part-
+          part_count="$(find core-publish/core -maxdepth 1 -type f -name 'part-*' | wc -l | tr -d ' ')"
+          core_sha="$(sha256sum dist/hiddify-core-linux-amd64-musl.tar.gz | awk '{print $1}')"
+          printf 'version=v6.1.1\nparts=%s\nsha256=%s\n' "$part_count" "$core_sha" > core-publish/core/manifest
+          cd core-publish
+          git init -b core-mirror-v6.1.1
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add core
+          git commit -m "Publish split Hiddify Core v6.1.1 mirror"
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --force origin HEAD:refs/heads/core-mirror-v6.1.1
       - name: Publish mirror release in this repository
         uses: softprops/action-gh-release@v2
         with:
