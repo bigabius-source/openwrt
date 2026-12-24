@@ -16,6 +16,10 @@ The installer downloads the split archive from the Sulfat-owned branch through r
 
 Normal installation, panel updates and boot recovery use Sulfat-controlled sources and do not contact Hiddify. The optional maintainer workflow contacts upstream only when deliberately rebuilding the mirror.
 
+## Embedded Psiphon dependency
+
+Hiddify Core v6.2.1 includes the upstream `Psiphon-Labs/psiphon-tunnel-core` Go module as a dependency. The exact module pseudo-version, source commit, GPL-3.0 notice, corresponding source archive and service-use caveats are documented in [Psiphon component and maintenance-connectivity notes](PSIPHON.md) and [third-party notices](../licenses/THIRD-PARTY-NOTICES.md). Sulfat does not distribute a separate Psiphon executable.
+
 ## Relationship between the projects
 
 Sulfat Router is an independent project. It is not an official Hiddify product and is not affiliated with, sponsored by or endorsed by the Hiddify team.
