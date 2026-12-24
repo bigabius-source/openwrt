@@ -97,7 +97,7 @@ cleanup_core_network() {
   fi
 
   if [ "$(cat "$OWNED_DIR/nft.present" 2>/dev/null || true)" = 1 ]; then
-    current="$APP/.router-nft-current.$"
+    current="$APP/.router-nft-current.$$"
     if ! nft list table inet sing-box >/dev/null 2>&1; then
       log_router "sing-box table is already absent"
     elif nft -a list table inet sing-box 2>/dev/null | sed -E 's/counter packets [0-9]+ bytes [0-9]+/counter/g' > "$current"; then
