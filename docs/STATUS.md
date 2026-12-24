@@ -13,7 +13,7 @@ Sulfat Router is an active experimental project. The goal is to provide a small,
 | Panel authentication | OpenWrt `rpcd` root session, server-side CGI guard, HTTPS-only LAN listener on port 8088 |
 | Subscription catalog | Persistent subscription data is stored under `/etc/sulfat/subscriptions` |
 | Manual server failover | Implemented: two failed URL-test results switch to `lowest`; two successful results return to the saved manual server. CI smoke tests pass; real-router outage/recovery test remains pending |
-| Psiphon maintenance-connectivity mode | Optional automatic fallback integrated through Hiddify Core v6.2.1; three failed pool checks switch to Psiphon, two successful recovery checks return to subscriptions. CI state-machine checks pass; live Psiphon service and real-router recovery tests remain pending |
+| Psiphon maintenance-connectivity mode | Optional automatic fallback integrated through Hiddify Core v6.2.1; three failed pool checks switch to Psiphon, two successful subscription-pool rebuild/Core-config checks return to subscriptions (server reachability is checked again after the switch). CI state-machine checks pass; live Psiphon service and real-router recovery tests remain pending |
 | DNS and split-routing controls | Implemented in the panel; behavior still needs device-level validation |
 | Transparent router mode | Experimental; not yet fully validated end to end |
 | Other architectures | Not currently supported |
