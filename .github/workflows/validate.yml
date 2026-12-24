@@ -82,6 +82,14 @@ jobs:
           assert api < raw < cdn, 'Boot recovery must try Sulfat GitHub API, then Raw, then CDN'
           assert 'releases/download/hiddify-core-v6.1.1/hiddify-core-linux-amd64-musl.tar.gz' in smoke
           assert 'github.com/hiddify/' not in smoke, 'Core smoke must not depend on upstream Hiddify releases'
+          app=Path('www/app.js').read_text()
+          assert '7e11719027184e7d3a3c9ac7f74e293cb66deb05/assets/rules/geosite-ru.srs' in app
+          assert '7e11719027184e7d3a3c9ac7f74e293cb66deb05/assets/rules/geoip-ru.srs' in app
+          assert 'hiddify-geo' not in app, 'Panel must use Sulfat-owned RU rule sets'
+          assert 'hiddify-geo' not in smoke, 'Core smoke must use Sulfat-owned RU rule sets'
+          assert 'github.com/hiddify/hiddify-geo' not in '\\n'.join(p.read_text(errors='ignore') for p in Path('.').rglob('*') if p.is_file() and '.git' not in p.parts and p.suffix in {'.sh','.js','.yml','.md'})
+          print('RU routing rule sets are pinned to Sulfat-owned immutable assets.')
+
           print('Boot recovery and Core smoke use Sulfat-controlled sources only.')
           PY
           grep -Fq 'grpcweb --connect --grpc 127.0.0.1:17078' www/cgi-bin/router-mode
