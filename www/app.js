@@ -424,18 +424,12 @@ async function restorePanelSettings(){
 }
 
 async function watchSulfatUpdate(){
- const progress=$('updateProgress'),label=$('updateProgressText'),button=$('updateSulfat'),status=$('sulfatManagementStatus'),reload=$('updateReload');
- if(progress)progress.hidden=false;
+ const button=$('updateSulfat'),indicator=$('updateRecovery'),reload=$('updateRecoveryReload');
+ if(indicator)indicator.hidden=false;
  if(reload)reload.hidden=true;
  const started=Date.now();
- let failures=0,manualPromptShown=false;
- const showManualReload=message=>{
-  manualPromptShown=true;
-  if(label)label.textContent=message;
-  if(reload){reload.hidden=false;reload.textContent='Обновить страницу';}
-  if(progress)progress.classList.add('update-progress-paused');
-  if(status)status.textContent='Автоматическая проверка временно недоступна. Когда роутер снова отвечает, нажми «Обновить страницу».';
- };
+ let failures=0,reloadHintShown=false;
+ const offerReload=()=>{if(reload)reload.hidden=false;reloadHintShown=true;};
  while(true){
   let controller,timer;
   try{
@@ -446,31 +440,20 @@ async function watchSulfatUpdate(){
     failures=0;
     const state=await response.json();
     if(state.state==='success'){
-     if(label)label.textContent='Обновление завершено. Перезагружаю панель…';
-     if(status)status.textContent='Обновление успешно завершено.';
-     if(progress)progress.classList.remove('update-progress-paused');
-     setTimeout(()=>window.location.reload(),1200);
+     if(indicator)indicator.hidden=true;
+     setTimeout(()=>window.location.reload(),700);
      return;
     }
     if(state.state==='error'){
-     if(label)label.textContent='Обновление завершилось с ошибкой. Проверь журнал.';
-     if(status)status.textContent=(state.log||'Установщик завершился с ошибкой.').slice(-240);
-     if(progress)progress.classList.add('update-progress-error');
-     if(progress)progress.querySelector('.update-progress-track')?.setAttribute('hidden','');
-     if(reload){reload.hidden=false;reload.textContent='Обновить страницу';}
+     offerReload();
      button.disabled=false;
-     toast('Обновление завершилось с ошибкой. Проверь журнал.');
+     toast('Обновление завершилось с ошибкой. Можно обновить страницу и проверить журнал.');
      return;
     }
-    if(!manualPromptShown&&label)label.textContent=state.log?state.log.slice(-150):'Обновление выполняется…';
    }else failures++;
   }catch(error){failures++;}
   finally{if(timer)clearTimeout(timer);}
-  if(failures>=3&&!manualPromptShown){
-   showManualReload('Панель перезапускается. Дождись, когда роутер снова ответит, затем нажми «Обновить страницу». Не нажимай раньше завершения установки.');
-  }else if(Date.now()-started>90000&&!manualPromptShown){
-   showManualReload('Обновление затянулось, автоматическое подтверждение не получено. Проверь, что роутер доступен, затем нажми «Обновить страницу».');
-  }
+  if((failures>=3||Date.now()-started>90000)&&!reloadHintShown)offerReload();
   await new Promise(resolve=>setTimeout(resolve,1800));
  }
 }
