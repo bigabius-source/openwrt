@@ -39,7 +39,7 @@ assert ".topbar-actions{display:flex;align-items:center;gap:19px" in css, "Keep 
 assert 'install_file "www/cgi-bin/start"' in updater, "Low-memory updater must refresh the start handler one file at a time"
 assert updater.index("Удаляю старые файлы панели") < updater.index('install_file "auth-lib.sh"'), "Old panel must be deleted before downloading replacement files"
 assert ".panel-update" not in updater, "Updater must not stage a second copy of the complete panel"
-assert 'grep -q "sleep 20"' in updater, "Safe updater must preserve the 20-second subscription wait"
+assert "sleep 20" in updater and "start script still has the old 20-second wait" in updater, "Updater must reject the obsolete 20-second wait"
 print("Panel structure, navigation, DOM references and offline asset checks passed.")
 
 assert 'option value="local" selected' in html, "RU Direct DNS must default to the router system resolver"
