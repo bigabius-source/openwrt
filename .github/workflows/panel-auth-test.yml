@@ -58,19 +58,20 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           s=Path('install.sh').read_text()
-          stage=s.index('Stage and validate every required download')
           stop=s.index('Останавливаю предыдущую установку Sulfat')
           remove=s.index('rm -rf "$APP_DIR"', stop)
+          stage=s.index('Stage and validate replacement files only AFTER')
           cert=s.index('PANEL_CERT="$PERSIST_DIR/panel.crt"')
-          assert cert < stage < stop < remove
-          assert 'Текущая установка не изменена' in s[stage:stop]
-          print('Installer ordering verified.')
+          assert cert < stop < remove < stage
+          assert 'Старая установка уже удалена' in s[stage:]
+          print('Low-memory installer ordering verified.')
           PY
       - name: Run existing router and panel smoke tests
         run: |
           sh tests/server-pool-smoke.sh
           sh tests/router-runtime-smoke.sh
           sh tests/save-settings-smoke.sh
+          sh tests/origin-guard-smoke.sh
           sh tests/cgi-smoke.sh
           sh tests/process-lifecycle-smoke.sh
           python3 tests/panel-smoke.py
