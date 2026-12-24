@@ -76,6 +76,7 @@
         <div id="updateProgress" class="update-progress" hidden>
           <div class="update-progress-track"><span></span></div>
           <small id="updateProgressText">Подготовка обновления…</small>
+          <small id="updateSafetyText" class="update-safety-note">Не закрывайте панель и не нажимайте кнопки до завершения обновления.</small>
           <button class="sidebar-action update-reload" id="updateReload" hidden>Обновить страницу</button>
         </div>
       </div>
@@ -173,6 +174,7 @@
               <div><label for="pingInterval">Проверять серверы каждые</label><select id="pingInterval"><option value="1m">1 минута</option><option value="3m">3 минуты</option><option value="5m" selected>5 минут</option><option value="10m">10 минут</option><option value="15m">15 минут</option></select></div>
             </div>
             <p class="muted">В режиме «Авто» выбирается сервер с минимальной подтверждённой задержкой. В ручном режиме нажми на сервер ниже. Round Robin распределяет новые соединения между доступными серверами, не переключая весь роутер по таймеру.</p>
+            <p class="muted">Ручной режим не переключает сервер автоматически при сбое. Для автоматического обхода недоступных серверов выбери режим «Авто».</p>
           </article>
           <article class="panel-card"><div id="servers" class="servers"><p class="muted">Сохранённые серверы загружаются сразу, даже если Core ещё не запущен.</p></div></article>
         </section>
