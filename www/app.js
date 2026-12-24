@@ -349,7 +349,7 @@ async function connectNow(){
   const persistent=$('routerModeToggle').dataset.persistent==='true';
   const routerEnabled=$('routerModeToggle').dataset.enabled==='true';
   const selectedMode=$('psiphonMode')?.value||'off';
-  if(selectedMode==='standalone'&&persistent){toast('Для самостоятельного Psiphon сначала отключи прозрачный режим роутера.');return}
+  if(selectedMode==='standalone'&&routerEnabled){toast('Для самостоятельного Psiphon сначала отключи активный прозрачный режим роутера.');return}
   // The actual Core process takes priority over the persistent transparent-mode preference.
   // A Core started from the subscription page must remain stoppable from the main dashboard.
   if(isRunning){
@@ -357,7 +357,7 @@ async function connectNow(){
    const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||'Не удалось отключить Sulfat');
    toast('Sulfat отключён');await refresh();return;
   }
-  if(persistent){
+  if(persistent&&selectedMode!=='standalone'){
    const action=routerEnabled?'disable':'enable';
    const response=await fetch('/cgi-bin/router-mode?action='+action,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=1',credentials:'same-origin'});
    const result=await response.json();if(!response.ok||result.error)throw new Error(result.error||(action==='enable'?'Не удалось включить прозрачную маршрутизацию':'Не удалось отключить прозрачную маршрутизацию'));
