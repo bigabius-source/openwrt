@@ -12,8 +12,8 @@ Sulfat Router is an active experimental project. The goal is to provide a small,
 | Panel and CGI runtime | Downloaded to `/tmp/sulfat-router`; boot service retries through raw GitHub/jsDelivr |
 | Panel authentication | OpenWrt `rpcd` root session, server-side CGI guard, HTTPS-only LAN listener on port 8088 |
 | Subscription catalog | Persistent subscription data is stored under `/etc/sulfat/subscriptions` |
-| Manual server failover | Implemented: two failed URL-test results switch to `lowest`; two successful results return to the saved manual server. CI smoke tests pass; real-router outage/recovery test remains pending |
-| Psiphon maintenance-connectivity mode | Optional automatic fallback integrated through Hiddify Core v6.2.1; three failed pool checks switch to Psiphon, two successful subscription-pool rebuild/Core-config checks return to subscriptions (server reachability is checked again after the switch). CI state-machine checks pass; live Psiphon service and real-router recovery tests remain pending |
+| Manual server failover | Implemented: two failed URL-test results switch to `lowest`; two successful results return to the saved manual server. CI smoke tests pass; repeated real-router installation and runtime testing has also been performed. Individual outage/recovery scenarios should be recorded separately rather than described as wholly untested |
+| Psiphon maintenance-connectivity mode | Optional automatic fallback integrated through Hiddify Core v6.2.1; three failed pool checks switch to Psiphon, two successful subscription-pool rebuild/Core-config checks return to subscriptions (server reachability is checked again after the switch). CI state-machine checks and repeated real-router development tests have been performed. When both subscription servers and Psiphon are unavailable, direct WAN egress has been observed (fail-open). A dedicated end-to-end Psiphon health probe is still absent |
 | DNS and split-routing controls | Implemented in the panel; behavior still needs device-level validation |
 | Transparent router mode | Experimental; not yet fully validated end to end |
 | Other architectures | Not currently supported |
@@ -27,11 +27,11 @@ Sulfat Router is an active experimental project. The goal is to provide a small,
 ## Important limitations
 
 - The current installer targets OpenWrt 25.12+ on x86_64. Do not assume it works on older releases, other architectures or vendor firmware.
-- Transparent routing must be treated as experimental until firewall4/nftables behavior, DNS, IPv4/IPv6, management access and recovery after stop/crash/reboot have all been verified on supported devices.
+- Transparent routing remains experimental. It has been repeatedly exercised on the target router during development, but not every firewall4/nftables, DNS, IPv4/IPv6, management-access and stop/crash/reboot permutation is documented as a reproducible test. Total loss of both subscription servers and Psiphon is known to fail open, with traffic going directly to WAN.
 - The panel uses a root-only OpenWrt `rpcd` session login, server-side protection for browser-facing CGI endpoints, and HTTPS on the LAN listener. Its certificate is self-signed and requires browser trust confirmation. Never expose port 8088 to the public internet.
 - The installer and runtime are under active development. Back up the router and keep SSH access available during testing.
 - The installer stages and validates all required downloads before replacing the active runtime. Core downloads exclusively from the pinned Sulfat Release mirror. Panel files and the pinned RU geosite/geoip rule sets are served from Sulfat-controlled repository sources; upstream Hiddify Geo is not required at runtime. These routes improve compatibility but do not guarantee reachability on every provider or filtered network.
-- A successful CI run validates automated checks, not every real-world router/network combination.
+- A successful CI run validates automated checks, not every real-world router/network combination. The project has also undergone repeated hands-on installation, update and runtime testing on a real OpenWrt router; lack of a consolidated per-run test log must not be confused with lack of real-device testing.
 
 ## Before calling a release stable
 
