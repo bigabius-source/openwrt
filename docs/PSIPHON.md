@@ -22,9 +22,9 @@ The automatic watcher:
 1. Checks the active subscription server group.
 2. After three consecutive failed health checks, switches the existing router-mode runtime to the standalone Psiphon outbound.
 3. Continues checking whether the saved subscription pool can be rebuilt.
-4. Returns to the subscription-based mode after two successful recovery checks.
+4. Returns to subscription-based mode after two consecutive checks confirm that the saved pool can be rebuilt and accepted by Core; live server reachability is checked again after the switch.
 
-This is not a separate updater and it does not itself download or install Sulfat updates. It supplies an alternate outbound route that may allow the router to reach the project's subscription and update endpoints. While standalone mode is active, the Psiphon outbound is used by router mode generally; it is not scoped only to update traffic.
+This is not a separate updater and it does not itself download or install Sulfat updates. It supplies an alternate outbound route that may allow the router to reach the project's subscription and update endpoints. While standalone mode is active, proxy-selected TCP traffic in router mode uses the Psiphon outbound; the configured direct-route rules remain in effect. It is not scoped only to updater requests.
 
 The transition reuses Sulfat's existing router-mode lifecycle. The failover script does not edit the router's UCI network configuration or rewrite LAN addressing. The feature is optional and is disabled unless the user enables automatic mode.
 
