@@ -29,16 +29,30 @@ Sulfat uses the **official [Hiddify Core](https://github.com/hiddify/hiddify-cor
 
 ### Proxy protocols and subscription formats
 
-Sulfat uses Hiddify Core to parse subscription data and build the proxy configuration. The application's input handler explicitly accepts these direct URI schemes:
+Sulfat delegates subscription parsing and proxy configuration generation to the bundled Hiddify Core. The project distinguishes formats accepted by the input handler from protocol combinations that have actually been tested in Sulfat.
 
-- **VLESS** — `vless://`, including standard VLESS configurations, **REALITY** security, and **XTLS Vision** flow (`xtls-rprx-vision`); VLESS + REALITY + Vision configurations are supported.
+**Verified in Sulfat integration checks**
+
+- **VLESS over TCP with REALITY security and Vision flow** (`xtls-rprx-vision`). This combination has been exercised through the project's Core parse/build checks. This does not certify every VLESS transport or every server-side configuration.
+
+**Recognized subscription URI schemes**
+
+The input handler accepts these URI schemes:
+
+- **VLESS** — `vless://`
 - **VMess** — `vmess://`
 - **Trojan** — `trojan://`
 - **Shadowsocks** — `ss://`
 - **TUIC** — `tuic://`
 - **Hysteria 2** — `hy2://` and `hysteria2://`
 
-It also accepts **HTTP/HTTPS subscription URLs** and the **Hiddify** `hiddify://` format. HTTP/HTTPS are subscription delivery methods, not proxy protocols; `hiddify://` is a client/profile link format. A URI being accepted by the input handler does not by itself guarantee that every variant or parameter is supported: the final parsing and configuration validation are performed by the bundled Hiddify Core version.
+Acceptance by the input handler only means that Sulfat recognizes the link format. It is not proof that a particular URI variant parses, builds or connects successfully.
+
+**Not yet separately verified in Sulfat**
+
+The following Core protocol and feature families have not each been independently validated end to end by the Sulfat project: VMess, Trojan, Shadowsocks, Hysteria 2, TUIC, WireGuard, AmneziaWG, SOCKS, HTTP proxy, ShadowTLS, NaiveProxy, Mieru, Psiphon, DNSTT, MasterDNS and Soar. Their presence in the Core build or upstream documentation must not be read as a Sulfat compatibility guarantee.
+
+Sulfat also accepts **HTTP/HTTPS subscription URLs** and the **Hiddify** `hiddify://` profile-link format. HTTP/HTTPS are delivery methods, not proxy protocols.
 
 ### Server selection
 
@@ -79,7 +93,7 @@ Connect to the router over SSH and run as root:
 wget -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh && sh /tmp/sulfat-router-install.sh
 ```
 
-The installer downloads Hiddify Core exclusively from the Sulfat-owned GitHub Release mirror, verifies its pinned SHA-256 checksum, and stages the Core and panel files before replacing the active runtime. It fetches panel files only from this repository, trying the GitHub Contents API first, then raw GitHub and jsDelivr mirrors of the same Sulfat repository. It does not contact Hiddify during installation or normal operation. The RU Direct geosite and geoip rule sets are vendored in this repository, pinned by SHA-256, and served from an immutable Sulfat commit; the router does not download them from Hiddify Geo. The optional Core-mirroring workflow contacts upstream only when maintainers intentionally refresh the bundled Core release. If staging fails, the existing panel is left in place. Because `/tmp` is cleared on reboot, the enabled boot service downloads the installer, panel and Core again from Sulfat-owned sources; at least one reachable GitHub delivery route is required during installation and boot. Saved subscriptions and the transparent-mode preference are kept under `/etc/sulfat`; the panel itself is not stored permanently.
+The installer downloads Hiddify Core from the Sulfat-owned split mirror branch (`core-mirror-v6.1.1`) using raw GitHub with a jsDelivr fallback, verifies the pinned SHA-256 checksum and archive structure, and stages the Core and panel files before replacing the active runtime. It fetches panel files only from this repository, trying the GitHub Contents API first, then raw GitHub and jsDelivr mirrors of the same Sulfat repository. It does not contact Hiddify during installation or normal operation. The RU Direct geosite and geoip rule sets are vendored in this repository, pinned by SHA-256, and served from an immutable Sulfat commit; the router does not download them from Hiddify Geo. The optional Core-mirroring workflow contacts upstream only when maintainers intentionally refresh the bundled Core release. If staging fails, the existing panel is left in place. Because `/tmp` is cleared on reboot, the enabled boot service downloads the installer, panel and Core again from Sulfat-owned sources; at least one reachable GitHub delivery route is required during installation and boot. Saved subscriptions and the transparent-mode preference are kept under `/etc/sulfat`; the panel itself is not stored permanently.
 
 To update the panel/runtime using the dedicated updater:
 
