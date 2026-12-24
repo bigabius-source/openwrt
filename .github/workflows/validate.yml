@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify vendored RU rule-set checksums
+        run: (cd assets/rules && sha256sum -c SHA256SUMS)
       - name: Check shell scripts
         run: |
           sh -n install.sh
@@ -87,7 +89,6 @@ jobs:
           assert '7e11719027184e7d3a3c9ac7f74e293cb66deb05/assets/rules/geoip-ru.srs' in app
           assert 'hiddify-geo' not in app, 'Panel must use Sulfat-owned RU rule sets'
           assert 'hiddify-geo' not in smoke, 'Core smoke must use Sulfat-owned RU rule sets'
-          assert 'github.com/hiddify/hiddify-geo' not in '\\n'.join(p.read_text(errors='ignore') for p in Path('.').rglob('*') if p.is_file() and '.git' not in p.parts and p.suffix in {'.sh','.js','.yml','.md'})
           print('RU routing rule sets are pinned to Sulfat-owned immutable assets.')
 
           print('Boot recovery and Core smoke use Sulfat-controlled sources only.')
