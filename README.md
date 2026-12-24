@@ -60,7 +60,6 @@ Sulfat also accepts **HTTP/HTTPS subscription URLs** and the **Hiddify** `hiddif
 - **Round-robin** — distributes selection across available servers in turn.
 - **Manual + backup** — lets the user choose a primary server, while a health watcher protects it automatically. Sulfat requests a Core URL test every 60 seconds; after two consecutive failed measurements it switches the selector to **Lowest latency**. After two consecutive successful measurements, it returns to the chosen primary.
 - The active failover state is stored under `/etc/sulfat`, so a backup selection survives panel updates, Core restarts and router reboots. The primary remains the user's saved manual choice.
-- **Round-robin** — distributes new connections across the available servers in turn.
 
 The selected policy is stored persistently and reapplied when the Core connection starts. Manual mode now includes automatic backup; it no longer pins an unavailable server indefinitely.
 
@@ -95,7 +94,7 @@ Connect to the router over SSH and run as root:
 wget -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh && sh /tmp/sulfat-router-install.sh
 ```
 
-The installer downloads Hiddify Core from the Sulfat-owned split mirror branch (`core-mirror-v6.1.1`) using raw GitHub with a jsDelivr fallback, verifies the pinned SHA-256 checksum and archive structure, and stages the Core and panel files before replacing the active runtime. It fetches panel files only from this repository, trying the GitHub Contents API first, then raw GitHub and jsDelivr mirrors of the same Sulfat repository. It does not contact Hiddify during installation or normal operation. The RU Direct geosite and geoip rule sets are vendored in this repository, pinned by SHA-256, and served from an immutable Sulfat commit; the router does not download them from Hiddify Geo. The optional Core-mirroring workflow contacts upstream only when maintainers intentionally refresh the bundled Core release. If staging fails, the existing panel is left in place. Because `/tmp` is cleared on reboot, the enabled boot service downloads the installer, panel and Core again from Sulfat-owned sources; at least one reachable GitHub delivery route is required during installation and boot. Saved subscriptions and the transparent-mode preference are kept under `/etc/sulfat`; the panel itself is not stored permanently.
+The installer downloads Hiddify Core v6.2.1 from the Sulfat-owned split mirror branch (`core-mirror-v6.2.1`) using raw GitHub with a jsDelivr fallback, verifies the pinned SHA-256 checksum and archive structure, and stages the Core and panel files before replacing the active runtime. It fetches panel files only from this repository, trying the GitHub Contents API first, then raw GitHub and jsDelivr mirrors of the same Sulfat repository. It does not contact Hiddify during installation or normal operation. The RU Direct geosite and geoip rule sets are vendored in this repository, pinned by SHA-256, and served from an immutable Sulfat commit; the router does not download them from Hiddify Geo. The optional Core-mirroring workflow contacts upstream only when maintainers intentionally refresh the bundled Core release. If staging fails, the existing panel is left in place. Because `/tmp` is cleared on reboot, the enabled boot service downloads the installer, panel and Core again from Sulfat-owned sources; at least one reachable GitHub delivery route is required during installation and boot. Saved subscriptions and the transparent-mode preference are kept under `/etc/sulfat`; the panel itself is not stored permanently.
 
 To update the panel/runtime using the dedicated updater. The update is staged before the panel files are switched; allow approximately **5 minutes**. Keep the page open, do not power off the router, and wait for the completion message:
 
@@ -114,7 +113,7 @@ Screenshots of the current panel will be added here after the interface is captu
 Sulfat Router is **powered by Hiddify Core**:
 
 - Upstream project: [Hiddify Core](https://github.com/hiddify/hiddify-core)
-- Upstream release currently integrated: `v6.1.1` ([Sulfat mirror release](https://github.com/bigabius-source/openwrt/releases/tag/hiddify-core-v6.1.1)). The binary, license and checksum are mirrored; see [Hiddify Core details](docs/HIDDIFY-CORE.md) for the outstanding matching-source archive issue.
+- Upstream release currently integrated: `v6.2.1` ([Sulfat mirror release](https://github.com/bigabius-source/openwrt/releases/tag/hiddify-core-v6.2.1)). The binary, matching upstream source archive, license and checksums are published together; see [Hiddify Core details](docs/HIDDIFY-CORE.md).
 - Upstream license: [GNU GPL-3.0](licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt)
 - Third-party attribution and redistribution notes: [THIRD-PARTY-NOTICES](licenses/THIRD-PARTY-NOTICES.md)
 
