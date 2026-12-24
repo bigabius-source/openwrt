@@ -316,8 +316,15 @@ start() {
     if [ ! -x /tmp/sulfat-router/hiddify-core ] || [ ! -x /tmp/sulfat-router/www/cgi-bin/status ]; then
       n=0
       while [ "$n" -lt 5 ] && { [ ! -x /tmp/sulfat-router/hiddify-core ] || [ ! -x /tmp/sulfat-router/www/cgi-bin/status ]; }; do
-        wget -q -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh || wget -q -O /tmp/sulfat-router-install.sh https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@main/install.sh || true
-        if [ -s /tmp/sulfat-router-install.sh ]; then sh /tmp/sulfat-router-install.sh || true; fi
+        rm -f /tmp/sulfat-router-install.sh
+        if ! wget -q --header="Accept: application/vnd.github.raw" -O /tmp/sulfat-router-install.sh "https://api.github.com/repos/bigabius-source/openwrt/contents/install.sh?ref=main" || [ ! -s /tmp/sulfat-router-install.sh ]; then
+          rm -f /tmp/sulfat-router-install.sh
+          if ! wget -q -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh || [ ! -s /tmp/sulfat-router-install.sh ]; then
+            rm -f /tmp/sulfat-router-install.sh
+            wget -q -O /tmp/sulfat-router-install.sh https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@main/install.sh || true
+          fi
+        fi
+        if [ -s /tmp/sulfat-router-install.sh ]; then sh /tmp/sulfat-router-install.sh || true; else echo "[$(date)] ERROR: cannot download Sulfat installer" ; fi
         n=$((n+1)); sleep 15
       done
     fi
