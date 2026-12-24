@@ -34,12 +34,27 @@ api_select() {
   rm -f "$APP/connection-watch-select.tmp"
   return 0
 }
+api_select_retry() {
+  target="$1"; attempt=0
+  while [ "$attempt" -lt 10 ]; do
+    api_select "$target" && return 0
+    attempt=$((attempt+1))
+    sleep 2
+  done
+  return 1
+}
 stop_watch() {
   old="$(cat "$PIDFILE" 2>/dev/null || true)"
   case "$old" in ''|*[!0-9]*) old="";; esac
   if [ -n "$old" ] && [ -r "/proc/$old/cmdline" ]; then
     cmd="$(tr '\000' ' ' < "/proc/$old/cmdline" 2>/dev/null)"
-    case "$cmd" in *"$APP/connection-watch.sh"*" watch "*) kill "$old" 2>/dev/null || true;; esac
+    case "$cmd" in *"$APP/connection-watch.sh"*" watch "*)
+      kill "$old" 2>/dev/null || true
+      n=0
+      while kill -0 "$old" 2>/dev/null && [ "$n" -lt 3 ]; do sleep 1; n=$((n+1)); done
+      if kill -0 "$old" 2>/dev/null; then kill -9 "$old" 2>/dev/null || true; fi
+      ;;
+    esac
   fi
   rm -f "$PIDFILE"
 }
@@ -69,7 +84,7 @@ lowest_selected() {
   jq -r '([.proxies.items[]? | select((.tag // .Tag) == "lowest") | (.selected // .Selected // .now // empty)] | first) // "lowest"' "$status_file" 2>/dev/null
 }
 probe_manual() {
-  wget -qO "$APP/connection-watch-probe.tmp" -T 20 --header='Content-Type: application/json' --post-data='{"tag":"select"}' "$API/api/urltest" 2>/dev/null || return 2
+  wget -qO "$APP/connection-watch-probe.tmp" -T 60 --header='Content-Type: application/json' --post-data='{"tag":"select"}' "$API/api/urltest" 2>/dev/null || return 2
   if grep -q '"error"' "$APP/connection-watch-probe.tmp"; then rm -f "$APP/connection-watch-probe.tmp"; return 2; fi
   rm -f "$APP/connection-watch-probe.tmp"
   sleep 6
@@ -133,16 +148,16 @@ start_watch() {
   read_policy
   stop_watch
   if [ "$MODE" = auto ]; then
-    api_select lowest >/dev/null 2>&1 || return 1
+    api_select_retry lowest || return 1
     rm -f "$STATE"
     return 0
   elif [ "$MODE" = round_robin ]; then
-    api_select balance >/dev/null 2>&1 || return 1
+    api_select_retry balance || return 1
     rm -f "$STATE"
     return 0
   fi
   [ -n "$OUTBOUND" ] || return 1
-  api_select "$OUTBOUND" >/dev/null 2>&1 || return 1
+  api_select_retry "$OUTBOUND" || return 1
   write_state manual "$OUTBOUND" "unknown" "checking-manual"
   sh "$APP/connection-watch.sh" watch "$core_pid" </dev/null >> "$LOG" 2>&1 &
   echo $! > "$PIDFILE"
