@@ -197,8 +197,8 @@ jobs:
           node --check www/i18n.js
           grep -Fq 'id="updateSafetyText"' www/index.html
           grep -Fq 'style.css?v=20261224-panel25' www/index.html
-          grep -Fq 'app.js?v=20261224-panel23' www/index.html
-          grep -Fq 'i18n.js?v=i18n3' www/index.html
+          grep -Fq 'app.js?v=20261224-panel24' www/index.html
+          grep -Fq 'i18n.js?v=i18n4' www/index.html
           grep -Fq 'Не закрывайте панель и не нажимайте кнопки до завершения обновления.' www/i18n.js
           grep -Fq "primary=!!manualSelection&&tag===manualSelection" www/app.js
           grep -Fq 'id="connectionFailoverStatus"' www/index.html
