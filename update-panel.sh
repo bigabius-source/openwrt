@@ -58,6 +58,6 @@ done
 core_pid="$(cat "$APP/core.pid" 2>/dev/null || true)"
 case "$core_pid" in ''|*[!0-9]*) core_pid="";; esac
 if [ -n "$core_pid" ] && kill -0 "$core_pid" 2>/dev/null; then
-  APP="$APP" sh "$APP/connection-watch.sh" start "$core_pid" >> "$APP/connection-watch.log" 2>&1 || true
+  APP="$APP" sh "$APP/connection-watch.sh" start "$core_pid" preserve >> "$APP/connection-watch.log" 2>&1 || true
 fi
 echo "Sulfat panel and manual failover watcher updated. HTTPS listener, Core, subscriptions, settings and router networking were not changed."
