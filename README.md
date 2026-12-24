@@ -81,10 +81,41 @@ The bundled Psiphon tunnel supports TCP only; UDP traffic is not carried through
 - A shared server pool assembled from saved subscription profiles, with duplicate server entries deduplicated.
 - Server and connection status, diagnostics and logs.
 
-### Resource requirements
+### Runtime footprint and tested hardware
 
-- **RAM:** approximately **170 MB** for normal operation. Actual usage can vary with the number of servers, active connections and routing configuration.
-- **Persistent disk space:** approximately **3–5 MB** for Sulfat's panel files and saved application data. The Hiddify Core and temporary runtime files are staged separately under `/tmp`, so they require additional temporary storage and are not included in this persistent-storage estimate.
+The following figures are a real-device snapshot collected on **24 December 2026** from the test router described below. They describe the deployed files, not a theoretical minimum or a universal requirement.
+
+| Component | Measured size | Location |
+|---|---:|---|
+| **Hiddify Core executable** | **128.5 MiB** | `/tmp/sulfat-router/hiddify-core` |
+| Complete Sulfat runtime directory | **132.8 MiB** | `/tmp/sulfat-router` |
+| Persistent Sulfat data directory | **192 KiB** | `/etc/sulfat` |
+
+The runtime-directory total includes the Hiddify Core executable, panel assets, scripts, logs and working data. Hiddify Core accounts for approximately **96.8%** of that measured runtime footprint.
+
+```mermaid
+pie showData
+    title Measured Sulfat runtime footprint (132.8 MiB)
+    "Hiddify Core — 128.5 MiB" : 128.5
+    "Panel, scripts, logs and working data — approx. 4.3 MiB" : 4.3
+```
+
+The runtime is staged under `/tmp` (a tmpfs on the test device), while saved application data is kept under `/etc/sulfat`. These locations have different storage characteristics: the runtime figure is temporary-storage usage, not permanent flash usage. Actual sizes can vary by version, logs, subscriptions and runtime state.
+
+#### Test device
+
+| Hardware / software | Observed configuration |
+|---|---|
+| Device | Intel CRESCENTBAY mini PC |
+| CPU | Intel Celeron 3215U @ 1.70 GHz, 2 logical CPUs |
+| RAM | 4 GB installed class (3.95 GiB reported by Linux) |
+| OpenWrt | 25.12.2, revision `r32802-f505120278` |
+| Kernel | Linux 6.12.74 |
+| Target | x86_64 |
+| Root filesystem | ext4, 122.3 MiB mounted at `/` |
+| Swap | None |
+
+Sulfat was running during the measurement together with other router software and OpenWrt services. The figures above are an observed deployment snapshot; they are not an isolated benchmark, a minimum-hardware guarantee or a claim that the same workload fits within 256 MiB of RAM.
 
 ### Persistence and reboot recovery
 
