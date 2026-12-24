@@ -62,8 +62,8 @@ async function refreshRouterMode(){
   $('routerModeToggle').textContent=enabled?'Отключить прозрачный режим':'Включить прозрачный режим';
   $('modeLabel').textContent=persistent?'Прозрачный режим': 'Локальный прокси';
   $('routerModeState').textContent=enabled?'Прозрачный режим включён ('+(d.tun||'TUN')+'). Автовосстановление включено.':persistent?'Прозрачный режим временно выключен. Нажми кнопку подключения, чтобы включить его снова.':'Работает режим локального прокси.';
-  if(enabled&&d.psiphon_failover==='standalone')$('routerModeState').textContent+=' Автоматический резерв Psiphon активен: подписка недоступна.';
-  else if(enabled&&d.psiphon_failover==='subscription')$('routerModeState').textContent+=' Автоматический резерв Psiphon ожидает отказа всех серверов подписки.';
+  if(enabled&&$('psiphonMode')?.value==='auto'&&d.psiphon_failover==='standalone')$('routerModeState').textContent+=' Автоматический резерв Psiphon активен: подписка недоступна.';
+  else if(enabled&&$('psiphonMode')?.value==='auto'&&d.psiphon_failover==='subscription')$('routerModeState').textContent+=' Автоматический резерв Psiphon ожидает отказа всех серверов подписки.';
  }catch(e){$('routerModeState').textContent='Не удалось получить состояние прозрачного режима.'}
 }
 async function refreshConnectionPolicyStatus(){
