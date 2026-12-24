@@ -222,6 +222,10 @@ fi
 "$APP/hiddify-core" grpcweb --connect --grpc 127.0.0.1:17078 --listen 127.0.0.1:18088 --workdir "$APP/work" </dev/null >> "$APP/grpcweb.log" 2>&1 &
 echo $! > "$APP/grpcweb.pid"
 sleep 1
+# Apply the saved selector policy and protect manual mode in transparent routing too.
+if [ -x "$APP/connection-watch.sh" ]; then
+  APP="$APP" sh "$APP/connection-watch.sh" start "$newpid" >> "$APP/connection-watch.log" 2>&1 || true
+fi
 
 if ! sh "$RUNTIME" ensure "$TUN"; then
   stop_core
