@@ -55,20 +55,32 @@ healthy_subscription_servers(){
 transition(){
   target="$1"; reason="$2"
   previous="$(read_mode)"
+  [ -n "$previous" ] || previous=subscription
   [ "$previous" != "$target" ] || return 0
   write_state "$target" "$reason" || return 1
-  log "Switching router mode from ${previous:-subscription} to $target ($reason)"
+  log "Switching router mode from $previous to $target ($reason)"
   # Reuse the one existing transparent TUN path. No UCI, LAN, firewall config,
   # or routing-policy files are edited; router-mode owns temporary runtime rules.
-  QUERY_STRING=action=disable REQUEST_METHOD=POST SULFAT_INTERNAL_ACTION=1 SULFAT_FAILOVER_TRANSITION=1 sh "$APP/www/cgi-bin/router-mode" >> "$LOG" 2>&1 || return 1
-  QUERY_STRING=action=enable REQUEST_METHOD=POST CONTENT_LENGTH=8 SULFAT_INTERNAL_ACTION=1 SULFAT_FAILOVER_TRANSITION=1 sh "$APP/www/cgi-bin/router-mode" >> "$LOG" 2>&1 <<'ACTION'
+  QUERY_STRING=action=disable REQUEST_METHOD=POST SULFAT_INTERNAL_ACTION=1 SULFAT_FAILOVER_TRANSITION=1 sh "$APP/www/cgi-bin/router-mode" >> "$LOG" 2>&1 || { write_state "$previous" transition-disable-failed; return 1; }
+  if ! QUERY_STRING=action=enable REQUEST_METHOD=POST CONTENT_LENGTH=8 SULFAT_INTERNAL_ACTION=1 SULFAT_FAILOVER_TRANSITION=1 sh "$APP/www/cgi-bin/router-mode" >> "$LOG" 2>&1 <<'ACTION'
 action=1
 ACTION
+  then
+    log "Could not start target mode $target; restoring $previous"
+  fi
   if QUERY_STRING=action=status sh "$APP/www/cgi-bin/router-mode" 2>/dev/null | grep -q '"router_mode":true'; then
     log "Router mode restarted successfully in $target mode"
     return 0
   fi
-  log "Router mode failed to restart in $target mode"
+  write_state "$previous" transition-start-failed
+  QUERY_STRING=action=enable REQUEST_METHOD=POST CONTENT_LENGTH=8 SULFAT_INTERNAL_ACTION=1 SULFAT_FAILOVER_TRANSITION=1 sh "$APP/www/cgi-bin/router-mode" >> "$LOG" 2>&1 <<'ACTION'
+action=1
+ACTION
+  if QUERY_STRING=action=status sh "$APP/www/cgi-bin/router-mode" 2>/dev/null | grep -q '"router_mode":true'; then
+    log "Previous $previous mode restored after failed transition"
+  else
+    log "CRITICAL: failed to start target $target and failed to restore $previous"
+  fi
   return 1
 }
 stop_watch(){
@@ -123,7 +135,9 @@ start_watch(){
   [ "$(read_setting)" = auto ] || return 0
   old="$(cat "$PIDFILE" 2>/dev/null || true)"
   case "$old" in ''|*[!0-9]*) old="";; esac
-  if [ -n "$old" ] && kill -0 "$old" 2>/dev/null; then return 0; fi
+  if [ -n "$old" ] && kill -0 "$old" 2>/dev/null && [ -r "/proc/$old/cmdline" ] &&
+     tr '\000' ' ' < "/proc/$old/cmdline" | grep -Fq "$APP/psiphon-failover.sh"; then return 0; fi
+  rm -f "$PIDFILE"
   sh "$APP/psiphon-failover.sh" watch </dev/null >> "$LOG" 2>&1 &
   echo $! > "$PIDFILE"; chmod 0600 "$PIDFILE"
 }
