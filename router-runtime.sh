@@ -63,7 +63,7 @@ check_route_collisions() {
   printf '%s\n' "$tun" > "$tmp/tun"
   token_file="$(mktemp "$APP/.router-owner.XXXXXX" 2>/dev/null || true)"
   [ -n "$token_file" ] || { rm -rf "$tmp"; return 1; }
-  token="\${token_file##*/}"
+  token="${token_file##*/}"
   rm -f "$token_file"
   printf '%s\n' "$token" > "$tmp/token"
   if nft list table inet sing-box >/dev/null 2>&1; then
@@ -87,6 +87,7 @@ check_route_collisions() {
 
 cleanup_core_network() {
   [ -d "$OWNED_DIR" ] || { log_router "no ownership manifest; preserving Core network objects"; return 0; }
+  cleanup_safe=1
   tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
   owned_tun="$(cat "$OWNED_DIR/tun" 2>/dev/null || true)"
   if [ -z "$owned_tun" ] || [ "$tun" != "$owned_tun" ]; then
@@ -101,6 +102,7 @@ cleanup_core_network() {
         nft delete table inet sing-box >/dev/null 2>&1 || log_router "failed to delete unchanged sing-box table"
       else
         log_router "sing-box table changed since ownership snapshot; preserving it"
+        cleanup_safe=0
       fi
     else
       log_router "sing-box table is already absent"
@@ -116,7 +118,7 @@ cleanup_core_network() {
       if cmp -s "$OWNED_DIR/ip$family.rules" "$current_rules.filtered"; then
         while IFS= read -r rule; do
           [ -n "$rule" ] || continue
-          priority="\${rule%%:*}"
+          priority="${rule%%:*}"
           case "$priority" in ''|*[!0-9]*) continue;; esac
           count="$(awk -F: -v p="$priority" '$1+0 == p+0 {n++} END {print n+0}' "$OWNED_DIR/ip$family.rules")"
           if [ "$count" = 1 ]; then
@@ -127,23 +129,31 @@ cleanup_core_network() {
         done < "$OWNED_DIR/ip$family.rules"
       else
         log_router "IPv$family policy rules changed since ownership snapshot; preserving them"
+        cleanup_safe=0
       fi
     else
       log_router "cannot inspect IPv$family policy rules; preserving them"
+      cleanup_safe=0
     fi
     if ip "-$family" route show table 2022 > "$current_routes" 2>/dev/null; then
       if cmp -s "$OWNED_DIR/ip$family.routes" "$current_routes"; then
         [ ! -s "$OWNED_DIR/ip$family.routes" ] || ip "-$family" route flush table 2022 >/dev/null 2>&1 || log_router "failed to flush unchanged IPv$family route table 2022"
       else
         log_router "IPv$family route table 2022 changed since ownership snapshot; preserving it"
+        cleanup_safe=0
       fi
     else
       log_router "cannot inspect IPv$family route table 2022; preserving it"
+      cleanup_safe=0
     fi
     rm -f "$current_rules" "$current_rules.filtered" "$current_routes"
   done
-  rm -rf "$OWNED_DIR"
-  log_router "finished conservative cleanup of unchanged network objects recorded for this Core generation"
+  if [ "$cleanup_safe" = 1 ]; then
+    rm -rf "$OWNED_DIR"
+    log_router "finished conservative cleanup of unchanged network objects recorded for this Core generation"
+  else
+    log_router "ownership manifest retained because some network objects changed"
+  fi
 }
 
 detect_tun_interface() {
@@ -182,7 +192,7 @@ cleanup_fw4_rules() {
   token="$(cat "$OWNED_DIR/token" 2>/dev/null || true)"
   [ -n "$token" ] || { log_router "missing ownership token; preserving fw4 rules"; return 0; }
   for chain in input forward; do
-    nft -a list chain inet fw4 "$chain" 2>/dev/null | awk -v prefix="comment \"sulfat-runtime-\${token}-" -v chain="$chain" -v tun="$tun" '
+    nft -a list chain inet fw4 "$chain" 2>/dev/null | awk -v prefix="comment \"sulfat-runtime-${token}-" -v chain="$chain" -v tun="$tun" '
       index($0, prefix chain "-") && index($0, "-" tun "\"") {
         for (i=1; i<=NF; i++) if ($i=="handle") print $(i+1)
       }' | while IFS= read -r handle; do
