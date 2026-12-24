@@ -10,19 +10,24 @@ updater = (root / "update-panel.sh").read_text(encoding="utf-8")
 
 ids = re.findall(r'\bid="([^"]+)"', html)
 duplicates = sorted({item for item in ids if ids.count(item) > 1})
+print("DEBUG duplicates", duplicates, flush=True)
 assert not duplicates, f"Duplicate HTML ids: {duplicates}"
 refs = set(re.findall(r"\$\('([^']+)'\)", js))
 missing = sorted(refs - set(ids))
+print("DEBUG missing ids", missing, flush=True)
 assert not missing, f"app.js references missing HTML ids: {missing}"
 targets = set(re.findall(r'data-view-target="([^"]+)"', html))
 panels = set(re.findall(r'data-view-panel="([^"]+)"', html))
+print("DEBUG navigation", targets, panels, flush=True)
 assert targets == panels, f"Navigation targets do not match views: {targets ^ panels}"
+print("DEBUG css", ".connection-pill{margin-inline-start:19px}" in css, ".topbar-actions{display:flex;align-items:center;gap:19px" in css, flush=True)
 assert not re.search(r"@import\s+url\(", css, re.I), "Panel CSS must not depend on remote imports"
 assert "Runtime: /tmp" in html, "Panel footer must identify the temporary runtime"
 assert "panel-settings" in js, "Panel must restore last applied runtime settings"
 assert '.connection-pill{margin-inline-start:19px}' in css, "Move Core status 5 mm right"
 assert ".topbar-actions{display:flex;align-items:center;gap:19px" in css, "Keep logout and language controls 5 mm apart"
 assert 'download_repo_file "www/cgi-bin/start"' in updater, "Safe updater must refresh the subscription start handler through the API-first downloader"
+print("DEBUG updater", 'download_repo_file "www/cgi-bin/start"' in updater, 'grep -q "sleep 20"' in updater, flush=True)
 assert 'grep -q "sleep 20"' in updater, "Safe updater must preserve the 20-second subscription wait"
 print("Panel structure, navigation, DOM references and offline asset checks passed.")
 
