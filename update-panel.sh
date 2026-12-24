@@ -54,6 +54,7 @@ done
 install_file "www/index.html" "$APP/www/index.html" 0644
 grep -Fq 'sulfat_origin_valid' "$APP/auth-lib.sh" || { echo "Downloaded auth helper failed validation"; exit 1; }
 grep -Fq '. /tmp/sulfat-router/auth-guard.sh' "$APP/www/cgi-bin/start" || { echo "Updated start script is missing the authentication guard"; exit 1; }
+! grep -q 'sleep 20' "$APP/www/cgi-bin/start" || { echo "Updated start script still has the old 20-second wait"; exit 1; }
 sh -n "$APP/auth-lib.sh"
 sh -n "$APP/auth-guard.sh"
 for file in "$APP"/www/cgi-bin/*; do sh -n "$file"; done
