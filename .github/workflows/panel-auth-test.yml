@@ -92,6 +92,8 @@ jobs:
           assert 'mv "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"' in s
           assert 'cp "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"' not in s
           assert 'if [ "$REPLACEMENT_ACTIVE" = 1 ] && [ "$result" -ne 0 ]; then' in s
+          assert '"$APP_DIR/hiddify-core" grpcweb --listen 127.0.0.1:18088 --workdir "$APP_DIR/work"' in s
+          assert '"$APP_DIR/hiddify-core" grpcweb --connect --grpc 127.0.0.1:17078' not in s
           print('Installer preflight, payload integrity, rollback ordering and low-memory staging verified.')
           PY
       - name: Run existing router and panel smoke tests
