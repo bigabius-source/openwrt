@@ -64,11 +64,13 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           s=Path('install.sh').read_text()
-          stage=s.index('say "Загружаю Hiddify Core')
-          stop=s.index('Останавливаю предыдущую установку Sulfat')
+          stage=s.index('say "Загружаю манифест зеркала Hiddify Core Sulfat')
+          verify=s.index('CORE_ACTUAL_SHA256="$(sha256sum "$STAGE_DIR/core.tar.gz"')
+          stop=s.index('Останавливаю предыдущую установку Sulfat после проверки новой версии')
           remove=s.index('rm -rf "$APP_DIR"', stop)
           cert=s.index('PANEL_CERT="$PERSIST_DIR/panel.crt"')
-          assert cert < stop < remove < stage
+          assert cert < stage < verify < stop < remove
+          assert '[ "$CORE_MIRROR_SHA256" = "$CORE_SHA256" ]' in s
           assert 'for f in subscription-source.txt subscription-cache.txt' in s
           assert '[ -s "$PERSIST_DIR/$f" ] || cp "$APP_DIR/$f" "$PERSIST_DIR/$f"' in s
           assert 'mv "$CORE_BIN" "$STAGE_DIR/hiddify-core"' in s
