@@ -16,12 +16,17 @@ die() { say "ОШИБКА: $*" >&2; exit 1; }
 core_stopped() {
   for proc in /proc/[0-9]*/cmdline; do
     [ -r "$proc" ] || continue
-    exe="$(tr '\000' '\n' < "$proc" 2>/dev/null | sed -n '1p')"
-    subcmd="$(tr '\000' '\n' < "$proc" 2>/dev/null | sed -n '2p')"
+    args="$(tr '\000' '\n' < "$proc" 2>/dev/null || true)"
+    exe="$(printf '%s\n' "$args" | sed -n '1p')"
     [ "$exe" = "$APP_DIR/hiddify-core" ] || continue
-    # grpcweb is the panel API helper; it must stay available while Core is stopped.
-    [ "$subcmd" = "grpcweb" ] && continue
-    return 1
+    # The router starts the main engine as: hiddify-core -D WORKDIR run ...
+    # grpcweb is a separate panel helper and is intentionally allowed to remain.
+    if printf '%s\n' "$args" | grep -qx 'grpcweb'; then
+      continue
+    fi
+    if printf '%s\n' "$args" | grep -qx 'run'; then
+      return 1
+    fi
   done
   return 0
 }
