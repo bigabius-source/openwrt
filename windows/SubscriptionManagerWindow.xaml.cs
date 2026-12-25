@@ -63,6 +63,79 @@ public partial class SubscriptionManagerWindow : Window
         }
     }
 
+    private async void RefreshAll_Click(object sender, RoutedEventArgs e)
+    {
+        if (_subscriptions.Count == 0)
+        {
+            MessageBox.Show("Сначала добавьте хотя бы одну ссылку на подписку.", "Sulfat",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        RefreshAllButton.IsEnabled = false;
+        RefreshAllButton.Content = "Загрузка…";
+        var originalProfiles = _services.Data.Profiles.ToList();
+        var originalStates = _subscriptions.ToDictionary(
+            x => x, x => (x.LastUpdatedAt, x.ProfileCount));
+        var succeeded = 0;
+        var errors = new List<string>();
+
+        try
+        {
+            foreach (var source in _subscriptions)
+            {
+                try
+                {
+                    await _services.SubscriptionImporter.RefreshAsync(source, _services.Data);
+                    succeeded++;
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"• {source.Name}: {ex.Message}");
+                }
+            }
+
+            if (succeeded > 0)
+            {
+                try
+                {
+                    _services.Save();
+                }
+                catch (Exception ex)
+                {
+                    _services.Data.Profiles.Clear();
+                    _services.Data.Profiles.AddRange(originalProfiles);
+                    foreach (var item in originalStates)
+                    {
+                        item.Key.LastUpdatedAt = item.Value.LastUpdatedAt;
+                        item.Key.ProfileCount = item.Value.ProfileCount;
+                    }
+
+                    MessageBox.Show("Не удалось сохранить загруженные профили. Предыдущие данные восстановлены.\n\n" + ex.Message,
+                        "Ошибка сохранения", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+            }
+
+            SubscriptionsList.Items.Refresh();
+            UpdateView();
+
+            var summary = $"Успешно обновлено источников: {succeeded} из {_subscriptions.Count}.";
+            if (succeeded > 0)
+                summary += $"\nЗагружено профилей: {_services.Data.Profiles.Count}.";
+            if (errors.Count > 0)
+                summary += "\n\nОшибки:\n" + string.Join("\n", errors);
+
+            MessageBox.Show(summary, errors.Count == 0 ? "Подписки обновлены" : "Обновление завершено с ошибками",
+                MessageBoxButton.OK, errors.Count == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        finally
+        {
+            RefreshAllButton.IsEnabled = true;
+            RefreshAllButton.Content = "Обновить все";
+        }
+    }
+
     private void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (SubscriptionsList.SelectedItem is not SubscriptionSource selected)
