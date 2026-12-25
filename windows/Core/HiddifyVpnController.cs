@@ -326,22 +326,19 @@ public sealed class HiddifyVpnController : IAsyncDisposable
 
         if (_usingAdminService && _serviceClient is not null && _serviceHeaders is not null)
         {
-            try
-            {
-                await _serviceClient.StopAsync(
-                    new Empty(),
-                    headers: _serviceHeaders,
-                    deadline: DateTime.UtcNow.AddSeconds(15),
-                    cancellationToken: cancellationToken);
-            }
-            finally
-            {
-                _serviceChannel?.Dispose();
-                _serviceChannel = null;
-                _serviceClient = null;
-                _serviceHeaders = null;
-                _usingAdminService = false;
-            }
+            // Do not discard the authenticated stop handle unless Stop succeeds.
+            // If the service is temporarily unreachable, the user must be able to retry.
+            await _serviceClient.StopAsync(
+                new Empty(),
+                headers: _serviceHeaders,
+                deadline: DateTime.UtcNow.AddSeconds(15),
+                cancellationToken: cancellationToken);
+
+            _serviceChannel?.Dispose();
+            _serviceChannel = null;
+            _serviceClient = null;
+            _serviceHeaders = null;
+            _usingAdminService = false;
         }
         else
         {
