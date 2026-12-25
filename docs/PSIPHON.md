@@ -22,7 +22,7 @@ The automatic watcher:
 1. Checks the active subscription server group.
 2. After three consecutive failed health checks, switches the existing router-mode runtime to the standalone Psiphon outbound.
 3. Continues checking whether the saved subscription pool can be rebuilt.
-4. Returns to subscription-based mode after two consecutive checks confirm that the saved pool can be rebuilt and accepted by Core; live server reachability is checked again after the switch.
+4. When a saved pool becomes buildable again, starts a short subscription canary. Subscription mode is considered recovered only after two consecutive live Core URL tests report a reachable server; if two canary checks fail, Sulfat returns to standalone Psiphon. A saved profile or successful config build alone is never treated as proof of server availability.
 
 This is not a separate updater and it does not itself download or install Sulfat updates. It supplies an alternate outbound route that may allow the router to reach the project's subscription and update endpoints. While standalone mode is active, proxy-selected TCP traffic in router mode uses the Psiphon outbound; the configured direct-route rules remain in effect. It is not scoped only to updater requests.
 
