@@ -412,7 +412,7 @@ chmod 0755 /etc/init.d/sulfat-router
 # Enable the default transparent mode only after the new panel and Core API are healthy.
 # Transparent routing is optional: keep the panel and local proxy usable on
 # devices without the firewall4/nftables backend required by this runtime.
-if [ "$SULFAT_HAS_NFT" != 1 ] || [ "$SULFAT_HAS_FW4" != 1 ]; then
+if ! sulfat_platform_router_supported; then
   if [ -s /etc/sulfat/router-mode.enabled ]; then
     rm -f /etc/sulfat/router-mode.enabled
     printf 'disabled\n' > /etc/sulfat/router-mode.disabled
