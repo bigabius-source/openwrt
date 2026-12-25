@@ -23,6 +23,17 @@ public partial class MainWindow : Window
         {
             await App.Services.InitializeCoreAsync();
             _coreReady = true;
+            App.Services.VpnController!.ConnectionLost += message =>
+                Dispatcher.Invoke(() =>
+                {
+                    ConnectButton.Content = "Подключить";
+                    ConnectButton.IsEnabled = _coreReady &&
+                        App.Services.Data.Profiles.Any(x => x.Id == App.Services.Data.SelectedProfileId);
+                    CoreComponentStatus.Text = "VPN остановлен";
+                    CoreComponentStatus.Foreground = Brushes.IndianRed;
+                    CoreDetailStatus.Text = message;
+                    MessageBox.Show(message, "Sulfat — соединение потеряно", MessageBoxButton.OK, MessageBoxImage.Warning);
+                });
             CoreComponentStatus.Text = "Hiddify Core 6.2.1 готов";
             CoreComponentStatus.Foreground = Brushes.LightGreen;
             CoreDetailStatus.Text = "Локальный gRPC API доступен.";
