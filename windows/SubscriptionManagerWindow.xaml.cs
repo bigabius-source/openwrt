@@ -196,30 +196,38 @@ internal sealed class SubscriptionEditorWindow : Window
     {
         Title = "Добавить подписку";
         Width = 540;
-        Height = 330;
+        Height = 390;
         MinWidth = 480;
+        MinHeight = 340;
+        MaxHeight = SystemParameters.WorkArea.Height * 0.9;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        ResizeMode = ResizeMode.NoResize;
+        ResizeMode = ResizeMode.CanResizeWithGrip;
         Background = (Brush)new BrushConverter().ConvertFromString("#0B0E14")!;
         Foreground = (Brush)new BrushConverter().ConvertFromString("#F4F2FF")!;
         FontFamily = new FontFamily("Segoe UI");
 
-        var root = new StackPanel { Margin = new Thickness(26) };
-        root.Children.Add(new TextBlock
+        var root = new Grid { Margin = new Thickness(26) };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        var heading = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
+        heading.Children.Add(new TextBlock
         {
             Text = "Новый источник",
             FontSize = 22,
             FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(0, 0, 0, 7)
         });
-        root.Children.Add(new TextBlock
+        heading.Children.Add(new TextBlock
         {
             Text = "Добавьте название и URL подписки.",
-            Foreground = (Brush)new BrushConverter().ConvertFromString("#9298AA")!,
-            Margin = new Thickness(0, 0, 0, 18)
+            Foreground = (Brush)new BrushConverter().ConvertFromString("#9298AA")!
         });
+        root.Children.Add(heading);
 
-        root.Children.Add(new TextBlock { Text = "Название", Margin = new Thickness(0, 0, 0, 6) });
+        var fields = new StackPanel();
+        fields.Children.Add(new TextBlock { Text = "Название", Margin = new Thickness(0, 0, 0, 6) });
         _nameBox = new TextBox
         {
             Height = 36,
@@ -228,9 +236,9 @@ internal sealed class SubscriptionEditorWindow : Window
             Foreground = Brushes.White,
             BorderBrush = (Brush)new BrushConverter().ConvertFromString("#34394D")!
         };
-        root.Children.Add(_nameBox);
+        fields.Children.Add(_nameBox);
 
-        root.Children.Add(new TextBlock { Text = "Ссылка (URL)", Margin = new Thickness(0, 15, 0, 6) });
+        fields.Children.Add(new TextBlock { Text = "Ссылка (URL)", Margin = new Thickness(0, 15, 0, 6) });
         _urlBox = new TextBox
         {
             Height = 36,
@@ -239,13 +247,22 @@ internal sealed class SubscriptionEditorWindow : Window
             Foreground = Brushes.White,
             BorderBrush = (Brush)new BrushConverter().ConvertFromString("#34394D")!
         };
-        root.Children.Add(_urlBox);
+        fields.Children.Add(_urlBox);
+
+        var formScroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = fields
+        };
+        Grid.SetRow(formScroll, 1);
+        root.Children.Add(formScroll);
 
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 22, 0, 0)
+            Margin = new Thickness(0, 16, 0, 0)
         };
         var cancel = new Button { Content = "Отмена", MinWidth = 95, Margin = new Thickness(0, 0, 8, 0) };
         cancel.Click += (_, _) => { DialogResult = false; };
@@ -271,6 +288,7 @@ internal sealed class SubscriptionEditorWindow : Window
         };
         buttons.Children.Add(cancel);
         buttons.Children.Add(add);
+        Grid.SetRow(buttons, 2);
         root.Children.Add(buttons);
 
         Content = root;
