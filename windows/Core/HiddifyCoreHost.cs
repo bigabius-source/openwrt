@@ -163,11 +163,22 @@ public sealed class HiddifyCoreHost : IAsyncDisposable
             rsa,
             HashAlgorithmName.SHA256,
             RSASignaturePadding.Pkcs1);
+        // Hiddify Core adds this self-signed client certificate to its TLS ClientCAs
+        // pool. Match Core's own GenerateCertificatePair() profile: it must be a CA
+        // trust anchor and permit certificate signing, otherwise Go's mTLS verifier
+        // can reject it during the client-certificate handshake.
         request.CertificateExtensions.Add(
-            new X509BasicConstraintsExtension(false, false, 0, false));
+            new X509BasicConstraintsExtension(true, true, 0, true));
         request.CertificateExtensions.Add(
-            new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, false));
-        var eku = new OidCollection { new("1.3.6.1.5.5.7.3.2") };
+            new X509KeyUsageExtension(
+                X509KeyUsageFlags.DigitalSignature |
+                X509KeyUsageFlags.KeyEncipherment |
+                X509KeyUsageFlags.KeyCertSign, true));
+        var eku = new OidCollection
+        {
+            new("1.3.6.1.5.5.7.3.1"), // Server Authentication
+            new("1.3.6.1.5.5.7.3.2")  // Client Authentication
+        };
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(eku, false));
         return request.CreateSelfSigned(
             DateTimeOffset.UtcNow.AddMinutes(-5),
