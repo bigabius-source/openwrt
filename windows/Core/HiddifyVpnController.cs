@@ -162,12 +162,8 @@ public sealed class HiddifyVpnController : IAsyncDisposable
     {
         if (!IsConnected) return;
         IsConnected = false;
-        ConnectionLost?.Invoke(message);
-        _serviceChannel?.Dispose();
-        _serviceChannel = null;
-        _serviceClient = null;
-        _serviceHeaders = null;
-        _usingAdminService = false;
+        // Keep the service client so an explicit Disconnect can still try to stop a
+        // service that is slow or temporarily unreachable. A subsequent Connect replaces it.
     }
 
     private async Task EnsureAdminServiceAsync(
@@ -246,6 +242,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
             }
         };
 
+        _serviceChannel?.Dispose();
         _serviceChannel = GrpcChannel.ForAddress(
             $"https://127.0.0.1:{AdminServicePort}",
             new GrpcChannelOptions { HttpHandler = handler });
