@@ -164,7 +164,10 @@ public sealed class HiddifyCoreHost : IAsyncDisposable
             cancellationToken: cancellationToken);
 
         Trace("Core version RPC succeeded: " + version.Version);
-        if (!version.Version.Equals("6.2.1", StringComparison.Ordinal))
+        // Hiddify Core reports semantic versions with a leading "v" (v6.2.1).
+        // Normalize the optional prefix before enforcing the pinned engine version.
+        var normalizedVersion = version.Version.Trim().TrimStart('v', 'V');
+        if (!normalizedVersion.Equals("6.2.1", StringComparison.Ordinal))
             throw new InvalidOperationException(
                 $"Ожидалось Hiddify Core 6.2.1, получено: {version.Version}.");
 
