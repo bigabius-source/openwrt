@@ -28,8 +28,8 @@
     <Border DockPanel.Dock="Bottom" Background="{StaticResource Panel}" CornerRadius="12" Padding="12" Margin="0,20,0,4">
      <StackPanel>
       <TextBlock Text="СОСТОЯНИЕ СИСТЕМЫ" Foreground="{StaticResource Muted}" FontSize="9" Margin="0,0,0,7"/>
-      <StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" Fill="#E8B96A" Margin="0,0,8,0"/><TextBlock Text="Не подключено" FontSize="12"/></StackPanel>
-      <TextBlock Text="VPN ещё не запущен" Foreground="{StaticResource Muted}" FontSize="10" Margin="15,4,0,0"/>
+      <StackPanel Orientation="Horizontal"><Ellipse x:Name="SidebarConnectionDot" Width="7" Height="7" Fill="#E8B96A" Margin="0,0,8,0"/><TextBlock x:Name="SidebarConnectionStatus" Text="Не подключено" FontSize="12"/></StackPanel>
+      <TextBlock x:Name="SidebarConnectionDetail" Text="VPN ещё не запущен" Foreground="{StaticResource Muted}" FontSize="10" Margin="15,4,0,0"/>
      </StackPanel>
     </Border>
    </DockPanel>
@@ -44,9 +44,9 @@
     <Grid>
      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
      <StackPanel VerticalAlignment="Center">
-      <StackPanel Orientation="Horizontal"><Ellipse Width="9" Height="9" Fill="#E8B96A" Margin="0,0,9,0"/><TextBlock Text="ПОДКЛЮЧЕНИЕ НЕ АКТИВНО" Foreground="#C9B9FF" FontSize="10" FontWeight="SemiBold"/></StackPanel>
-      <TextBlock Text="Готовы подключиться?" FontSize="24" FontWeight="SemiBold" Margin="0,12,0,5"/>
-      <TextBlock Text="Добавьте подписку и выберите сервер, чтобы начать работу." Foreground="{StaticResource Muted}" FontSize="12"/>
+      <StackPanel Orientation="Horizontal"><Ellipse x:Name="ConnectionStateDot" Width="9" Height="9" Fill="#E8B96A" Margin="0,0,9,0"/><TextBlock x:Name="ConnectionStateLabel" Text="ПОДКЛЮЧЕНИЕ НЕ АКТИВНО" Foreground="#C9B9FF" FontSize="10" FontWeight="SemiBold"/></StackPanel>
+      <TextBlock x:Name="ConnectionHeadline" Text="Готовы подключиться?" FontSize="24" FontWeight="SemiBold" Margin="0,12,0,5"/>
+      <TextBlock x:Name="ConnectionDescription" Text="Добавьте подписку и выберите сервер, чтобы начать работу." Foreground="{StaticResource Muted}" FontSize="12"/>
      </StackPanel>
      <Button Grid.Column="1" x:Name="ConnectButton" Content="Подключить" Width="142" Height="44" Background="{StaticResource Accent}" Foreground="#171326" FontWeight="SemiBold" VerticalAlignment="Center" Click="Connect_Click"/>
     </Grid>
@@ -86,7 +86,7 @@
        <Grid><TextBlock Text="Hiddify Core" FontSize="12"/><TextBlock x:Name="CoreComponentStatus" Text="Не запущен" Foreground="#E8B96A" FontSize="10" HorizontalAlignment="Right"/></Grid>
        <TextBlock x:Name="CoreDetailStatus" Text="Проверка локального движка при запуске приложения." Foreground="{StaticResource Muted}" FontSize="10" Margin="0,6,0,0" TextWrapping="Wrap"/>
        <Separator Background="#303548" Margin="0,12"/>
-       <Grid><TextBlock Text="VPN / TUN" FontSize="12"/><TextBlock Text="Не активен" Foreground="{StaticResource Muted}" FontSize="10" HorizontalAlignment="Right"/></Grid>
+       <Grid><TextBlock Text="VPN / TUN" FontSize="12"/><TextBlock x:Name="TunComponentStatus" Text="Не активен" Foreground="{StaticResource Muted}" FontSize="10" HorizontalAlignment="Right"/></Grid>
       </StackPanel>
      </Border>
     </StackPanel>
