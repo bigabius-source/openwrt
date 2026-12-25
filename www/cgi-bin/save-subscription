@@ -138,6 +138,5 @@ if [ -z "$ACTIVE" ] || [ ! -s "$PERSIST_DIR/catalog/$ACTIVE/source.txt" ]; then
   cp "$CATALOG/source.txt" "$PERSIST_DIR/subscription.txt"
 fi
 for stored in "$PERSIST_DIR"/*; do [ ! -f "$stored" ] || chmod 0600 "$stored"; done
-host="$(printf '%s' "$subscription" | sed -n 's#^[a-zA-Z]*://\([^/:]*\).*#\1#p')"
-[ -n "$host" ] || host="Подписка $SUB_ID"
-printf '{"ok":true,"id":"%s","name":"%s","prefetched":true,"active":%s,"message":"Подписка добавлена в общий пул серверов. Остальные источники сохранены."}\n' "$SUB_ID" "$(printf '%s' "$host" | sed 's/\\/\\\\/g; s/"/\\"/g')" "$([ "$ACTIVE" = "$SUB_ID" ] && echo true || echo false)"
+name="$(friendly_name "$subscription")"
+printf '{"ok":true,"id":"%s","name":"%s","prefetched":true,"active":%s,"message":"Подписка добавлена в общий пул серверов. Остальные источники сохранены."}\n' "$SUB_ID" "$(printf '%s' "$name" | sed 's/\\/\\\\/g; s/"/\\"/g')" "$([ "$ACTIVE" = "$SUB_ID" ] && echo true || echo false)"
