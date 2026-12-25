@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Google.Protobuf" Version="3.29.3" />
+    <PackageReference Include="Grpc.Net.Client" Version="2.67.0" />
+    <PackageReference Include="Grpc.Tools" Version="2.67.0" PrivateAssets="All" />
+  </ItemGroup>
+  <ItemGroup>
+    <Protobuf Include="..\Protos\v2\hcommon\common.proto" GrpcServices="None" ProtoRoot="..\Protos" />
+    <Protobuf Include="..\Protos\v2\hcore\hcore.proto" GrpcServices="None" ProtoRoot="..\Protos" />
+    <Protobuf Include="..\Protos\v2\hcore\hcore_service.proto" GrpcServices="Client" ProtoRoot="..\Protos" />
+    <Protobuf Include="..\Protos\v2\hcore\adminbgservice\admin_bg.proto" GrpcServices="None" ProtoRoot="..\Protos" />
+    <Protobuf Include="..\Protos\v2\hcore\adminbgservice\admin_bg_service.proto" GrpcServices="Client" ProtoRoot="..\Protos" />
+  </ItemGroup>
+</Project>
