@@ -3,7 +3,7 @@
 ## Requirements
 
 - OpenWrt 23.05 or newer (experimental; check the release's support status).
-- A native OpenWrt package architecture with an exact matching Hiddify Core v6.2.1 `.apk` or `.ipk` asset. Exact package-architecture names are required; no fallback binary is used. Only x86_64 has been tested on Sulfat hardware.
+- A native OpenWrt package architecture with an exact matching Hiddify Core v6.2.1 `.apk` or `.ipk` asset. The current assets cover selected AArch64, ARM, MIPS/MIPSel, RISC-V64 and x86 package architectures—not every OpenWrt architecture. For example, there is no OpenWrt package asset for `powerpc`, `loongarch64`, `arc` or SH targets. Only x86_64 has been tested on Sulfat hardware.
 - Root SSH access.
 - Working access to Sulfat repository sources (raw GitHub or jsDelivr). On non-x86_64 architectures, the installer also needs access to the Hiddify Core v6.2.1 release metadata and matching package asset. Network filters, DNS, TLS inspection and provider routing can affect these routes differently.
 - `uhttpd` with TLS support for the public panel listener. The installer may install `uhttpd`, `libustream-wolfssl20201210` and `px5g-wolfssl` if missing. BusyBox `httpd` may still be used for the private loopback subscription relay.
@@ -23,6 +23,7 @@ The installer reads the current LAN IPv4 address from UCI and starts the Sulfat 
 - The runtime directory in `/tmp` is volatile and is cleared on reboot. The installer requires at least 200000 KiB free in `/tmp` for a clean install and 350000 KiB when an existing runtime is present. These are staging-space thresholds, not a RAM minimum. The x86_64 test device's Core executable is 128.5 MiB; low-memory routers may fail the space gate or run out of memory even if the package architecture matches.
 - The enabled `sulfat-router` boot service automatically attempts to restore the panel and Hiddify Core after reboot, even if transparent routing was disabled. It tries raw GitHub and then jsDelivr for the installer; the installer has its own Core and repository-file fallbacks. If all configured routes are unavailable, restoration waits for a later retry or manual recovery.
 - Saved subscription data and the transparent-mode preference are stored persistently under `/etc/sulfat`.
+- Transparent routing additionally requires `firewall4` + `nft`, `/dev/net/tun`, `modprobe`, and the `nfnetlink_queue` and `nft_queue` kernel modules. The installer does not install target-specific kernel modules. If these capabilities are unavailable, transparent routing cannot run; proxy-only mode may still work.
 - Transparent routing is restored only if it was enabled before reboot. This behavior is experimental and must be tested on the target device.
 
 **In short:** after a normal installation, you should not need to run the install command manually after every reboot. The panel is re-created by a boot-time download, not stored as a permanent package. Automatic recovery depends on at least one configured download route being reachable; no installer can guarantee access through every ISP, DNS setup, firewall or regional network restriction.
