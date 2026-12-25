@@ -26,6 +26,22 @@ public sealed class HiddifyCoreHost : IAsyncDisposable
     private GrpcChannel? _channel;
     private SocketsHttpHandler? _httpHandler;
     private bool _initialized;
+    private static readonly string DiagnosticPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Sulfat", "core-startup.log");
+
+    private static void Trace(string message)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(DiagnosticPath)!);
+            File.AppendAllText(DiagnosticPath,
+                $"[{DateTimeOffset.Now:O}] {message}{Environment.NewLine}");
+        }
+        catch { /* diagnostics must never prevent Core startup */ }
+    }
+
+    public static string DiagnosticsFilePath => DiagnosticPath;
 
     public Hcore.Core.CoreClient Client { get; private set; } = null!;
     public int Port { get; private set; }
@@ -54,12 +70,15 @@ public sealed class HiddifyCoreHost : IAsyncDisposable
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         if (_initialized) return;
+        Trace("InitializeAsync: begin");
 
         var runtimePath = Path.Combine(AppContext.BaseDirectory, "hiddify-core.dll");
         if (!File.Exists(runtimePath))
             throw new FileNotFoundException("Не найден Hiddify Core 6.2.1 (hiddify-core.dll).", runtimePath);
 
+        Trace($"DLL: loading {runtimePath}");
         _nativeLibrary = NativeLibrary.Load(runtimePath);
+        Trace("DLL: loaded successfully");
 
         var root = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -74,9 +93,12 @@ public sealed class HiddifyCoreHost : IAsyncDisposable
         Directory.CreateDirectory(tempDir);
         Directory.CreateDirectory(grpcDir);
 
+        Trace($"Directories ready. base={baseDir}; work={workingDir}; temp={tempDir}");
         Port = await PickLoopbackPortAsync(17078, cancellationToken);
+        Trace($"gRPC loopback port selected: {Port}");
         var secret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
 
+        Trace("Calling native setup (gRPC normal mTLS mode)");
         var setupError = await Task.Run(() =>
         {
             var ptr = NativeSetup(
@@ -86,17 +108,28 @@ public sealed class HiddifyCoreHost : IAsyncDisposable
         }, cancellationToken);
 
         if (!string.IsNullOrWhiteSpace(setupError))
+        {
+            Trace("Native setup returned error: " + setupError);
             throw new InvalidOperationException("Не удалось запустить Hiddify Core: " + setupError);
+        }
+        Trace("Native setup returned success");
 
+        Trace("Reading Core gRPC server certificate");
         var serverCertificatePem = TakeNativeString(NativeGetServerPublicKey());
         if (!serverCertificatePem.Contains("-----BEGIN CERTIFICATE-----", StringComparison.Ordinal))
             throw new InvalidOperationException("Hiddify Core не предоставил сертификат локального gRPC API.");
 
+        Trace("Core server certificate received");
         _clientCertificate = CreateClientCertificate();
+        Trace("Client certificate created");
         var clientCertificatePem = _clientCertificate.ExportCertificatePem();
         var trustError = TakeNativeString(NativeAddGrpcClientPublicKey(clientCertificatePem));
         if (!string.IsNullOrWhiteSpace(trustError))
+        {
+            Trace("Core rejected client certificate: " + trustError);
             throw new InvalidOperationException("Hiddify Core отклонил клиентский сертификат: " + trustError);
+        }
+        Trace("Client certificate trusted by Core");
 
         var pinnedServerCertificate = X509Certificate2.CreateFromPem(serverCertificatePem);
         _httpHandler = new SocketsHttpHandler
@@ -118,17 +151,20 @@ public sealed class HiddifyCoreHost : IAsyncDisposable
             $"https://127.0.0.1:{Port}",
             new GrpcChannelOptions { HttpHandler = _httpHandler });
 
+        Trace("gRPC channel created; requesting Core version");
         Client = new Hcore.Core.CoreClient(_channel);
         var version = await Client.GetCoreVersionAsync(
             new Empty(),
             deadline: DateTime.UtcNow.Add(RpcTimeout),
             cancellationToken: cancellationToken);
 
+        Trace("Core version RPC succeeded: " + version.Version);
         if (!version.Version.Equals("6.2.1", StringComparison.Ordinal))
             throw new InvalidOperationException(
                 $"Ожидалось Hiddify Core 6.2.1, получено: {version.Version}.");
 
         _initialized = true;
+        Trace("InitializeAsync: READY");
     }
 
     public async Task<ParseResponse> ParseAsync(
