@@ -26,6 +26,7 @@ public partial class MainWindow : Window
             App.Services.VpnController!.ConnectionLost += message =>
                 Dispatcher.Invoke(() =>
                 {
+                    RefreshConnectionStatus(message);
                     ConnectButton.Content = App.Services.VpnController?.RequiresServiceCleanup == true
                         ? "Отключить" : "Подключить";
                     ConnectButton.IsEnabled = _coreReady &&
@@ -59,6 +60,7 @@ public partial class MainWindow : Window
         }
 
         RefreshProfileSummary();
+        RefreshConnectionStatus();
     }
 
     private void Servers_Click(object sender, RoutedEventArgs e)
@@ -70,6 +72,7 @@ public partial class MainWindow : Window
 
     private void RefreshProfileSummary()
     {
+        RefreshConnectionStatus();
         var selected = App.Services.Data.Profiles.FirstOrDefault(
             x => x.Id == App.Services.Data.SelectedProfileId);
         if (selected is null)
@@ -110,6 +113,7 @@ public partial class MainWindow : Window
                 CoreDetailStatus.Text = "VPN отключён.";
                 CoreComponentStatus.Text = "Hiddify Core 6.2.1 готов";
                 CoreComponentStatus.Foreground = Brushes.LightGreen;
+                RefreshConnectionStatus("VPN отключён. Интернет-трафик возвращён в обычный режим.");
             }
             else
             {
@@ -122,6 +126,7 @@ public partial class MainWindow : Window
                 CoreComponentStatus.Text = "VPN запущен";
                 CoreComponentStatus.Foreground = Brushes.LightGreen;
                 CoreDetailStatus.Text = "Hiddify Core подтвердил запуск VPN-службы.";
+                RefreshConnectionStatus("VPN работает через Hiddify Core 6.2.1.");
             }
         }
         catch (Exception ex)
@@ -133,6 +138,7 @@ public partial class MainWindow : Window
             CoreComponentStatus.Text = "VPN не запущен";
             CoreComponentStatus.Foreground = Brushes.IndianRed;
             CoreDetailStatus.Text = ex.Message;
+            RefreshConnectionStatus(ex.Message);
             MessageBox.Show(ex.Message, "Sulfat — ошибка подключения", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
@@ -140,6 +146,50 @@ public partial class MainWindow : Window
             ConnectButton.IsEnabled = _coreReady &&
                 (App.Services.Data.Profiles.Any(x => x.Id == App.Services.Data.SelectedProfileId) ||
                  App.Services.VpnController?.RequiresServiceCleanup == true);
+        }
+    }
+
+    private void RefreshConnectionStatus(string? detail = null)
+    {
+        var controller = App.Services.VpnController;
+        var connected = controller?.IsConnected == true;
+        var cleanupRequired = controller?.RequiresServiceCleanup == true;
+
+        if (connected)
+        {
+            SidebarConnectionDot.Fill = Brushes.LightGreen;
+            ConnectionStateDot.Fill = Brushes.LightGreen;
+            SidebarConnectionStatus.Text = "Подключено";
+            SidebarConnectionDetail.Text = "VPN активен";
+            ConnectionStateLabel.Text = "ЗАЩИЩЁННОЕ ПОДКЛЮЧЕНИЕ АКТИВНО";
+            ConnectionHeadline.Text = "Sulfat подключён";
+            ConnectionDescription.Text = detail ?? "Трафик направляется через Hiddify Core 6.2.1.";
+            TunComponentStatus.Text = "Активен";
+            TunComponentStatus.Foreground = Brushes.LightGreen;
+        }
+        else if (cleanupRequired)
+        {
+            SidebarConnectionDot.Fill = Brushes.Goldenrod;
+            ConnectionStateDot.Fill = Brushes.Goldenrod;
+            SidebarConnectionStatus.Text = "Требуется отключение";
+            SidebarConnectionDetail.Text = "Служба ещё доступна для очистки";
+            ConnectionStateLabel.Text = "ТРЕБУЕТСЯ ПРОВЕРКА СЛУЖБЫ";
+            ConnectionHeadline.Text = "VPN не подтверждён";
+            ConnectionDescription.Text = detail ?? "Нажмите «Отключить», чтобы остановить службу Hiddify.";
+            TunComponentStatus.Text = "Проверить";
+            TunComponentStatus.Foreground = Brushes.Goldenrod;
+        }
+        else
+        {
+            SidebarConnectionDot.Fill = Brushes.Goldenrod;
+            ConnectionStateDot.Fill = Brushes.Goldenrod;
+            SidebarConnectionStatus.Text = "Не подключено";
+            SidebarConnectionDetail.Text = "VPN ещё не запущен";
+            ConnectionStateLabel.Text = "ПОДКЛЮЧЕНИЕ НЕ АКТИВНО";
+            ConnectionHeadline.Text = "Готовы подключиться?";
+            ConnectionDescription.Text = detail ?? "Добавьте подписку и выберите сервер, чтобы начать работу.";
+            TunComponentStatus.Text = "Не активен";
+            TunComponentStatus.Foreground = Brushes.Gray;
         }
     }
 
