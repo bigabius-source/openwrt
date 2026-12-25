@@ -447,6 +447,35 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         if (!string.Equals(status.Message, "started", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Служба Hiddify ответила, но движок не запущен: " + status.Message);
 
+        // EnsureAdminBgService can attach to an already-running Windows service. In that
+        // case the service may keep the previous process' config snapshot even though the
+        // new request contains a different profile (or Psiphon). Explicitly restart the
+        // privileged Core with the exact config requested by this connection. This also
+        // prevents a deleted subscription profile from surviving in the service process.
+        var restart = await _serviceClient.RestartAsync(
+            new AdminBgStartRequest
+            {
+                ConfigContent = configContent,
+                ConfigName = configName,
+                SettingsJson = settingsJson,
+                DisableMemoryLimit = false,
+                OwnerPid = Environment.ProcessId,
+                ProxyOnly = false
+            },
+            headers: _serviceHeaders,
+            deadline: DateTime.UtcNow.AddMinutes(2),
+            cancellationToken: cancellationToken);
+
+        var restartedStatus = await _serviceClient.StatusAsync(
+            new Empty(),
+            headers: _serviceHeaders,
+            deadline: DateTime.UtcNow.Add(RpcTimeout),
+            cancellationToken: cancellationToken);
+        if (!string.Equals(restartedStatus.Message, "started", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                "Служба Hiddify не подтвердила запуск новой конфигурации: " +
+                (string.IsNullOrWhiteSpace(restartedStatus.Message) ? restart.Message : restartedStatus.Message));
+
     }
 
     private async Task StartForegroundAsync(
