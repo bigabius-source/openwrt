@@ -21,8 +21,8 @@ LOCK="$APP/subscription-refresh-$id.lock"
 if ! mkdir "$LOCK" 2>/dev/null; then echo '{"error":"Эта подписка уже обновляется. Подожди завершения."}'; exit 0; fi
 trap 'rm -rf "$LOCK"; rm -f "$tmp" "$parsed"' EXIT HUP INT TERM
 url="$(cat "$dir/source.txt")"
-tmp="$APP/subscription-refresh-$id.$"
-parsed="$APP/subscription-refresh-$id.$.json"
+tmp="$APP/subscription-refresh-$id.tmp"
+parsed="$APP/subscription-refresh-$id.json"
 case "$url" in
  http://*|https://*)
   download_url="${url%%#*}"
