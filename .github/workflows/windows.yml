@@ -26,18 +26,24 @@ jobs:
         run: ./windows/Assets/Prepare-Icon.ps1
       - name: Restore
         run: dotnet restore windows/Sulfat.Windows.csproj
-      - name: Publish single EXE
-        run: dotnet publish windows/Sulfat.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
-      - name: Verify executable
+      - name: Publish self-contained Windows folder
+        run: dotnet publish windows/Sulfat.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish
+      - name: Verify standalone runtime files
         shell: pwsh
         run: |
+          $required = @("Sulfat.exe", "hostfxr.dll", "hostpolicy.dll", "coreclr.dll")
+          foreach ($file in $required) {
+            $path = Join-Path "publish" $file
+            if (-not (Test-Path $path)) { throw "Required self-contained runtime file is missing: $file" }
+          }
           $exe = Get-Item "publish/Sulfat.exe"
-          if ($exe.Length -le 1MB) { throw "Published executable is unexpectedly small: $($exe.Length) bytes" }
+          if ($exe.Length -le 100KB) { throw "Published executable is unexpectedly small: $($exe.Length) bytes" }
           Write-Host "Sulfat.exe size: $($exe.Length) bytes"
-      - name: Upload EXE
+          Write-Host "Published files: $((Get-ChildItem publish -Recurse -File).Count)"
+      - name: Upload Windows application folder
         uses: actions/upload-artifact@v4
         with:
           name: Sulfat-Windows-x64
-          path: publish/Sulfat.exe
+          path: publish/**
           if-no-files-found: error
           retention-days: 14
