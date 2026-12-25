@@ -36,6 +36,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
 
     public bool IsConnected { get; private set; }
     public bool RequiresServiceCleanup => _usingAdminService;
+    public bool UsesAdminService => _usingAdminService;
 
     public async Task ConnectAsync(string profileContent, string profileName, CancellationToken cancellationToken = default)
     {
@@ -111,6 +112,12 @@ public sealed class HiddifyVpnController : IAsyncDisposable
     {
         try
         {
+            // Ask Core to measure the currently selected route before publishing its delay.
+            await _host.Client.UrlTestActiveAsync(
+                new Empty(),
+                deadline: DateTime.UtcNow.AddSeconds(90),
+                cancellationToken: cancellationToken);
+
             using var call = _host.Client.MainOutboundsInfo(
                 new Empty(),
                 cancellationToken: cancellationToken);
