@@ -46,6 +46,7 @@ public sealed class AppServices : IAsyncDisposable
         {
             if (Data.Profiles.Count == 0 && Data.Psiphon.AutomaticFallbackEnabled)
             {
+                _vpnController.SetPsiphonRegion(Data.Psiphon.EgressRegion);
                 await _vpnController.ConnectPsiphonAsync(cancellationToken);
                 return;
             }
