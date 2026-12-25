@@ -22,6 +22,12 @@ Sulfat must run normally without requesting administrator rights for everyday UI
 
 Do not set the whole application manifest to require administrator privileges. The reusable elevation helper is in `Core/WindowsPrivilege.cs`; privileged operation handlers must call it at the point where elevation is required and handle all three results.
 
+## Hiddify Core runtime
+
+The Windows build now pins **Hiddify Core 6.2.1** from the official release asset `hiddify-lib-windows-amd64.tar.gz`. GitHub Actions verifies the archive SHA-256 before extracting the native runtime files into the application folder. The core is not downloaded dynamically by the installed app.
+
+The integration target is Hiddify Core's versioned gRPC API (mTLS on loopback), not a separately generated upstream sing-box configuration. The Core owns profile parsing, protocol support, configuration generation and connection lifecycle. Its Windows admin background service is used for operations that require elevation.
+
 ## Current stage
 
 The desktop shell includes a local subscription source manager:
@@ -32,7 +38,7 @@ The desktop shell includes a local subscription source manager:
 - import VLESS, VMess, Trojan, Shadowsocks, Hysteria2 and TUIC URI links;
 - replace profiles belonging to a source only after its response has been downloaded and parsed successfully;
 - browse imported server profiles, select one as the active profile, and show that selection on the dashboard;
-- generate a sing-box outbound object for supported VLESS, VMess, Trojan, Shadowsocks, Hysteria2 and TUIC profiles;
+- locally inspect supported URI profiles as a temporary compatibility/diagnostic feature; Hiddify Core will become authoritative for parsing and runtime configuration;
 - validate a selected profile from the server manager without launching the core or changing system networking;
 - use a custom Sulfat application icon in Explorer, the taskbar and the window;
 - create a Sulfat.lnk desktop shortcut automatically on first launch (without overwriting an existing shortcut);
@@ -44,9 +50,9 @@ A refresh of all sources reports per-source errors. Changes are saved atomically
 ## Not implemented yet
 
 This is not yet a functional VPN client. In particular:
-- the sing-box generator currently creates an outbound object only; it does not create inbounds or a complete runnable configuration;
+- the old standalone sing-box config-generation path has been removed; the app must use Hiddify Core's parser and gRPC lifecycle API;
 - unsupported transport variants and provider-specific subscription formats may be rejected or skipped;
-- no core binary is bundled, verified, updated or launched;
+- Hiddify Core 6.2.1 is bundled and its release archive is SHA-256 verified, but the gRPC/FFI runtime integration is not yet wired into the UI;
 - no VPN tunnel, DNS integration, Windows service, firewall changes, or traffic routing is implemented;
 - no privileged operation currently invokes the elevation helper; UAC behavior will become active as networking and system integration are implemented;
 - the Connect action remains unavailable until the core lifecycle and routing components are implemented and tested.
