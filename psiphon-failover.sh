@@ -12,6 +12,7 @@ RECOVERY_INTERVAL=300
 BAD_LIMIT=3
 GOOD_LIMIT=2
 COOLDOWN=300
+RECOVERY_LOCK="$APP/psiphon-recovery.lock"
 
 log(){ printf '[%s] %s\n' "$(date)" "$*" >> "$LOG"; }
 read_setting(){
@@ -112,18 +113,97 @@ resolve_mode(){
   fi
 }
 stop_watch(){
+  # Do not terminate the watcher while it is replacing a failed Core/TUN
+  # generation. A manual disable waits for the recovery transaction to finish.
+  while [ -d "$RECOVERY_LOCK" ]; do
+    owner="$(cat "$RECOVERY_LOCK/pid" 2>/dev/null || true)"
+    case "$owner" in ''|*[!0-9]*) owner="";; esac
+    if [ -z "$owner" ] || ! kill -0 "$owner" 2>/dev/null; then
+      rm -rf "$RECOVERY_LOCK"
+      break
+    fi
+    sleep 1
+  done
   old="$(cat "$PIDFILE" 2>/dev/null || true)"
   case "$old" in ''|*[!0-9]*) old="";; esac
   if [ -n "$old" ] && [ "$old" != "$$" ] && [ -r "/proc/$old/cmdline" ]; then
-    cmd="$(tr '\000' ' ' < "/proc/$old/cmdline" 2>/dev/null || true)"
+    cmd="$(tr '\\000' ' ' < "/proc/$old/cmdline" 2>/dev/null || true)"
     case "$cmd" in *"$APP/psiphon-failover.sh watch"*) kill "$old" 2>/dev/null || true;; esac
   fi
   rm -f "$PIDFILE"
 }
+router_runtime_healthy(){
+  status="$(QUERY_STRING=action=status sh "$APP/www/cgi-bin/router-mode" 2>/dev/null || true)"
+  printf '%s\\n' "$status" | grep -q '"router_mode":true' || return 1
+  tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
+  [ -n "$tun" ] && [ -r "/sys/class/net/$tun/tun_flags" ]
+}
+recover_router_mode(){
+  [ -s /etc/sulfat/router-mode.enabled ] && [ ! -s /etc/sulfat/router-mode.disabled ] || return 1
+  if ! mkdir "$RECOVERY_LOCK" 2>/dev/null; then
+    owner="$(cat "$RECOVERY_LOCK/pid" 2>/dev/null || true)"
+    case "$owner" in ''|*[!0-9]*) owner="";; esac
+    if [ -n "$owner" ] && kill -0 "$owner" 2>/dev/null; then return 1; fi
+    rm -rf "$RECOVERY_LOCK"
+    mkdir "$RECOVERY_LOCK" 2>/dev/null || return 1
+  fi
+  printf '%s\\n' "$" > "$RECOVERY_LOCK/pid"
+  chmod 0700 "$RECOVERY_LOCK" 2>/dev/null || true
+  chmod 0600 "$RECOVERY_LOCK/pid" 2>/dev/null || true
+
+  # Wait for the per-Core watchdog to finish ownership-safe cleanup. Starting
+  # a replacement before that cleanup ends could race the old network snapshot.
+  n=0
+  while [ "$n" -lt 45 ]; do
+    wp="$(cat "$APP/router-watchdog.pid" 2>/dev/null || true)"
+    case "$wp" in ''|*[!0-9]*) wp="";; esac
+    if [ -n "$wp" ] && kill -0 "$wp" 2>/dev/null && [ -r "/proc/$wp/cmdline" ] &&
+       tr '\\000' ' ' < "/proc/$wp/cmdline" | grep -Fq "$APP/router-runtime.sh watch"; then
+      sleep 1
+      n=$((n+1))
+      continue
+    fi
+    break
+  done
+  if [ "$n" -ge 45 ]; then
+    log "Recovery deferred: previous router-mode watchdog is still cleaning up"
+    rm -rf "$RECOVERY_LOCK"
+    return 1
+  fi
+  if [ "$(read_setting)" != auto ] || [ ! -s /etc/sulfat/router-mode.enabled ] || [ -s /etc/sulfat/router-mode.disabled ]; then
+    rm -rf "$RECOVERY_LOCK"
+    return 1
+  fi
+  if router_runtime_healthy; then
+    rm -rf "$RECOVERY_LOCK"
+    return 0
+  fi
+
+  log "Transparent router runtime is down; attempting serialized Core/TUN recovery"
+  QUERY_STRING=action=enable REQUEST_METHOD=POST CONTENT_LENGTH=8 SULFAT_INTERNAL_ACTION=1 sh "$APP/www/cgi-bin/router-mode" >> "$LOG" 2>&1 <<'ACTION'
+action=1
+ACTION
+  if router_runtime_healthy; then
+    log "Transparent router runtime recovered successfully"
+    rm -rf "$RECOVERY_LOCK"
+    return 0
+  fi
+  log "Transparent router recovery attempt did not produce a healthy Core/TUN; will retry"
+  rm -rf "$RECOVERY_LOCK"
+  return 1
+}
 watch_loop(){
   bad=0; good=0; next_check=0
+  # Stay alive independently of an individual Core process. The per-Core
+  # watchdog intentionally stops a Core whose TUN disappears; recover it here.
   while [ -s /etc/sulfat/router-mode.enabled ] && [ ! -s /etc/sulfat/router-mode.disabled ]; do
     [ "$(read_setting)" = auto ] || { log "Automatic Psiphon mode disabled; watcher exits"; break; }
+    if ! router_runtime_healthy; then
+      recover_router_mode || true
+      bad=0; good=0; next_check=0
+      sleep 5
+      continue
+    fi
     now="$(date +%s)"
     changed="$(read_time)"; case "$changed" in ''|*[!0-9]*) changed=0;; esac
     mode="$(read_mode)"; [ "$mode" = standalone ] || mode=subscription
@@ -157,7 +237,7 @@ watch_loop(){
     sleep 5
   done
   rm -f "$PIDFILE"
-  log "Automatic Psiphon failover watcher stopped"
+  log "Automatic Psiphon failover/recovery watcher stopped"
 }
 start_watch(){
   [ "$(read_setting)" = auto ] || return 0
