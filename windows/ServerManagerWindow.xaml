@@ -60,7 +60,7 @@
    </Grid>
   </Border>
   <Grid Grid.Row="2" Margin="0,16,0,0">
-   <TextBlock Text="Проверка создаёт outbound-конфигурацию, но не запускает VPN." Foreground="{StaticResource Muted}" FontSize="10" VerticalAlignment="Center"/>
+   <TextBlock Text="Проверка использует парсер Hiddify Core 6.2.1." Foreground="{StaticResource Muted}" FontSize="10" VerticalAlignment="Center"/>
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
     <Button Content="Проверить профиль" Click="Validate_Click" Margin="0,0,8,0"/>
     <Button Content="Сделать активным" Click="Select_Click" Margin="0,0,8,0"/>
