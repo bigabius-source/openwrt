@@ -13,6 +13,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test portable OpenWrt platform detection
         run: sh tests/platform-smoke.sh
+      - name: Audit pinned Hiddify Core architecture matrix
+        run: python3 tests/core-arch-matrix.py
       - name: Verify vendored RU rule-set checksums
         run: (cd assets/rules && sha256sum -c SHA256SUMS)
       - name: Check shell scripts
