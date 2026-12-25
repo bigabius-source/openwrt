@@ -94,6 +94,14 @@ if [ "$action" = disable ]; then
   echo '{"ok":true,"router_mode":false,"persistent_mode":true,"temporarily_disabled":true}'
   exit 0
 fi
+# A recovery restart is allowed only while the user's persistent enable choice
+# is still active. A manual disable marker always takes precedence.
+if [ "${SULFAT_RECOVERY_RESTART:-0}" = 1 ]; then
+  [ -s /etc/sulfat/router-mode.enabled ] && [ ! -s /etc/sulfat/router-mode.disabled ] || {
+    json_error "Автоматическое восстановление отменено: прозрачный режим отключён пользователем."
+    exit 0
+  }
+fi
 mkdir -p /etc/sulfat
 rm -f /etc/sulfat/router-mode.disabled
 
