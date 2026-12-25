@@ -43,6 +43,11 @@ public sealed class HiddifyCoreHost : IAsyncDisposable
 
     public static string DiagnosticsFilePath => DiagnosticPath;
 
+    public static void TraceFailure(Exception exception)
+    {
+        Trace("STARTUP FAILURE: " + exception);
+    }
+
     public Hcore.Core.CoreClient Client { get; private set; } = null!;
     public int Port { get; private set; }
 
