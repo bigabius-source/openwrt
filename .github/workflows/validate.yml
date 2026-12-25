@@ -31,6 +31,7 @@ jobs:
           sh -n log-cap.sh
           sh -n connection-watch.sh
           sh -n psiphon-failover.sh
+          sh -n router-supervisor.sh
           sh -n tests/connection-watch-smoke.sh
           sh -n www/cgi-bin/status
           sh -n www/cgi-bin/auth-login
