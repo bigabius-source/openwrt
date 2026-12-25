@@ -6,8 +6,8 @@ Sulfat Router is an active experimental project. The goal is to provide a small,
 
 | Area | Current state |
 |---|---|
-| OpenWrt | 25.12+ |
-| Architecture | x86_64 only |
+| OpenWrt | 23.05+ (experimental; legacy releases may be end-of-life) |
+| Architecture | Native OpenWrt package architectures with a matching pinned Hiddify Core asset; only x86_64 has been tested on physical Sulfat hardware |
 | Proxy engine | Hiddify Core v6.2.1 |
 | Panel and CGI runtime | Downloaded to `/tmp/sulfat-router`; boot service retries through raw GitHub/jsDelivr |
 | Panel authentication | OpenWrt `rpcd` root session, server-side CGI guard, HTTPS-only LAN listener on port 8088 |
@@ -16,7 +16,7 @@ Sulfat Router is an active experimental project. The goal is to provide a small,
 | Psiphon maintenance-connectivity mode | Optional automatic fallback integrated through Hiddify Core v6.2.1; three failed pool checks switch to Psiphon, two successful subscription-pool rebuild/Core-config checks return to subscriptions (server reachability is checked again after the switch). CI state-machine checks and repeated real-router development tests have been performed. When both subscription servers and Psiphon are unavailable, direct WAN egress has been observed (fail-open). A dedicated end-to-end Psiphon health probe is still absent |
 | DNS and split-routing controls | Implemented in the panel; behavior still needs device-level validation |
 | Transparent router mode | Experimental; not yet fully validated end to end |
-| Other architectures | Not currently supported |
+| Other architectures | Architecture-aware package selection and staging added; not yet validated on physical ARM/MIPS/RISC-V routers |
 
 ## Protocol verification status
 
@@ -26,7 +26,8 @@ Sulfat Router is an active experimental project. The goal is to provide a small,
 
 ## Important limitations
 
-- The current installer targets OpenWrt 25.12+ on x86_64. Do not assume it works on older releases, other architectures or vendor firmware.
+- The test branch now detects OpenWrt package manager and native package architecture, and stages the matching pinned Hiddify Core package for `.apk` or `.ipk` without installing the Core package onto flash. Only x86_64 has been exercised on physical Sulfat hardware; ARM, MIPS and other targets remain experimental until device tests are completed.
+- Transparent router mode requires `firewall4` and `nftables` plus the TUN/NFQUEUE kernel capabilities checked at runtime. On a platform without `firewall4`/`nftables`, installation leaves Sulfat in proxy-only mode and does not enable transparent routing. This does not certify every vendor firmware or firewall variant.
 - Transparent routing remains experimental. It has been repeatedly exercised on the target router during development, but not every firewall4/nftables, DNS, IPv4/IPv6, management-access and stop/crash/reboot permutation is documented as a reproducible test. Total loss of both subscription servers and Psiphon is known to fail open, with traffic going directly to WAN.
 - The panel uses a root-only OpenWrt `rpcd` session login, server-side protection for browser-facing CGI endpoints, and HTTPS on the LAN listener. Its certificate is self-signed and requires browser trust confirmation. Never expose port 8088 to the public internet.
 - The installer and runtime are under active development. Back up the router and keep SSH access available during testing.
