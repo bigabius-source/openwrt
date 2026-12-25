@@ -6,14 +6,14 @@
 
 <h3 align="center">A lightweight proxy control panel for OpenWrt</h3>
 <p align="center">
-  <strong>Powered by Hiddify Core</strong> · OpenWrt 25.12+ · x86_64
+  <strong>Powered by Hiddify Core</strong> · OpenWrt 23.05+ · architecture-aware
 </p>
 
 <p align="center">
   <a href="https://github.com/bigabius-source/openwrt/actions/workflows/validate.yml"><img src="https://github.com/bigabius-source/openwrt/actions/workflows/validate.yml/badge.svg?branch=main" alt="Validation"></a>
   <a href="https://github.com/bigabius-source/openwrt/actions/workflows/core-smoke.yml"><img src="https://github.com/bigabius-source/openwrt/actions/workflows/core-smoke.yml/badge.svg?branch=main" alt="Hiddify Core smoke tests"></a>
-  <img src="https://img.shields.io/badge/platform-OpenWrt%2025.12%2B-00A67D" alt="OpenWrt 25.12+">
-  <img src="https://img.shields.io/badge/architecture-x86__64-64748b" alt="x86_64">
+  <img src="https://img.shields.io/badge/platform-OpenWrt%2023.05%2B-00A67D" alt="OpenWrt 25.12+">
+  <img src="https://img.shields.io/badge/architecture-aware-64748b" alt="x86_64">
   <img src="https://img.shields.io/badge/status-experimental-orange" alt="Experimental">
 </p>
 
@@ -125,7 +125,7 @@ See [current implementation and limitations](docs/STATUS.md) for platform requir
 
 ## Quick start
 
-**Supported target:** OpenWrt 25.12 or newer, x86_64.
+**Experimental platform target:** OpenWrt 23.05 or newer, on architectures for which the pinned Hiddify Core release publishes a matching OpenWrt package. The current x86_64 target remains the only Sulfat platform tested on a physical router.
 
 **Web panel:** after installation, open `https://<router-address>:8088` in a browser, or use **LuCI → Services → Sulfat**. The LuCI shortcut opens the same HTTPS panel; it does not change router networking. Replace `<router-address>` with the router's LAN IP address or hostname. Sign in as `root` with the router's actual OpenWrt password. A configured root password is required; passwordless login is not supported. The installer creates a self-signed HTTPS certificate, so the browser will show a certificate warning until you trust that certificate.
 
@@ -135,7 +135,7 @@ Connect to the router over SSH and run as root:
 wget -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/main/install.sh && sh /tmp/sulfat-router-install.sh
 ```
 
-The installer downloads Hiddify Core v6.2.1 from the Sulfat-owned split mirror branch (`core-mirror-v6.2.1`) using raw GitHub with a jsDelivr fallback, verifies the pinned SHA-256 checksum and archive structure, and stages the Core and panel files before replacing the active runtime. It fetches panel files only from this repository, trying the GitHub Contents API first, then raw GitHub and jsDelivr mirrors of the same Sulfat repository. It does not contact Hiddify during installation or normal operation. The RU Direct geosite and geoip rule sets are vendored in this repository, pinned by SHA-256, and served from an immutable Sulfat commit; the router does not download them from Hiddify Geo. The optional Core-mirroring workflow contacts upstream only when maintainers intentionally refresh the bundled Core release. If staging fails, the existing panel is left in place. Because `/tmp` is cleared on reboot, the enabled boot service downloads the installer, panel and Core again from Sulfat-owned sources; at least one reachable GitHub delivery route is required during installation and boot. Saved subscriptions and the transparent-mode preference are kept under `/etc/sulfat`; the panel itself is not stored permanently.
+The installer selects the OpenWrt package format (`.apk` or `.ipk`) and native package architecture. On x86_64 it keeps using the Sulfat-owned split mirror branch (`core-mirror-v6.2.1`) with a pinned SHA-256 check; on other architectures it fetches the exact matching package from the pinned Hiddify Core v6.2.1 release, verifies the release-published SHA-256 digest, and extracts the binary into `/tmp` without installing the Core package onto flash. The panel and Core are staged before replacing the active runtime. It fetches panel files only from this repository, trying the GitHub Contents API first, then raw GitHub and jsDelivr mirrors of the same Sulfat repository. It does not contact Hiddify during installation or normal operation. The RU Direct geosite and geoip rule sets are vendored in this repository, pinned by SHA-256, and served from an immutable Sulfat commit; the router does not download them from Hiddify Geo. The optional Core-mirroring workflow contacts upstream only when maintainers intentionally refresh the bundled Core release. If staging fails, the existing panel is left in place. Because `/tmp` is cleared on reboot, the enabled boot service downloads the installer, panel and Core again from Sulfat-owned sources; at least one reachable GitHub delivery route is required during installation and boot. Saved subscriptions and the transparent-mode preference are kept under `/etc/sulfat`; the panel itself is not stored permanently.
 
 To update the panel/runtime using the dedicated updater. The update is staged before the panel files are switched; allow approximately **5 minutes**. Keep the page open, do not power off the router, and wait for the completion message:
 
