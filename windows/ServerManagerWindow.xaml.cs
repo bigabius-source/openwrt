@@ -21,7 +21,7 @@ public partial class ServerManagerWindow : Window
         }
     }
 
-    private void Validate_Click(object sender, RoutedEventArgs e)
+    private async void Validate_Click(object sender, RoutedEventArgs e)
     {
         if (ProfilesList.SelectedItem is not ServerProfile selected)
         {
@@ -30,23 +30,43 @@ public partial class ServerManagerWindow : Window
             return;
         }
 
+        var button = sender as FrameworkElement;
+        if (button is not null) button.IsEnabled = false;
+
         try
         {
-            var outbound = _services.SingBoxConfigBuilder.BuildOutbound(selected);
-            var protocol = outbound["type"]?.GetValue<string>() ?? selected.Protocol;
+            if (_services.CoreHost is null)
+                throw new InvalidOperationException("Hiddify Core ещё не запущен. Дождитесь готовности Core на главном экране.");
+
+            var parsed = await _services.CoreHost.ParseAsync(selected.ConnectionUri);
+            if ((int)parsed.ResponseCode != 0 || string.IsNullOrWhiteSpace(parsed.Content))
+                throw new InvalidOperationException(
+                    string.IsNullOrWhiteSpace(parsed.Message) ? "Hiddify Core не принял профиль." : parsed.Message);
+
             MessageBox.Show(
-                $"Профиль «{selected.Name}» успешно преобразован в outbound sing-box.\n\nПротокол: {protocol}\nСервер: {selected.ServerAddress}:{selected.ServerPort?.ToString() ?? "—"}\n\nЭто проверка генератора. Ядро ещё не запущено, трафик через VPN не направляется.",
+                $"Профиль «{selected.Name}» успешно проверен парсером Hiddify Core 6.2.1.\n\nПротокол: {selected.Protocol.ToUpperInvariant()}\nСервер: {selected.ServerAddress}:{selected.ServerPort?.ToString() ?? "—"}\n\nЭто подтверждает, что Core разобрал профиль. Проверка не измеряет задержку и не запускает VPN.",
                 "Проверка профиля", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Не удалось создать outbound-конфигурацию:\n\n" + ex.Message,
-                "Проверка профиля", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show("Hiddify Core не смог проверить профиль:\n\n" + ex.Message,
+                "Sulfat", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            if (button is not null) button.IsEnabled = true;
         }
     }
 
     private void Select_Click(object sender, RoutedEventArgs e)
     {
+        if (_services.VpnController?.IsConnected == true)
+        {
+            MessageBox.Show("Сначала отключите VPN. Выбор другого профиля применяется при следующем подключении.",
+                "Sulfat", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
         if (ProfilesList.SelectedItem is not ServerProfile selected)
         {
             MessageBox.Show("Сначала выберите сервер.", "Sulfat",
@@ -59,7 +79,7 @@ public partial class ServerManagerWindow : Window
         try
         {
             _services.Save();
-            MessageBox.Show($"Активный профиль: {selected.Name}\n\nЭто только выбор профиля. Запуск VPN-туннеля ещё не реализован.",
+            MessageBox.Show($"Активный профиль: {selected.Name}\n\nПрофиль выбран для следующего подключения через Hiddify Core 6.2.1.",
                 "Профиль выбран", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
