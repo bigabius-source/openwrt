@@ -1,6 +1,6 @@
 #!/bin/sh
-set -eux
-ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
+set -eu
+ROOT="$(CDPATH= cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 APP="$TMP/app"
