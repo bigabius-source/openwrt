@@ -7,7 +7,7 @@ APP="$TMP/app"
 PERSIST="$TMP/persist"
 BIN="$TMP/bin"
 mkdir -p "$APP" "$PERSIST" "$BIN"
-export APP SULFAT_PERSIST_DIR="$PERSIST" CAPTURE_INPUT="$TMP/core-input.txt"
+export APP SULFAT_PERSIST_DIR="$PERSIST" CAPTURE_INPUT="$TMP/core-input.txt" TMP
 cat > "$APP/hiddify-core" <<'CORE'
 #!/bin/sh
 [ "$1" = parse ] || exit 2
