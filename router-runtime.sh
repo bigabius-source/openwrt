@@ -29,17 +29,64 @@ prepare_router_path() {
 }
 
 
+# Recover only orphaned Sulfat policy rules when the ownership manifest is absent.
+# Require the exact distinctive mark/action signatures and empty table 2022 before
+# deleting anything; any unexpected rule at a reserved priority aborts recovery.
+cleanup_orphaned_sulfat_rules() {
+  [ ! -e "$OWNED_DIR" ] || return 1
+  for family in 4 6; do
+    routes="$(ip "-$family" route show table 2022 2>/dev/null || true)"
+    [ -z "$routes" ] || { log_router "orphan recovery refused: IPv$family table 2022 is not empty"; return 1; }
+    rules_file="$APP/.orphan-ip$family-rules.$"
+    ip "-$family" rule show > "$rules_file" 2>/dev/null || { rm -f "$rules_file"; return 1; }
+    awk -F: '($1+0 >= 9000 && $1+0 <= 9010) || ($1+0 == 32768 && /lookup 2022/)' "$rules_file" > "$rules_file.conflicts"
+    while IFS= read -r rule; do
+      [ -n "$rule" ] || continue
+      normalized="$(printf '%s\n' "$rule" | awk '{$1=$1; print}')"
+      case "$normalized" in
+        "9000: from all fwmark 0x2024/0x2025 goto 9002"|"9001: from all fwmark 0x2023 lookup 2022"|"9002: from all nop"|"32768: not from all fwmark 0x2024/0x2025 lookup 2022") ;;
+        *) log_router "orphan recovery refused: unexpected IPv$family policy rule: $normalized"; rm -f "$rules_file" "$rules_file.conflicts"; return 1 ;;
+      esac
+    done < "$rules_file.conflicts"
+    if [ -s "$rules_file.conflicts" ]; then
+      while IFS= read -r rule; do
+        [ -n "$rule" ] || continue
+        priority="${rule%%:*}"
+        count="$(awk -F: -v p="$priority" '$1+0 == p {n++} END {print n+0}' "$rules_file.conflicts")"
+        [ "$count" = 1 ] || { log_router "orphan recovery refused: duplicate IPv$family priority $priority"; rm -f "$rules_file" "$rules_file.conflicts"; return 1; }
+        if ! ip "-$family" rule del priority "$priority" >/dev/null 2>&1; then
+          log_router "orphan recovery failed deleting IPv$family priority $priority"
+          rm -f "$rules_file" "$rules_file.conflicts"
+          return 1
+        fi
+        remaining="$(ip "-$family" rule show 2>/dev/null | awk -F: -v p="$priority" '$1+0 == p {n++} END {print n+0}')"
+        [ "$remaining" = 0 ] || { log_router "orphan recovery verification failed for IPv$family priority $priority"; rm -f "$rules_file" "$rules_file.conflicts"; return 1; }
+        log_router "removed exact orphaned Sulfat IPv$family rule priority $priority"
+      done < "$rules_file.conflicts"
+    fi
+    rm -f "$rules_file" "$rules_file.conflicts"
+  done
+  return 0
+}
+
 check_route_collisions() {
   if [ -e "$OWNED_DIR" ]; then log_router "previous ownership manifest exists; refusing preflight"; return 1; fi
   for family in 4 6; do
     rules="$(ip -"$family" rule show 2>/dev/null || true)"
-    if printf '%s\n' "$rules" | awk -F: '$1+0 >= 9000 && $1+0 <= 9010 {found=1} END {exit !found}'; then
-      log_router "ip -$family rule priorities 9000-9010 are already in use"
-      return 1
-    fi
-    if printf '%s\n' "$rules" | awk -F: '$1+0 == 32768 && /lookup 2022/ {found=1} END {exit !found}'; then
-      log_router "ip -$family fallback rule for table 2022 is already in use"
-      return 1
+    if printf '%s\n' "$rules" | awk -F: '$1+0 >= 9000 && $1+0 <= 9010 {found=1} END {exit !found}' ||
+       printf '%s\n' "$rules" | awk -F: '$1+0 == 32768 && /lookup 2022/ {found=1} END {exit !found}'; then
+      # An absent manifest plus the exact Sulfat-only signatures is a recoverable
+      # interrupted-cleanup state. Never remove unknown rules or non-empty routes.
+      if ! cleanup_orphaned_sulfat_rules; then
+        log_router "policy-rule collision remains; refusing preflight"
+        return 1
+      fi
+      rules="$(ip -"$family" rule show 2>/dev/null || true)"
+      if printf '%s\n' "$rules" | awk -F: '$1+0 >= 9000 && $1+0 <= 9010 {found=1} END {exit !found}' ||
+         printf '%s\n' "$rules" | awk -F: '$1+0 == 32768 && /lookup 2022/ {found=1} END {exit !found}'; then
+        log_router "ip -$family Sulfat policy rules remain after orphan recovery"
+        return 1
+      fi
     fi
     routes="$(ip -"$family" route show table 2022 2>/dev/null || true)"
     if [ -n "$routes" ]; then
