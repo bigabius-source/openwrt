@@ -292,13 +292,39 @@ watch_loop(){
 }
 start_watch(){
   [ "$(read_setting)" = auto ] || return 0
+  # Serialize all launch paths (router-mode and router-supervisor). Without
+  # this lock, simultaneous start requests can both observe an empty PIDFILE
+  # and leave two independent recovery loops running.
+  START_LOCK="$APP/psiphon-failover.start.lock"
+  if ! mkdir "$START_LOCK" 2>/dev/null; then
+    owner="$(cat "$START_LOCK/pid" 2>/dev/null || true)"
+    case "$owner" in ''|*[!0-9]*) owner="";; esac
+    if [ -n "$owner" ] && kill -0 "$owner" 2>/dev/null; then return 0; fi
+    # A previous launcher may have been killed between mkdir and writing pid.
+    sleep 1
+    owner="$(cat "$START_LOCK/pid" 2>/dev/null || true)"
+    case "$owner" in ''|*[!0-9]*) owner="";; esac
+    if [ -n "$owner" ] && kill -0 "$owner" 2>/dev/null; then return 0; fi
+    rmdir "$START_LOCK" 2>/dev/null || return 0
+    mkdir "$START_LOCK" 2>/dev/null || return 0
+  fi
+  printf '%s\\n' "$" > "$START_LOCK/pid"
+  chmod 0700 "$START_LOCK" 2>/dev/null || true
+  chmod 0600 "$START_LOCK/pid" 2>/dev/null || true
+
   old="$(cat "$PIDFILE" 2>/dev/null || true)"
   case "$old" in ''|*[!0-9]*) old="";; esac
   if [ -n "$old" ] && kill -0 "$old" 2>/dev/null && [ -r "/proc/$old/cmdline" ] &&
-     tr '\000' ' ' < "/proc/$old/cmdline" | grep -Fq "$APP/psiphon-failover.sh"; then return 0; fi
+     tr '\\000' ' ' < "/proc/$old/cmdline" | grep -Fq "$APP/psiphon-failover.sh watch"; then
+    rm -rf "$START_LOCK"
+    return 0
+  fi
   rm -f "$PIDFILE"
   sh "$APP/psiphon-failover.sh" watch </dev/null >> "$LOG" 2>&1 &
-  echo $! > "$PIDFILE"; chmod 0600 "$PIDFILE"
+  watcher=$!
+  printf '%s\\n' "$watcher" > "$PIDFILE"
+  chmod 0600 "$PIDFILE"
+  rm -rf "$START_LOCK"
 }
 case "${1:-}" in
   start) start_watch;;
