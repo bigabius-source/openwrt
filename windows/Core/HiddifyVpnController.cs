@@ -27,8 +27,10 @@ public sealed class HiddifyVpnController : IAsyncDisposable
     private bool _usingAdminService;
     private CancellationTokenSource? _monitorCancellation;
     private Task? _monitorTask;
+    private Task? _outboundsTask;
 
     public event Action<string>? ConnectionLost;
+    public event Action<string, int, long, long>? OutboundInfoUpdated;
 
     public HiddifyVpnController(HiddifyCoreHost host) => _host = host;
 
@@ -96,6 +98,63 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         _monitorTask = _usingAdminService
             ? MonitorAdminServiceAsync(_monitorCancellation.Token)
             : MonitorForegroundCoreAsync(_monitorCancellation.Token);
+
+        // The foreground Core exposes live outbound counters and URL-test delay over gRPC.
+        // The separate admin service currently exposes lifecycle only, so do not fabricate
+        // traffic figures when it owns the tunnel.
+        _outboundsTask = _usingAdminService
+            ? Task.CompletedTask
+            : MonitorOutboundsAsync(_monitorCancellation.Token);
+    }
+
+    private async Task MonitorOutboundsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var call = _host.Client.MainOutboundsInfo(
+                new Empty(),
+                cancellationToken: cancellationToken);
+
+            while (await call.ResponseStream.MoveNext(cancellationToken))
+            {
+                var snapshot = call.ResponseStream.Current;
+                OutboundInfo? selected = null;
+
+                foreach (var group in snapshot.Items)
+                {
+                    foreach (var outbound in group.Items)
+                    {
+                        if (outbound.IsSelected)
+                        {
+                            selected = outbound;
+                            break;
+                        }
+                    }
+                    if (selected is not null) break;
+                }
+
+                if (selected is null && snapshot.ChainHop is not null)
+                    selected = snapshot.ChainHop;
+
+                if (selected is not null)
+                {
+                    OutboundInfoUpdated?.Invoke(
+                        string.IsNullOrWhiteSpace(selected.TagDisplay)
+                            ? selected.Tag : selected.TagDisplay,
+                        selected.UrlTestDelay,
+                        selected.Upload,
+                        selected.Download);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            if (!cancellationToken.IsCancellationRequested)
+                OutboundInfoUpdated?.Invoke("Нет данных от Core: " + ex.Message, -1, 0, 0);
+        }
     }
 
     private async Task MonitorAdminServiceAsync(CancellationToken cancellationToken)
@@ -322,6 +381,11 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         {
             try { await _monitorTask; } catch { }
             _monitorTask = null;
+        }
+        if (_outboundsTask is not null)
+        {
+            try { await _outboundsTask; } catch { }
+            _outboundsTask = null;
         }
 
         if (_usingAdminService && _serviceClient is not null && _serviceHeaders is not null)
