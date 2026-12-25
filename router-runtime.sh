@@ -273,6 +273,9 @@ router_watch() {
     if [ ! -r "/sys/class/net/$tun/tun_flags" ]; then
       log_router "Core TUN interface disappeared; stopping router-mode Core"
       if core_matches "$core_pid"; then kill "$core_pid" 2>/dev/null || true; fi
+      n=0
+      while kill -0 "$core_pid" 2>/dev/null && core_matches "$core_pid" && [ "$n" -lt 8 ]; do sleep 1; n=$((n+1)); done
+      if core_matches "$core_pid"; then kill -9 "$core_pid" 2>/dev/null || true; fi
       break
     fi
     retries=0
