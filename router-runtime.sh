@@ -38,7 +38,7 @@ cleanup_orphaned_sulfat_nft() {
   printf '%s\n' "$dump" | grep -Fq 'set inet4_local_address_set' || return 1
   printf '%s\n' "$dump" | grep -Fq 'set inet6_local_address_set' || return 1
   for chain in prerouting_prematch output_prematch output output_udp_icmp input prerouting prerouting_udp_icmp; do
-    printf '%s\n' "$dump" | grep -Eq "^[[:space:]]*chain $chain \\{" || {
+    printf '%s\n' "$dump" | grep -Fq "chain $chain {" || {
       log_router "orphan nft recovery refused: expected Sulfat chain $chain is missing"
       return 1
     }
@@ -51,8 +51,8 @@ cleanup_orphaned_sulfat_nft() {
     }
   done
   # Reject additional chains or sets: the table must have the expected layout.
-  chain_count="$(printf '%s\n' "$dump" | awk '/^[[:space:]]*chain [A-Za-z0-9_]+ \\{/ {n++} END {print n+0}')"
-  set_count="$(printf '%s\n' "$dump" | awk '/^[[:space:]]*set [A-Za-z0-9_]+ \\{/ {n++} END {print n+0}')"
+  chain_count="$(printf '%s\n' "$dump" | awk '/^[[:space:]]*chain [A-Za-z0-9_]+ [{]/ {n++} END {print n+0}')"
+  set_count="$(printf '%s\n' "$dump" | awk '/^[[:space:]]*set [A-Za-z0-9_]+ [{]/ {n++} END {print n+0}')"
   [ "$chain_count" = 7 ] && [ "$set_count" = 2 ] || {
     log_router "orphan nft recovery refused: unexpected chain/set count ($chain_count/$set_count)"
     return 1
