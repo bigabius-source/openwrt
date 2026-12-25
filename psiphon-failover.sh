@@ -9,6 +9,7 @@ LOG="$APP/psiphon-failover.log"
 API="http://127.0.0.1:18088"
 INTERVAL=60
 RECOVERY_INTERVAL=300
+PROBE_INTERVAL=15
 BAD_LIMIT=3
 GOOD_LIMIT=2
 COOLDOWN=300
@@ -21,6 +22,7 @@ read_setting(){
 }
 read_mode(){ sed -n 's/^mode=//p' "$STATE" 2>/dev/null | head -n 1; }
 read_time(){ sed -n 's/^changed=//p' "$STATE" 2>/dev/null | head -n 1; }
+read_reason(){ sed -n 's/^reason=//p' "$STATE" 2>/dev/null | head -n 1; }
 write_state(){
   mode="$1"; reason="$2"; tmp="$STATE.tmp.$$"
   mkdir -p /etc/sulfat
@@ -179,8 +181,19 @@ recover_router_mode(){
     return 0
   fi
 
+  # Preserve the selected failover target across a Core restart. A merely
+  # buildable pool is only a reason to run a live canary, never proof of health.
+  current_mode="$(read_mode)"
+  if [ "$current_mode" != standalone ]; then
+    if pool_buildable; then
+      write_state subscription subscription-pool-probe
+    else
+      write_state standalone no-subscription-servers
+    fi
+  fi
+
   log "Transparent router runtime is down; attempting serialized Core/TUN recovery"
-  QUERY_STRING=action=enable REQUEST_METHOD=POST CONTENT_LENGTH=8 SULFAT_INTERNAL_ACTION=1 sh "$APP/www/cgi-bin/router-mode" >> "$LOG" 2>&1 <<'ACTION'
+  QUERY_STRING=action=enable REQUEST_METHOD=POST CONTENT_LENGTH=8 SULFAT_INTERNAL_ACTION=1 SULFAT_FAILOVER_TRANSITION=1 sh "$APP/www/cgi-bin/router-mode" >> "$LOG" 2>&1 <<'ACTION'
 action=1
 ACTION
   if router_runtime_healthy; then
@@ -204,35 +217,73 @@ watch_loop(){
       sleep 5
       continue
     fi
+
     now="$(date +%s)"
     changed="$(read_time)"; case "$changed" in ''|*[!0-9]*) changed=0;; esac
     mode="$(read_mode)"; [ "$mode" = standalone ] || mode=subscription
+    reason="$(read_reason)"
     if [ "$now" -ge "$next_check" ]; then
       if [ "$mode" = subscription ]; then
         if healthy_subscription_servers; then
           bad=0
+          case "$reason" in
+            subscription-pool-probe|subscription-pool-returned)
+              good=$((good+1))
+              log "Live subscription canary succeeded ($good/$GOOD_LIMIT)"
+              if [ "$good" -ge "$GOOD_LIMIT" ]; then
+                write_state subscription subscription-recovered
+                good=0
+                log "Subscription mode confirmed by consecutive live Core URL tests"
+              fi
+              ;;
+            *) good=0 ;;
+          esac
         else
+          good=0
           bad=$((bad+1))
           log "No healthy subscription server (check $bad/$BAD_LIMIT)"
-          if [ "$bad" -ge "$BAD_LIMIT" ] && [ $((now-changed)) -ge "$COOLDOWN" ]; then
-            transition standalone all-subscription-servers-unavailable || true
-            bad=0; good=0
-          fi
+          case "$reason" in
+            subscription-pool-probe|subscription-pool-returned)
+              if [ "$bad" -ge 2 ]; then
+                log "Subscription canary failed live reachability checks; returning to standalone Psiphon"
+                transition standalone subscription-probe-unhealthy || true
+                bad=0; good=0; next_check=$((now+RECOVERY_INTERVAL))
+              fi
+              ;;
+            *)
+              if [ "$bad" -ge "$BAD_LIMIT" ] && [ $((now-changed)) -ge "$COOLDOWN" ]; then
+                transition standalone all-subscription-servers-unavailable || true
+                bad=0; good=0; next_check=$((now+RECOVERY_INTERVAL))
+              fi
+              ;;
+          esac
         fi
       else
         if pool_buildable; then
           good=$((good+1))
-          log "Subscription pool is valid again (recovery check $good/$GOOD_LIMIT)"
+          log "Subscription pool build check succeeded ($good/$GOOD_LIMIT); live canary still required"
           if [ "$good" -ge "$GOOD_LIMIT" ] && [ $((now-changed)) -ge "$COOLDOWN" ]; then
-            transition subscription subscription-pool-returned || true
-            good=0; bad=0
+            if transition subscription subscription-pool-probe; then
+              bad=0; good=0; next_check=$((now+PROBE_INTERVAL))
+            else
+              good=0; next_check=$((now+RECOVERY_INTERVAL))
+            fi
           fi
         else
           good=0
           log "Subscription pool is still empty or invalid; staying on standalone Psiphon"
         fi
       fi
-      if [ "$mode" = standalone ]; then next_check=$((now+RECOVERY_INTERVAL)); else next_check=$((now+INTERVAL)); fi
+
+      mode_after="$(read_mode)"
+      reason_after="$(read_reason)"
+      if [ "$mode_after" = standalone ]; then
+        [ "$next_check" -gt "$now" ] || next_check=$((now+RECOVERY_INTERVAL))
+      elif [ "$reason_after" = subscription-pool-probe ] || [ "$reason_after" = subscription-pool-returned ]; then
+        [ "$next_check" -gt "$now" ] || next_check=$((now+PROBE_INTERVAL))
+      else
+        [ "$next_check" -gt "$now" ] || next_check=$((now+INTERVAL))
+      fi
     fi
     sleep 5
   done
