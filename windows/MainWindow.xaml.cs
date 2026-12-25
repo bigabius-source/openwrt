@@ -126,7 +126,8 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            ConnectButton.Content = "Подключить";
+            ConnectButton.Content = App.Services.VpnController?.RequiresServiceCleanup == true
+                ? "Отключить" : "Подключить";
             CoreComponentStatus.Text = "VPN не запущен";
             CoreComponentStatus.Foreground = Brushes.IndianRed;
             CoreDetailStatus.Text = ex.Message;
