@@ -122,7 +122,7 @@ stop_watch(){
 }
 watch_loop(){
   bad=0; good=0; next_check=0
-  while [ -s "$APP/router.mode" ] && core_alive; do
+  while [ -s /etc/sulfat/router-mode.enabled ] && [ ! -s /etc/sulfat/router-mode.disabled ]; do
     [ "$(read_setting)" = auto ] || { log "Automatic Psiphon mode disabled; watcher exits"; break; }
     now="$(date +%s)"
     changed="$(read_time)"; case "$changed" in ''|*[!0-9]*) changed=0;; esac
