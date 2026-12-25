@@ -4,6 +4,8 @@ using System.Net.Security;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Net.WebSockets;
+using System.Text.Json;
 using Grpc.Core;
 using Grpc.Net.Client;
 using Google.Protobuf;
@@ -28,6 +30,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
     private CancellationTokenSource? _monitorCancellation;
     private Task? _monitorTask;
     private Task? _outboundsTask;
+    private readonly string _clashSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
     public event Action<string>? ConnectionLost;
     public event Action<string, int, long, long>? OutboundInfoUpdated;
@@ -48,8 +51,8 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         if ((int)parsed.ResponseCode != 0 || string.IsNullOrWhiteSpace(parsed.Content))
             throw new InvalidOperationException("Hiddify Core не смог разобрать профиль: " + parsed.Message);
 
-        var settings = BuildSettingsJson(enableTun: true);
-        var foregroundSettings = BuildSettingsJson(enableTun: false);
+        var settings = BuildSettingsJson(enableTun: true, _clashSecret);
+        var foregroundSettings = BuildSettingsJson(enableTun: false, _clashSecret);
         var settingsResponse = await _host.Client.ChangeHiddifySettingsAsync(
             new ChangeHiddifySettingsRequest { HiddifySettingsJson = foregroundSettings },
             deadline: DateTime.UtcNow.Add(RpcTimeout),
@@ -104,8 +107,69 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         // The separate admin service currently exposes lifecycle only, so do not fabricate
         // traffic figures when it owns the tunnel.
         _outboundsTask = _usingAdminService
-            ? Task.CompletedTask
+            ? MonitorClashTrafficAsync(_monitorCancellation.Token)
             : MonitorOutboundsAsync(_monitorCancellation.Token);
+    }
+
+    private async Task MonitorClashTrafficAsync(CancellationToken cancellationToken)
+    {
+        // The admin background service exposes lifecycle RPCs only. Its embedded
+        // Hiddify Core exposes the local Clash-compatible traffic websocket instead.
+        var endpoint = new Uri("ws://127.0.0.1:16756/traffic");
+        while (!cancellationToken.IsCancellationRequested && IsConnected)
+        {
+            using var socket = new ClientWebSocket();
+            socket.Options.SetRequestHeader("Authorization", "Bearer " + _clashSecret);
+            try
+            {
+                await socket.ConnectAsync(endpoint, cancellationToken);
+                var buffer = new byte[8192];
+                using var message = new MemoryStream();
+                while (socket.State == WebSocketState.Open &&
+                       !cancellationToken.IsCancellationRequested)
+                {
+                    message.SetLength(0);
+                    WebSocketReceiveResult result;
+                    do
+                    {
+                        result = await socket.ReceiveAsync(
+                            new ArraySegment<byte>(buffer), cancellationToken);
+                        if (result.MessageType == WebSocketMessageType.Close)
+                            break;
+                        message.Write(buffer, 0, result.Count);
+                    }
+                    while (!result.EndOfMessage);
+
+                    if (result.MessageType == WebSocketMessageType.Close)
+                        break;
+
+                    using var json = JsonDocument.Parse(message.ToArray());
+                    var root = json.RootElement;
+                    if (root.TryGetProperty("up", out var upValue) &&
+                        root.TryGetProperty("down", out var downValue))
+                    {
+                        var upload = upValue.GetInt64();
+                        var download = downValue.GetInt64();
+                        OutboundInfoUpdated?.Invoke("Hiddify Core", -1, upload, download);
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                if (!cancellationToken.IsCancellationRequested)
+                    OutboundInfoUpdated?.Invoke("Нет данных от Clash API: " + ex.Message, -1, 0, 0);
+            }
+
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                try { await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken); }
+                catch (OperationCanceledException) { return; }
+            }
+        }
     }
 
     private async Task MonitorOutboundsAsync(CancellationToken cancellationToken)
@@ -430,7 +494,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
             throw new InvalidOperationException("Hiddify Core: " + response.Message);
     }
 
-    private static string BuildSettingsJson(bool enableTun)
+    private static string BuildSettingsJson(bool enableTun, string webSecret)
     {
         // Defaults are taken from Hiddify Core v6.2.1 DefaultHiddifyOptions.
         // Sulfat currently exposes no DNS/routing editor; keep the engine defaults explicit.
@@ -441,7 +505,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
             log_file = "data/box.log",
             enable_clash_api = true,
             clash_api_port = 16756,
-            web_secret = "",
+            web_secret = webSecret,
             region = "other",
             block_ads = false,
             use_xray_core_when_possible = false,
