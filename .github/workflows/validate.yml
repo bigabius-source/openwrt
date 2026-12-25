@@ -33,6 +33,8 @@ jobs:
           sh -n www/cgi-bin/log
           sh -n www/cgi-bin/subscription
           sh -n www/cgi-bin/save-subscription
+          sh -n www/cgi-bin/refresh-subscription
+          sh -n tests/direct-link-smoke.sh
           sh -n www/cgi-bin/save-settings
           sh -n tests/save-settings-smoke.sh
           sh -n www/cgi-bin/router-check
@@ -188,6 +190,8 @@ jobs:
           assert "second line" in status.get("logs", "")
           print("Status CGI JSON escaping verified.")
           PY
+      - name: Test direct proxy URI save and refresh
+        run: sh tests/direct-link-smoke.sh
       - name: Test shared server pool deduplication and deletion safety
         run: sh tests/server-pool-smoke.sh
       - name: Test manual server health detection and automatic failover
