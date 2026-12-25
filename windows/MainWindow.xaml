@@ -20,7 +20,7 @@
      </StackPanel>
      <TextBlock Text="РАБОЧЕЕ ПРОСТРАНСТВО" Foreground="{StaticResource Muted}" FontSize="9" Margin="8,0,0,12"/>
      <Button Content="◈   Обзор" HorizontalContentAlignment="Left" Background="#29243B" BorderBrush="#51456F" Margin="0,0,0,7"/>
-     <Button Content="◎   Подписки" HorizontalContentAlignment="Left" Margin="0,0,0,7"/>
+     <Button Content="◎   Подписки" HorizontalContentAlignment="Left" Margin="0,0,0,7" Click="Subscriptions_Click"/>
      <Button Content="◇   Серверы" HorizontalContentAlignment="Left" Margin="0,0,0,7"/>
      <Button Content="⇄   Маршрутизация" HorizontalContentAlignment="Left" Margin="0,0,0,7"/>
      <Button Content="⚙   Настройки" HorizontalContentAlignment="Left" Margin="0,0,0,7"/>
