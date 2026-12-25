@@ -74,7 +74,7 @@ public static class WindowsPrivilege
 
         foreach (var character in argument)
         {
-            if (character == '\\\\')
+            if (character == '\\')
             {
                 backslashes++;
                 continue;
