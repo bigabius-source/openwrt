@@ -3,7 +3,7 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="Sulfat" Width="1180" Height="760" MinWidth="980" MinHeight="650"
  WindowStartupLocation="CenterScreen" Background="{StaticResource Bg}"
- Foreground="{StaticResource TextMain}" FontFamily="Segoe UI">
+ Foreground="{StaticResource TextMain}" FontFamily="Segoe UI" Loaded="Window_Loaded">
  <Grid>
   <Grid.ColumnDefinitions><ColumnDefinition Width="238"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
   <Border Grid.Column="0" Background="#10131D" BorderBrush="#252A3A" BorderThickness="0,0,1,0">
@@ -29,7 +29,7 @@
      <StackPanel>
       <TextBlock Text="СОСТОЯНИЕ СИСТЕМЫ" Foreground="{StaticResource Muted}" FontSize="9" Margin="0,0,0,7"/>
       <StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" Fill="#E8B96A" Margin="0,0,8,0"/><TextBlock Text="Не подключено" FontSize="12"/></StackPanel>
-      <TextBlock Text="Служба ещё не запущена" Foreground="{StaticResource Muted}" FontSize="10" Margin="15,4,0,0"/>
+      <TextBlock Text="VPN ещё не запущен" Foreground="{StaticResource Muted}" FontSize="10" Margin="15,4,0,0"/>
      </StackPanel>
     </Border>
    </DockPanel>
@@ -83,9 +83,10 @@
      <TextBlock Text="КОМПОНЕНТЫ" Foreground="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" Margin="2,2,0,12"/>
      <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="16">
       <StackPanel>
-       <Grid><TextBlock Text="Core" FontSize="12"/><TextBlock Text="Не установлен" Foreground="#E8B96A" FontSize="10" HorizontalAlignment="Right"/></Grid>
+       <Grid><TextBlock Text="Hiddify Core" FontSize="12"/><TextBlock x:Name="CoreComponentStatus" Text="Не запущен" Foreground="#E8B96A" FontSize="10" HorizontalAlignment="Right"/></Grid>
+       <TextBlock x:Name="CoreDetailStatus" Text="Проверка локального движка при запуске приложения." Foreground="{StaticResource Muted}" FontSize="10" Margin="0,6,0,0" TextWrapping="Wrap"/>
        <Separator Background="#303548" Margin="0,12"/>
-       <Grid><TextBlock Text="Служба Windows" FontSize="12"/><TextBlock Text="Не настроена" Foreground="{StaticResource Muted}" FontSize="10" HorizontalAlignment="Right"/></Grid>
+       <Grid><TextBlock Text="VPN / TUN" FontSize="12"/><TextBlock Text="Не активен" Foreground="{StaticResource Muted}" FontSize="10" HorizontalAlignment="Right"/></Grid>
       </StackPanel>
      </Border>
     </StackPanel>
