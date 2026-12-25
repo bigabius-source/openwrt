@@ -28,6 +28,7 @@ public sealed class ServerProfile
     public string ServerAddress { get; set; } = "";
     public int? ServerPort { get; set; }
     public string? SubscriptionId { get; set; }
+    public string ConnectionUri { get; set; } = "";
 }
 
 public sealed class RoutingSettings
