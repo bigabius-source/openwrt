@@ -106,81 +106,54 @@ stop_matching() {
 [ "$(id -u)" = "0" ] || die "Запусти скрипт от root."
 [ -r /etc/openwrt_release ] || die "Это не OpenWrt."
 . /etc/openwrt_release
-RELEASE_MAJOR="${DISTRIB_RELEASE%%.*}"; RELEASE_REST="${DISTRIB_RELEASE#*.}"; RELEASE_MINOR="${RELEASE_REST%%.*}"
-case "$RELEASE_MAJOR:$RELEASE_MINOR" in *[!0-9:]*|:*) die "Не удалось определить версию OpenWrt: $DISTRIB_RELEASE";; esac
-[ "$RELEASE_MAJOR" -gt 25 ] 2>/dev/null || { [ "$RELEASE_MAJOR" -eq 25 ] 2>/dev/null && [ "$RELEASE_MINOR" -ge 12 ] 2>/dev/null; } || die "Нужен OpenWrt 25.12 или новее."
-[ "$(uname -m)" = x86_64 ] || die "Поддерживается только x86_64."
-command -v wget >/dev/null 2>&1 || die "Не найден wget."
-command -v tar >/dev/null 2>&1 || die "Не найден tar."
+mkdir -p "$STAGE_DIR"
+download_repo_file "platform.sh" "$STAGE_DIR/platform.sh" || die "Не удалось загрузить адаптер платформы Sulfat."
+. "$STAGE_DIR/platform.sh"
+sulfat_platform_detect
+sulfat_platform_require_install || die "Проверка платформы не пройдена."
+say "Платформа: OpenWrt $SULFAT_RELEASE, архитектура $SULFAT_PACKAGE_ARCH, пакетный менеджер $SULFAT_PACKAGE_MANAGER."
+pkg_update() {
+  case "$SULFAT_PACKAGE_MANAGER" in
+    apk) apk update >/dev/null 2>&1 ;;
+    opkg) opkg update >/dev/null 2>&1 ;;
+    *) return 1 ;;
+  esac
+}
+pkg_add() {
+  case "$SULFAT_PACKAGE_MANAGER" in
+    apk) apk add "$@" >/dev/null 2>&1 ;;
+    opkg) opkg install "$@" >/dev/null 2>&1 ;;
+    *) return 1 ;;
+  esac
+}
 HTTPD_KIND=""
 if command -v httpd >/dev/null 2>&1; then HTTPD_KIND=busybox; elif command -v uhttpd >/dev/null 2>&1; then HTTPD_KIND=uhttpd; else die "Не найден веб-сервер."; fi
 if ! command -v uhttpd >/dev/null 2>&1; then
-  command -v apk >/dev/null 2>&1 || die "Не найден APK для установки uhttpd."
-  apk update >/dev/null 2>&1 || die "Не удалось обновить список пакетов для установки uhttpd."
-  apk add uhttpd >/dev/null 2>&1 || die "Не удалось установить uhttpd для защищённой панели."
+  pkg_update || die "Не удалось обновить список пакетов для установки uhttpd."
+  pkg_add uhttpd || die "Не удалось установить uhttpd для защищённой панели."
 fi
 command -v ubus >/dev/null 2>&1 || die "Не найден ubus — проверка учётной записи OpenWrt невозможна."
 ubus list 2>/dev/null | grep -qx session || die "Не найден rpcd session API. Убедись, что rpcd запущен."
 if ! command -v px5g >/dev/null 2>&1; then
-  command -v apk >/dev/null 2>&1 || die "Не найден APK для установки генератора HTTPS-сертификата."
-  apk update >/dev/null 2>&1 || die "Не удалось обновить список пакетов для установки генератора HTTPS-сертификата."
-  apk add px5g-wolfssl >/dev/null 2>&1 || die "Не удалось установить px5g-wolfssl для HTTPS панели."
+  pkg_update || die "Не удалось обновить список пакетов для установки генератора HTTPS-сертификата."
+  pkg_add px5g-wolfssl || die "Не удалось установить px5g-wolfssl для HTTPS панели."
 fi
 if [ ! -e /lib/libustream-ssl.so ] && [ ! -e /usr/lib/libustream-ssl.so ]; then
-  apk update >/dev/null 2>&1 || die "Не удалось обновить список пакетов для TLS provider."
-  apk add libustream-wolfssl20201210 >/dev/null 2>&1 || die "Не удалось установить libustream-wolfssl20201210 для HTTPS панели."
+  pkg_update || die "Не удалось обновить список пакетов для TLS provider."
+  pkg_add libustream-wolfssl20201210 || die "Не удалось установить TLS provider для HTTPS панели."
 fi
 [ -e /lib/libustream-ssl.so ] || [ -e /usr/lib/libustream-ssl.so ] || die "В uhttpd не найден TLS provider (libustream-ssl). HTTPS-панель не может быть запущена."
 [ -r /proc/sys/kernel/random/uuid ] || die "Не доступен генератор UUID."
 command -v uci >/dev/null 2>&1 || die "Не найдена uci."
 command -v sha256sum >/dev/null 2>&1 || die "Не найдена sha256sum."
 if ! command -v jq >/dev/null 2>&1; then
-  command -v apk >/dev/null 2>&1 || die "Не найден APK для установки компактного jq."
-  apk update >/dev/null 2>&1 || die "Не удалось обновить список пакетов OpenWrt."
-  apk add jq >/dev/null 2>&1 || die "Не удалось установить компактный jq для объединения серверов подписок."
+  pkg_update || die "Не удалось обновить список пакетов OpenWrt."
+  pkg_add jq || die "Не удалось установить компактный jq для объединения серверов подписок."
 fi
-# Download the Sulfat-owned Core mirror as small raw Git files. This avoids
-# GitHub Release Asset redirects, which some OpenWrt fetch clients cannot follow.
-CORE_MIRROR_BRANCH="core-mirror-v6.2.1"
-CORE_MIRROR_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/$CORE_MIRROR_BRANCH/core"
-CORE_MIRROR_CDN="https://cdn.jsdelivr.net/gh/bigabius-source/openwrt@$CORE_MIRROR_BRANCH/core"
-say "Загружаю манифест зеркала Hiddify Core Sulfat…"
-mkdir -p "$STAGE_DIR/core" "$STAGE_DIR/www/cgi-bin"
-if ! wget -q -O "$STAGE_DIR/core/manifest" "$CORE_MIRROR_RAW/manifest" || [ ! -s "$STAGE_DIR/core/manifest" ]; then
-  rm -f "$STAGE_DIR/core/manifest"
-  wget -q -O "$STAGE_DIR/core/manifest" "$CORE_MIRROR_CDN/manifest" || true
-fi
-[ -s "$STAGE_DIR/core/manifest" ] || die "Не удалось получить манифест собственного зеркала Core. Старая установка Sulfat не затронута."
-CORE_PARTS="$(sed -n 's/^parts=//p' "$STAGE_DIR/core/manifest" | head -n 1)"
-CORE_MIRROR_SHA256="$(sed -n 's/^sha256=//p' "$STAGE_DIR/core/manifest" | head -n 1)"
-CORE_MIRROR_VERSION="$(sed -n 's/^version=//p' "$STAGE_DIR/core/manifest" | head -n 1)"
-case "$CORE_PARTS" in ''|*[!0-9]*) die "Некорректное число частей в манифесте Core. Старая установка Sulfat не затронута." ;; esac
-[ "$CORE_PARTS" -ge 1 ] && [ "$CORE_PARTS" -le 64 ] || die "Недопустимое число частей Core. Старая установка Sulfat не затронута."
-[ "$CORE_MIRROR_VERSION" = "$CORE_VERSION" ] || die "Версия в манифесте зеркала не совпадает с закреплённой версией. Старая установка Sulfat не затронута."
-[ "$CORE_MIRROR_SHA256" = "$CORE_SHA256" ] || die "SHA-256 в манифесте зеркала не совпадает с закреплённой версией. Старая установка Sulfat не затронута."
-: > "$STAGE_DIR/core.tar.gz"
-part_index=0
-while [ "$part_index" -lt "$CORE_PARTS" ]; do
-  part_name="$(printf 'part-%03d' "$part_index")"
-  part_path="$STAGE_DIR/core/$part_name"
-  if ! wget -q -O "$part_path" "$CORE_MIRROR_RAW/$part_name" || [ ! -s "$part_path" ]; then
-    rm -f "$part_path"
-    if ! wget -q -O "$part_path" "$CORE_MIRROR_CDN/$part_name" || [ ! -s "$part_path" ]; then
-      die "Не удалось скачать часть $part_name собственного зеркала Core. Старая установка Sulfat не затронута."
-    fi
-  fi
-  cat "$part_path" >> "$STAGE_DIR/core.tar.gz"
-  rm -f "$part_path"
-  part_index=$((part_index + 1))
-done
-CORE_ACTUAL_SHA256="$(sha256sum "$STAGE_DIR/core.tar.gz" | awk '{print $1}')"
-[ "$CORE_ACTUAL_SHA256" = "$CORE_SHA256" ] || die "SHA-256 Core не совпадает. Старая установка Sulfat не затронута."
-tar -tzf "$STAGE_DIR/core.tar.gz" >/dev/null 2>&1 || die "Архив Core повреждён. Старая установка Sulfat не затронута."
-tar -xzf "$STAGE_DIR/core.tar.gz" -C "$STAGE_DIR/core"
-CORE_BIN="$(find "$STAGE_DIR/core" -type f -name hiddify-core | head -n 1)"
-[ -n "$CORE_BIN" ] || die "В архиве Core не найден hiddify-core. Старая установка Sulfat не затронута."
-mv "$CORE_BIN" "$STAGE_DIR/hiddify-core"; chmod 0755 "$STAGE_DIR/hiddify-core"
-rm -rf "$STAGE_DIR/core" "$STAGE_DIR/core.tar.gz"
+# Stage the pinned Hiddify Core OpenWrt package matching the router's native package architecture.
+download_repo_file "core-fetch.sh" "$STAGE_DIR/core-fetch.sh" || die "Не удалось загрузить загрузчик Hiddify Core."
+sh -n "$STAGE_DIR/core-fetch.sh" || die "Синтаксическая ошибка загрузчика Hiddify Core."
+SULFAT_PLATFORM_LIB="$STAGE_DIR/platform.sh" sh "$STAGE_DIR/core-fetch.sh" "$STAGE_DIR" "${CORE_VERSION#v}" || die "Не удалось получить или безопасно распаковать пакет Hiddify Core для этой архитектуры. Старая установка Sulfat не затронута."
 say "Проверяю бинарник Core и синтаксис загруженных скриптов…"
 CORE_VERSION_OUTPUT="$("$STAGE_DIR/hiddify-core" version 2>&1)" || die "Загруженный Core не запускается. Старая установка Sulfat не затронута."
 printf '%s\n' "$CORE_VERSION_OUTPUT" | grep -Eq 'hiddify-core version v?6\.2\.1' || die "Версия бинарника Core не соответствует $CORE_VERSION. Старая установка Sulfat не затронута."
@@ -198,7 +171,7 @@ done
 for f in auth-lib.sh auth-guard.sh; do
   download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Текущая установка Sulfat не затронута; повтори запуск после восстановления доступа к GitHub."
 done
-for f in server-pool.sh router-runtime.sh log-cap.sh connection-watch.sh psiphon-failover.sh; do
+for f in platform.sh core-fetch.sh server-pool.sh router-runtime.sh log-cap.sh connection-watch.sh psiphon-failover.sh; do
   download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Текущая установка Sulfat не затронута."
 done
 say "Проверяю синтаксис всех загруженных shell-скриптов…"
