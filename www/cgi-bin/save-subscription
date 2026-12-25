@@ -46,7 +46,7 @@ case "$subscription" in
     fi
     ;;
   *)
-    printf '%s\\n' "$subscription" > "$TMP" || {
+    printf '%s\n' "$subscription" > "$TMP" || {
       rm -f "$TMP" "$PARSED"
       echo '{"error":"Не удалось подготовить ссылку для Hiddify Core."}'
       exit 0
