@@ -115,8 +115,6 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         StartConnectionMonitor(cancellationToken);
     }
 
-    }
-
     private void StartConnectionMonitor(CancellationToken cancellationToken)
     {
         _monitorCancellation?.Cancel();
