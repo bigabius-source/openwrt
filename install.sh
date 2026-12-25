@@ -393,8 +393,6 @@ start() {
         n=$((n+1)); sleep 15
       done
     fi
-    # Start the independent recovery supervisor; it waits for the persistent enable marker.
-    if [ -x /tmp/sulfat-router/router-supervisor.sh ]; then APP=/tmp/sulfat-router sh /tmp/sulfat-router/router-supervisor.sh start; fi
     # Transparent routing is restored only when its persistent enable marker exists.
     [ -s /etc/sulfat/router-mode.enabled ] && [ ! -s /etc/sulfat/router-mode.disabled ] || exit 0
     n=0
@@ -410,6 +408,7 @@ ACTION
       fi
       n=$((n+1)); sleep 12
     done
+    if [ -x /tmp/sulfat-router/router-supervisor.sh ]; then APP=/tmp/sulfat-router sh /tmp/sulfat-router/router-supervisor.sh start; fi
     echo "[$(date)] ERROR: transparent mode restore failed"
   ) >> /etc/sulfat/boot.log 2>&1 &
 }
