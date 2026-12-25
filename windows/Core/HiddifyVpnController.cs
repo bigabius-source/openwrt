@@ -23,6 +23,23 @@ public sealed class HiddifyVpnController : IAsyncDisposable
 {
     private static readonly TimeSpan RpcTimeout = TimeSpan.FromSeconds(15);
     private readonly HiddifyCoreHost _host;
+    private static readonly string DiagnosticPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Sulfat", "connection.log");
+
+    private static void Trace(string message)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(DiagnosticPath)!);
+            File.AppendAllText(DiagnosticPath,
+                $"[{DateTimeOffset.Now:O}] {message}{Environment.NewLine}");
+        }
+        catch { /* diagnostics must never break connection handling */ }
+    }
+
+    public static void TraceFailure(string operation, Exception exception) =>
+        Trace($"{operation} FAILURE: {exception}");
     private GrpcChannel? _serviceChannel;
     private HiddifyAdminBG.HiddifyAdminBGClient? _serviceClient;
     private Hcore.Core.CoreClient? _serviceCoreClient;
@@ -65,6 +82,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
     public async Task ConnectPsiphonAsync(CancellationToken cancellationToken = default)
     {
         if (IsConnected) return;
+        Trace($"Psiphon connect requested; region={_psiphonRegion}; adminServiceAvailable={_usingAdminService}; cleanupRequired={RequiresServiceCleanup}");
 
         // Hiddify Core 6.2.1 contains Psiphon as a native outbound. This is the same
         // standalone input used by Sulfat's OpenWrt build; no external Psiphon process.
@@ -92,7 +110,17 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         // This is sing-box JSON, not a subscription URI. Core.Parse is intentionally
         // for subscription/profile import; StartService's normal Hiddify builder reads
         // JSON outbounds and adds Sulfat's TUN, DNS and routing settings around them.
-        await ConnectConfigAsync(input, "Psiphon (резервный выход)", cancellationToken);
+        Trace("Psiphon config prepared (configuration content intentionally omitted from log).");
+        try
+        {
+            await ConnectConfigAsync(input, "Psiphon (резервный выход)", cancellationToken);
+            Trace("Psiphon ConnectConfigAsync completed; tunnel marked connected.");
+        }
+        catch (Exception ex)
+        {
+            TraceFailure("Psiphon ConnectConfigAsync", ex);
+            throw;
+        }
     }
 
     private async Task ConnectParsedAsync(
@@ -114,6 +142,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         if (string.IsNullOrWhiteSpace(configContent))
             throw new InvalidOperationException("Конфигурация подключения пуста.");
 
+        Trace($"ConnectConfigAsync begin; name={profileName}; configLength={configContent.Length}; adminServicePreviouslyAttached={_usingAdminService}");
         var settings = BuildSettingsJson(enableTun: true, _clashSecret);
         var foregroundSettings = BuildSettingsJson(enableTun: false, _clashSecret);
         var settingsResponse = await _host.Client.ChangeHiddifySettingsAsync(
@@ -121,6 +150,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
             deadline: DateTime.UtcNow.Add(RpcTimeout),
             cancellationToken: cancellationToken);
         EnsureCoreResponse(settingsResponse);
+        Trace("Foreground Core settings accepted.");
 
         var decision = await _host.Client.NeedAdminBgServiceAsync(
             new NeedAdminBgServiceRequest
@@ -132,6 +162,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
             deadline: DateTime.UtcNow.Add(RpcTimeout),
             cancellationToken: cancellationToken);
 
+        Trace($"NeedAdminBgService decision={(int)decision.Decision}");
         switch ((int)decision.Decision)
         {
             case 1: // service already installed and connected
@@ -154,6 +185,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         }
 
         IsConnected = true;
+        Trace($"Connection marked connected; adminService={_usingAdminService}; name={profileName}");
         StartConnectionMonitor(cancellationToken);
     }
 
@@ -277,7 +309,8 @@ public sealed class HiddifyVpnController : IAsyncDisposable
             {
                 await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken);
                 if (_serviceClient is null || _serviceHeaders is null) return;
-                var status = await _serviceClient.StatusAsync(
+                Trace($"Admin service authenticated channel established; port={servicePort}. Checking status.");
+        var status = await _serviceClient.StatusAsync(
                     new Empty(),
                     headers: _serviceHeaders,
                     deadline: DateTime.UtcNow.AddSeconds(5),
@@ -379,6 +412,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         while (await call.ResponseStream.MoveNext(cancellationToken))
         {
             var item = call.ResponseStream.Current;
+            Trace($"Admin service progress={(int)item.Progress}; port={item.ServicePort}; message={item.Message}");
             lastProgress = item.Progress;
             lastMessage = item.Message;
             if (item.ServicePort is > 0 and <= 65535)
@@ -444,6 +478,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
             headers: _serviceHeaders,
             deadline: DateTime.UtcNow.Add(RpcTimeout),
             cancellationToken: cancellationToken);
+        Trace($"Admin service initial status={status.Message}");
         if (!string.Equals(status.Message, "started", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Служба Hiddify ответила, но движок не запущен: " + status.Message);
 
@@ -452,6 +487,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         // new request contains a different profile (or Psiphon). Explicitly restart the
         // privileged Core with the exact config requested by this connection. This also
         // prevents a deleted subscription profile from surviving in the service process.
+        Trace($"Restarting admin service with requested config name={configName}, length={configContent.Length}. Config content omitted.");
         var restart = await _serviceClient.RestartAsync(
             new AdminBgStartRequest
             {
@@ -466,11 +502,13 @@ public sealed class HiddifyVpnController : IAsyncDisposable
             deadline: DateTime.UtcNow.AddMinutes(2),
             cancellationToken: cancellationToken);
 
+        Trace($"Admin service RestartAsync response: {restart.Message}");
         var restartedStatus = await _serviceClient.StatusAsync(
             new Empty(),
             headers: _serviceHeaders,
             deadline: DateTime.UtcNow.Add(RpcTimeout),
             cancellationToken: cancellationToken);
+        Trace($"Admin service status after restart={restartedStatus.Message}");
         if (!string.Equals(restartedStatus.Message, "started", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(
                 "Служба Hiddify не подтвердила запуск новой конфигурации: " +
@@ -538,6 +576,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         {
             // Do not discard the authenticated stop handle unless Stop succeeds.
             // If the service is temporarily unreachable, the user must be able to retry.
+            Trace("Disconnect: stopping admin service.");
             await _serviceClient.StopAsync(
                 new Empty(),
                 headers: _serviceHeaders,
@@ -562,6 +601,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         }
 
         IsConnected = false;
+        Trace("Disconnect completed; tunnel stopped.");
     }
 
     private static void EnsureCoreResponse(CoreInfoResponse response)
