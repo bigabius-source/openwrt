@@ -11,11 +11,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Test portable OpenWrt platform detection
+        run: sh tests/platform-smoke.sh
       - name: Verify vendored RU rule-set checksums
         run: (cd assets/rules && sha256sum -c SHA256SUMS)
       - name: Check shell scripts
         run: |
           sh -n install.sh
+          sh -n platform.sh
+          sh -n tests/platform-smoke.sh
           sh -n update-panel.sh
           sh -n luci-shortcut.sh
           sh -n router-runtime.sh
