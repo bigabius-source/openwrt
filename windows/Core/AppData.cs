@@ -7,6 +7,8 @@ public sealed class AppData
     public int SchemaVersion { get; set; } = 1;
     public List<SubscriptionSource> Subscriptions { get; set; } = [];
     public List<ServerProfile> Profiles { get; set; } = [];
+    // Connection URIs explicitly removed by the user; subscription refreshes must not resurrect them.
+    public List<string> ExcludedProfileUris { get; set; } = [];
     public string? SelectedProfileId { get; set; }
     public RoutingSettings Routing { get; set; } = new();
     public PsiphonSettings Psiphon { get; set; } = new();
