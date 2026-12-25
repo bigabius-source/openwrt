@@ -2,6 +2,17 @@
 
 A new, standalone Windows client. This project is implemented independently and does not reuse the source tree of the existing Hiddify Windows client.
 
+## Windows build and deployment
+
+The current target is **Windows x64 (win-x64)**. The application is published as a self-contained .NET 8 desktop application folder:
+- .NET 8 runtime files are included, so the target PC does not need a separately installed .NET Runtime;
+- Sulfat.exe and its required DLL/native runtime files are kept together in the application folder;
+- native libraries are not bundled for extraction from a single-file executable, so the app does not unpack its runtime into %TEMP%;
+- application data is stored separately in %LOCALAPPDATA%\Sulfat\data.json;
+- the GitHub Actions artifact contains the published application folder; it is not an installer or a portable ZIP package.
+
+Keep the published files together when moving or installing the application. Do not copy only Sulfat.exe.
+
 ## Current stage
 
 The desktop shell includes a local subscription source manager:
@@ -15,9 +26,9 @@ The desktop shell includes a local subscription source manager:
 - generate a sing-box outbound object for supported VLESS, VMess, Trojan, Shadowsocks, Hysteria2 and TUIC profiles;
 - validate a selected profile from the server manager without launching the core or changing system networking;
 - use a custom Sulfat application icon in Explorer, the taskbar and the window;
-- create a `Sulfat.lnk` desktop shortcut automatically on first launch (without overwriting an existing shortcut);
+- create a Sulfat.lnk desktop shortcut automatically on first launch (without overwriting an existing shortcut);
 - retain previously imported profiles when a source update fails;
-- persist sources and imported profile records in `%LOCALAPPDATA%\\Sulfat\\data.json`.
+- persist sources and imported profile records in %LOCALAPPDATA%\Sulfat\data.json.
 
 A refresh of all sources reports per-source errors. Changes are saved atomically; if saving fails, the in-memory profile list and source metadata are rolled back.
 
@@ -32,12 +43,10 @@ This is not yet a functional VPN client. In particular:
 
 ## Build
 
-Requires the .NET 8 SDK on Windows:
+Requires the .NET 8 SDK on the build machine. The target Windows PC does not need the .NET Runtime.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\\Assets\\Prepare-Icon.ps1
-dotnet restore .\\Sulfat.Windows.csproj
-dotnet publish .\\Sulfat.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\\publish
-```
+powershell -ExecutionPolicy Bypass -File .\Assets\Prepare-Icon.ps1
+dotnet restore .\Sulfat.Windows.csproj
+dotnet publish .\Sulfat.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o .\publish
 
-Output: `publish/Sulfat.exe`.
+Output: the complete publish directory. Run publish\Sulfat.exe and keep all files in that directory together.
