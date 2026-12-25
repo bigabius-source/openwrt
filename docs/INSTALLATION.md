@@ -2,17 +2,17 @@
 
 ## Requirements
 
-- OpenWrt 25.12 or newer.
-- x86_64 architecture.
+- OpenWrt 23.05 or newer (experimental; check the release's support status).
+- A native OpenWrt package architecture for which Hiddify Core v6.2.1 publishes an `.apk` or `.ipk` asset. Only x86_64 has been tested on Sulfat hardware.
 - Root SSH access.
-- Working access to at least one Sulfat-controlled download route: the pinned Core release mirror and the Sulfat repository's raw GitHub/jsDelivr copies. Network filters, DNS, TLS inspection and provider routing can affect these routes differently.
+- Working access to Sulfat repository sources (raw GitHub or jsDelivr). On non-x86_64 architectures, the installer also needs access to the pinned Hiddify Core v6.2.1 release metadata and the matching package asset. Network filters, DNS, TLS inspection and provider routing can affect these routes differently.
 - `uhttpd` with TLS support for the public panel listener. The installer may install `uhttpd`, `libustream-wolfssl20201210` and `px5g-wolfssl` if missing. BusyBox `httpd` may still be used for the private loopback subscription relay.
 
 The installer may install the small `jq` package if it is missing. It does not build or flash router firmware.
 
 ## Install
 
-Run the one-line command from the [README](../README.md) as root. Before stopping or replacing an existing runtime, the installer downloads required files into a separate staging directory. It downloads the pinned Hiddify Core v6.2.1 archive in 8 MiB parts from the Sulfat-owned `core-mirror-v6.2.1` branch through raw GitHub, with jsDelivr as a fallback. The installer validates the manifest version and pinned SHA-256, checks the tar archive, then checks the Core version and required CLI commands. Panel files and RU geosite/geoip rule sets are fetched from this Sulfat repository; repository-file mirrors use raw GitHub and jsDelivr. If staging or validation fails, the previous runtime is left in place.
+Run the one-line command from the [README](../README.md) as root. Before stopping or replacing an existing runtime, the installer stages the required files separately. On x86_64 it downloads the pinned Hiddify Core v6.2.1 archive in parts from the Sulfat-owned `core-mirror-v6.2.1` branch and validates its pinned SHA-256. On other architectures it selects the exact `.apk` or `.ipk` package using the router's native package architecture, fetches the pinned v6.2.1 release metadata, verifies the asset's published SHA-256 digest and extracts the binary into `/tmp` without installing the Core package onto flash. It then checks the Core version and required CLI commands. Panel files and RU geosite/geoip rule sets are fetched from this Sulfat repository; repository-file mirrors use raw GitHub and jsDelivr. If staging or validation fails, the previous runtime is left in place.
 
 The installer reads the current LAN IPv4 address from UCI and starts the Sulfat panel on `https://<router-LAN-address>:8088`. It creates a self-signed certificate under `/etc/sulfat/subscriptions/` and protects the login session with an `HttpOnly`, `Secure`, `SameSite=Strict` cookie. The login uses the OpenWrt `rpcd` session API and accepts only `root`; Sulfat does not store the router password. The browser will show a trust warning for the self-signed certificate until you accept or install it as trusted. The installer does not rewrite the router’s existing LuCI/uhttpd configuration or UCI network/firewall configuration. However, if a saved transparent-mode marker exists—or a saved subscription causes the default transparent mode to be enabled—the installer invokes Sulfat's router-mode handler to restore runtime routing rules. This can change active packet routing even though the persistent UCI configuration is not rewritten.
 
