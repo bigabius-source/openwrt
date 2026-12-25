@@ -26,7 +26,7 @@ public sealed class HiddifyCoreHost : IAsyncDisposable
     private SocketsHttpHandler? _httpHandler;
     private bool _initialized;
 
-    public CoreClient Client { get; private set; } = null!;
+    public Hcore.Core.CoreClient Client { get; private set; } = null!;
     public int Port { get; private set; }
 
     [DllImport("hiddify-core.dll", EntryPoint = "setup", CallingConvention = CallingConvention.Cdecl)]
@@ -117,7 +117,7 @@ public sealed class HiddifyCoreHost : IAsyncDisposable
             $"https://127.0.0.1:{Port}",
             new GrpcChannelOptions { HttpHandler = _httpHandler });
 
-        Client = new CoreClient(_channel);
+        Client = new Hcore.Core.CoreClient(_channel);
         var version = await Client.GetCoreVersionAsync(
             new Empty(),
             deadline: DateTime.UtcNow.Add(RpcTimeout),
