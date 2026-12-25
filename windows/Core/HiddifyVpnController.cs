@@ -33,6 +33,15 @@ public sealed class HiddifyVpnController : IAsyncDisposable
     private Task? _outboundsTask;
     private Task? _systemInfoTask;
     private readonly string _clashSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+    private string _psiphonRegion = "AUTO";
+
+    public void SetPsiphonRegion(string? region)
+    {
+        var normalized = string.IsNullOrWhiteSpace(region) ? "AUTO" : region.Trim().ToUpperInvariant();
+        if (normalized != "AUTO" && (normalized.Length != 2 || normalized.Any(ch => ch < 'A' || ch > 'Z')))
+            throw new ArgumentException("Регион Psiphon должен быть AUTO или двухбуквенным кодом страны.", nameof(region));
+        _psiphonRegion = normalized;
+    }
 
     public event Action<string>? ConnectionLost;
     public event Action<string, int, long, long>? OutboundInfoUpdated;
@@ -59,7 +68,19 @@ public sealed class HiddifyVpnController : IAsyncDisposable
 
         // Hiddify Core 6.2.1 contains Psiphon as a native outbound. This is the same
         // standalone input used by Sulfat's OpenWrt build; no external Psiphon process.
-        const string input = """{"outbounds":[{"type":"psiphon","tag":"Psiphon"}],"endpoints":[]}""";
+        var outbound = new Dictionary<string, object>
+        {
+            ["type"] = "psiphon",
+            ["tag"] = "Psiphon"
+        };
+        var region = _psiphonRegion;
+        if (!string.IsNullOrWhiteSpace(region) && !region.Equals("AUTO", StringComparison.OrdinalIgnoreCase))
+            outbound["egress_region"] = region.ToUpperInvariant();
+        var input = JsonSerializer.Serialize(new
+        {
+            outbounds = new[] { outbound },
+            endpoints = Array.Empty<object>()
+        });
         var parsed = await _host.ParseAsync(input, cancellationToken);
         await ConnectParsedAsync(parsed, "Psiphon (резервный выход)", cancellationToken);
     }
