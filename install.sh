@@ -1,12 +1,11 @@
 #!/bin/sh
-# Sulfat Router bootstrap — OpenWrt 25.12+ x86_64, runtime-only in /tmp.
+# Sulfat Router bootstrap — OpenWrt 23.05+, runtime-only in /tmp.
 set -eu
 umask 077
 trap '' HUP
 APP_DIR="/tmp/sulfat-router"
 PERSIST_DIR="/etc/sulfat/subscriptions"
 CORE_VERSION="v6.2.1"
-CORE_SHA256="81252178a934671db5be1dfd47545f644621ce25904921db2dd1b3de9f7e1c0d"
 REPO_BRANCH="${SULFAT_REPO_BRANCH:-main}"
 case "$REPO_BRANCH" in ""|*[!A-Za-z0-9._/-]*) echo "Некорректное имя ветки репозитория." >&2; exit 1 ;; esac
 REPO_RAW="https://raw.githubusercontent.com/bigabius-source/openwrt/$REPO_BRANCH"
