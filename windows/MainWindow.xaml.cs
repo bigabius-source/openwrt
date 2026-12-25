@@ -53,6 +53,7 @@ public partial class MainWindow : Window
                         ? "Отключить" : "Подключить";
                     ConnectButton.IsEnabled = _coreReady &&
                         (App.Services.Data.Profiles.Any(x => x.Id == App.Services.Data.SelectedProfileId) ||
+                         (App.Services.Data.Profiles.Count == 0 && App.Services.Data.Psiphon.AutomaticFallbackEnabled) ||
                          App.Services.VpnController?.RequiresServiceCleanup == true);
                     CoreComponentStatus.Text = "VPN остановлен";
                     CoreComponentStatus.Foreground = Brushes.IndianRed;
@@ -99,12 +100,17 @@ public partial class MainWindow : Window
             x => x.Id == App.Services.Data.SelectedProfileId);
         if (selected is null)
         {
-            ActiveProfileName.Text = "Профиль не выбран";
-            ActiveProfileDescription.Text = "После импорта выберите сервер в разделе «Серверы».";
+            ActiveProfileName.Text = App.Services.Data.Profiles.Count == 0 && App.Services.Data.Psiphon.AutomaticFallbackEnabled
+                ? "Psiphon — резервный выход"
+                : "Профиль не выбран";
+            ActiveProfileDescription.Text = App.Services.Data.Profiles.Count == 0 && App.Services.Data.Psiphon.AutomaticFallbackEnabled
+                ? "Подписок пока нет. При подключении будет использован встроенный Psiphon из Hiddify Core 6.2.1 (TCP)."
+                : "После импорта выберите сервер в разделе «Серверы».";
             ActiveServerText.Text = "—";
             ConnectButton.IsEnabled = _coreReady &&
                 (App.Services.VpnController?.IsConnected == true ||
-                 App.Services.VpnController?.RequiresServiceCleanup == true);
+                 App.Services.VpnController?.RequiresServiceCleanup == true ||
+                 (App.Services.Data.Profiles.Count == 0 && App.Services.Data.Psiphon.AutomaticFallbackEnabled));
             return;
         }
 
@@ -173,6 +179,7 @@ public partial class MainWindow : Window
         {
             ConnectButton.IsEnabled = _coreReady &&
                 (App.Services.Data.Profiles.Any(x => x.Id == App.Services.Data.SelectedProfileId) ||
+                 (App.Services.Data.Profiles.Count == 0 && App.Services.Data.Psiphon.AutomaticFallbackEnabled) ||
                  App.Services.VpnController?.IsConnected == true ||
                  App.Services.VpnController?.RequiresServiceCleanup == true);
         }
