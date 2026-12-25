@@ -309,8 +309,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
             {
                 await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken);
                 if (_serviceClient is null || _serviceHeaders is null) return;
-                Trace($"Admin service authenticated channel established; port={servicePort}. Checking status.");
-        var status = await _serviceClient.StatusAsync(
+                var status = await _serviceClient.StatusAsync(
                     new Empty(),
                     headers: _serviceHeaders,
                     deadline: DateTime.UtcNow.AddSeconds(5),
@@ -467,6 +466,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
             new GrpcChannelOptions { HttpHandler = handler });
         _serviceHeaders = new Metadata { { "x-hiddify-secret", secret } };
         _serviceClient = new HiddifyAdminBG.HiddifyAdminBGClient(_serviceChannel);
+        Trace($"Admin service authenticated channel established; port={servicePort}. Checking status.");
         _serviceCoreClient = new Hcore.Core.CoreClient(_serviceChannel);
 
         // Keep the stop handle as soon as the authenticated channel exists. If the
