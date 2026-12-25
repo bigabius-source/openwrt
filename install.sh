@@ -28,7 +28,9 @@ cleanup_stage() {
   result="$1"
   if [ "$REPLACEMENT_ACTIVE" = 1 ] && [ "$result" -ne 0 ]; then
     say "Новая установка не прошла запуск; возвращаю предыдущие файлы Sulfat…"
-    stop_managed "$APP_DIR/router-watchdog.pid" "$APP_DIR/router-runtime.sh"
+    stop_managed "$APP_DIR/router-supervisor.pid" "$APP_DIR/router-supervisor.sh"
+    stop_managed "$APP_DIR/router-supervisor.pid" "$APP_DIR/router-supervisor.sh"
+  stop_managed "$APP_DIR/router-watchdog.pid" "$APP_DIR/router-runtime.sh"
     stop_managed "$APP_DIR/connection-watch.pid" "$APP_DIR/connection-watch.sh"
     stop_managed "$APP_DIR/psiphon-failover.pid" "$APP_DIR/psiphon-failover.sh"
     stop_managed "$APP_DIR/core.pid" "$APP_DIR/hiddify-core"
@@ -448,6 +450,7 @@ ACTION
   [ "$restore_attempt" -le 3 ] || say "Не удалось восстановить прозрачный режим; подробности в /tmp/sulfat-router/router-mode.log"
 fi
 say "Сетевые настройки устройства не изменялись."
+if [ -x "$APP_DIR/router-supervisor.sh" ] && [ -s /etc/sulfat/router-mode.enabled ] && [ ! -s /etc/sulfat/router-mode.disabled ]; then APP="$APP_DIR" sh "$APP_DIR/router-supervisor.sh" start >> "$APP_DIR/router-supervisor.log" 2>&1 || true; fi
 say "Прозрачный режим закреплён как основной. Кнопка переключает его без повторной ручной настройки."
 if [ -d "$BACKUP_DIR" ]; then rm -rf "$BACKUP_DIR"; fi
 REPLACEMENT_ACTIVE=0
