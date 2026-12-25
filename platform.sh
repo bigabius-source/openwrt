@@ -1,7 +1,5 @@
 #!/bin/sh
 # Sulfat platform adapter. POSIX shell; no Bash, Python, GNU-only utilities or persistent writes.
-SULFAT_PLATFORM_LIB_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd)
-
 sulfat_platform_detect() {
   SULFAT_OS=openwrt
   SULFAT_RELEASE=unknown
