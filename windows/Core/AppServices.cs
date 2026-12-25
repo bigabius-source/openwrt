@@ -41,17 +41,34 @@ public sealed class AppServices : IAsyncDisposable
         if (_vpnController is null)
             throw new InvalidOperationException("Hiddify Core ещё не готов.");
 
+        // A stale selected ID must never resurrect a profile that was deleted.
+        // When the profile pool is empty, discard the selection and explicitly stop
+        // any previous tunnel before starting the independent Psiphon configuration.
         var profile = Data.Profiles.FirstOrDefault(x => x.Id == Data.SelectedProfileId);
-        if (profile is null)
+        if (Data.Profiles.Count == 0)
         {
-            if (Data.Profiles.Count == 0 && Data.Psiphon.AutomaticFallbackEnabled)
+            if (!string.IsNullOrWhiteSpace(Data.SelectedProfileId))
             {
-                _vpnController.SetPsiphonRegion(Data.Psiphon.EgressRegion);
-                await _vpnController.ConnectPsiphonAsync(cancellationToken);
-                return;
+                Data.SelectedProfileId = null;
+                Save();
             }
-            throw new InvalidOperationException("Сначала выберите сервер в разделе «Серверы».");
+
+            if (!Data.Psiphon.AutomaticFallbackEnabled)
+                throw new InvalidOperationException("Список серверов пуст, а автоматический Psiphon отключён.");
+
+            if (_vpnController.IsConnected || _vpnController.RequiresServiceCleanup)
+                await _vpnController.DisconnectAsync(cancellationToken);
+
+            _vpnController.SetPsiphonRegion(Data.Psiphon.EgressRegion);
+            await _vpnController.ConnectPsiphonAsync(cancellationToken);
+            return;
         }
+
+        if (profile is null)
+            throw new InvalidOperationException("Сначала выберите сервер в разделе «Серверы».");
+
+        await _vpnController.ConnectAsync(profile.ConnectionUri, profile.Name, cancellationToken);
+        return;
 
         await _vpnController.ConnectAsync(profile.ConnectionUri, profile.Name, cancellationToken);
     }
