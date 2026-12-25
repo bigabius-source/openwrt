@@ -21,19 +21,27 @@ LOCK="$APP/subscription-refresh-$id.lock"
 if ! mkdir "$LOCK" 2>/dev/null; then echo '{"error":"Эта подписка уже обновляется. Подожди завершения."}'; exit 0; fi
 trap 'rm -rf "$LOCK"; rm -f "$tmp" "$parsed"' EXIT HUP INT TERM
 url="$(cat "$dir/source.txt")"
-case "$url" in http://*|https://*) ;; *) echo '{"error":"Сохранённая ссылка имеет неверный формат."}'; exit 0;; esac
-download_url="${url%%#*}"
-tmp="$APP/subscription-refresh-$id.$$"
-parsed="$APP/subscription-refresh-$id.$$.json"
-USER_AGENT='HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box'
-if ! wget -q -T 60 -O "$tmp" --header="User-Agent: $USER_AGENT" "$download_url"; then
- rest="${download_url#*://}"; authority="${rest%%/*}"; host="${authority%%:*}"
- case "$host" in ''|*[!0-9.]*) echo '{"error":"Не удалось загрузить подписку. Старые данные сохранены."}'; exit 0;; esac
- dots="$(printf '%s' "$host" | tr -cd '.' | wc -c | tr -d ' ')"
- if [ "$dots" != 3 ] || ! wget --no-check-certificate -q -T 60 -O "$tmp" --header="User-Agent: $USER_AGENT" "$download_url"; then
-  echo '{"error":"Не удалось загрузить подписку. Старые данные сохранены."}'; exit 0
- fi
-fi
+tmp="$APP/subscription-refresh-$id.$"
+parsed="$APP/subscription-refresh-$id.$.json"
+case "$url" in
+ http://*|https://*)
+  download_url="${url%%#*}"
+  USER_AGENT='HiddifyNext/4.0.0(linux) like ClashMeta v2ray sing-box'
+  if ! wget -q -T 60 -O "$tmp" --header="User-Agent: $USER_AGENT" "$download_url"; then
+   rest="${download_url#*://}"; authority="${rest%%/*}"; host="${authority%%:*}"
+   case "$host" in ''|*[!0-9.]*) echo '{"error":"Не удалось загрузить подписку. Старые данные сохранены."}'; exit 0;; esac
+   dots="$(printf '%s' "$host" | tr -cd '.' | wc -c | tr -d ' ')"
+   if [ "$dots" != 3 ] || ! wget --no-check-certificate -q -T 60 -O "$tmp" --header="User-Agent: $USER_AGENT" "$download_url"; then
+    echo '{"error":"Не удалось загрузить подписку. Старые данные сохранены."}'; exit 0
+   fi
+  fi
+  ;;
+ hiddify://*|vless://*|vmess://*|trojan://*|ss://*|tuic://*|hy2://*|hysteria2://*)
+  printf '%s\\n' "$url" > "$tmp" || { echo '{"error":"Не удалось подготовить ссылку для Hiddify Core. Старые данные сохранены."}'; exit 0; }
+  ;;
+ *)
+  echo '{"error":"Сохранённая ссылка имеет неподдерживаемый формат. Старые данные сохранены."}'; exit 0;;
+esac
 [ -s "$tmp" ] || { echo '{"error":"Сервер вернул пустой ответ. Старые данные сохранены."}'; exit 0; }
 if ! "$APP/hiddify-core" parse "$tmp" -o "$parsed" >/dev/null 2>&1 ||
    ! jq -e 'type=="object" and ((.outbounds|type)=="array" or (.endpoints|type)=="array")' "$parsed" >/dev/null 2>&1; then
