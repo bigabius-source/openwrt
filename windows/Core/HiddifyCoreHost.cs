@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Security;
 using System.Net.Http;
+using System.IO;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
