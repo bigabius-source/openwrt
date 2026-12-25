@@ -81,8 +81,10 @@ public sealed class HiddifyVpnController : IAsyncDisposable
             outbounds = new[] { outbound },
             endpoints = Array.Empty<object>()
         });
-        var parsed = await _host.ParseAsync(input, cancellationToken);
-        await ConnectParsedAsync(parsed, "Psiphon (резервный выход)", cancellationToken);
+        // This is sing-box JSON, not a subscription URI. Core.Parse is intentionally
+        // for subscription/profile import; StartService's normal Hiddify builder reads
+        // JSON outbounds and adds Sulfat's TUN, DNS and routing settings around them.
+        await ConnectConfigAsync(input, "Psiphon (резервный выход)", cancellationToken);
     }
 
     private async Task ConnectParsedAsync(
@@ -92,6 +94,17 @@ public sealed class HiddifyVpnController : IAsyncDisposable
     {
         if ((int)parsed.ResponseCode != 0 || string.IsNullOrWhiteSpace(parsed.Content))
             throw new InvalidOperationException("Hiddify Core не смог разобрать профиль: " + parsed.Message);
+
+        await ConnectConfigAsync(parsed.Content, profileName, cancellationToken);
+    }
+
+    private async Task ConnectConfigAsync(
+        string configContent,
+        string profileName,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(configContent))
+            throw new InvalidOperationException("Конфигурация подключения пуста.");
 
         var settings = BuildSettingsJson(enableTun: true, _clashSecret);
         var foregroundSettings = BuildSettingsJson(enableTun: false, _clashSecret);
@@ -115,7 +128,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         {
             case 1: // service already installed and connected
             case 2: // needs elevation / install
-                await EnsureAdminServiceAsync(parsed.Content, profileName, settings, cancellationToken);
+                await EnsureAdminServiceAsync(configContent, profileName, settings, cancellationToken);
                 break;
             case 0: // already elevated; the foreground Core can own TUN
                 var elevatedSettings = await _host.Client.ChangeHiddifySettingsAsync(
@@ -123,7 +136,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
                     deadline: DateTime.UtcNow.Add(RpcTimeout),
                     cancellationToken: cancellationToken);
                 EnsureCoreResponse(elevatedSettings);
-                await StartForegroundAsync(parsed.Content, profileName, cancellationToken);
+                await StartForegroundAsync(configContent, profileName, cancellationToken);
                 break;
             case 3:
                 throw new InvalidOperationException(
