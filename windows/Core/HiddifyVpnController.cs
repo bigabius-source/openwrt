@@ -26,6 +26,10 @@ public sealed class HiddifyVpnController : IAsyncDisposable
     private HiddifyAdminBG.HiddifyAdminBGClient? _serviceClient;
     private Metadata? _serviceHeaders;
     private bool _usingAdminService;
+    private CancellationTokenSource? _monitorCancellation;
+    private Task? _monitorTask;
+
+    public event Action<string>? ConnectionLost;
 
     public HiddifyVpnController(HiddifyCoreHost host) => _host = host;
 
@@ -76,6 +80,94 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         }
 
         IsConnected = true;
+        StartConnectionMonitor(cancellationToken);
+    }
+
+    private void StartConnectionMonitor(CancellationToken cancellationToken)
+    {
+        _monitorCancellation?.Cancel();
+        _monitorCancellation?.Dispose();
+        _monitorCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _monitorTask = _usingAdminService
+            ? MonitorAdminServiceAsync(_monitorCancellation.Token)
+            : MonitorForegroundCoreAsync(_monitorCancellation.Token);
+    }
+
+    private async Task MonitorAdminServiceAsync(CancellationToken cancellationToken)
+    {
+        var missed = 0;
+        while (!cancellationToken.IsCancellationRequested && IsConnected)
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken);
+                if (_serviceClient is null || _serviceHeaders is null) return;
+                var status = await _serviceClient.StatusAsync(
+                    new Empty(),
+                    headers: _serviceHeaders,
+                    deadline: DateTime.UtcNow.AddSeconds(5),
+                    cancellationToken: cancellationToken);
+                missed = 0;
+                if (string.Equals(status.Message, "stopped", StringComparison.OrdinalIgnoreCase))
+                {
+                    ReportConnectionLost("Служба Hiddify остановила VPN.");
+                    return;
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch
+            {
+                missed++;
+                if (missed >= 3)
+                {
+                    ReportConnectionLost("Служба Hiddify перестала отвечать. VPN-состояние больше не подтверждается.");
+                    return;
+                }
+            }
+        }
+    }
+
+    private async Task MonitorForegroundCoreAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var call = _host.Client.CoreInfoListener(new Empty(), cancellationToken: cancellationToken);
+            while (await call.ResponseStream.MoveNext(cancellationToken))
+            {
+                var state = (int)call.ResponseStream.Current.CoreState;
+                if (state is 0 or 3)
+                {
+                    ReportConnectionLost("Hiddify Core остановил VPN.");
+                    return;
+                }
+            }
+
+            if (!cancellationToken.IsCancellationRequested)
+                ReportConnectionLost("Поток состояния Hiddify Core завершился.");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            if (!cancellationToken.IsCancellationRequested)
+                ReportConnectionLost("Потеряна связь с Hiddify Core: " + ex.Message);
+        }
+    }
+
+    private void ReportConnectionLost(string message)
+    {
+        if (!IsConnected) return;
+        IsConnected = false;
+        ConnectionLost?.Invoke(message);
+        _serviceChannel?.Dispose();
+        _serviceChannel = null;
+        _serviceClient = null;
+        _serviceHeaders = null;
+        _usingAdminService = false;
     }
 
     private async Task EnsureAdminServiceAsync(
@@ -210,6 +302,13 @@ public sealed class HiddifyVpnController : IAsyncDisposable
 
     public async Task DisconnectAsync(CancellationToken cancellationToken = default)
     {
+        _monitorCancellation?.Cancel();
+        if (_monitorTask is not null)
+        {
+            try { await _monitorTask; } catch { }
+            _monitorTask = null;
+        }
+
         if (_usingAdminService && _serviceClient is not null && _serviceHeaders is not null)
         {
             try
@@ -323,6 +422,9 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         {
             // App shutdown must remain possible if the service has already disappeared.
         }
+        _monitorCancellation?.Cancel();
+        _monitorCancellation?.Dispose();
+        _monitorCancellation = null;
         _serviceChannel?.Dispose();
     }
 }
