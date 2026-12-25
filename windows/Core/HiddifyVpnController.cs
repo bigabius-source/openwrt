@@ -372,7 +372,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
             new GrpcChannelOptions { HttpHandler = handler });
         _serviceHeaders = new Metadata { { "x-hiddify-secret", secret } };
         _serviceClient = new HiddifyAdminBG.HiddifyAdminBGClient(_serviceChannel);
-        _serviceCoreClient = new Hcore.Core.CoreClient(_serviceChannel, callInvoker: null);
+        _serviceCoreClient = new Hcore.Core.CoreClient(_serviceChannel);
 
         // Keep the stop handle as soon as the authenticated channel exists. If the
         // status probe fails, the UI must still be able to clean up the started service.
