@@ -26,9 +26,24 @@ public sealed class SubscriptionImporter
         using var request = new HttpRequestMessage(HttpMethod.Get, source.Url);
         request.Headers.UserAgent.ParseAdd("Sulfat-Windows/0.1");
 
-        using var response = await Http.SendAsync(
-            request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        HttpResponseMessage response;
+        try
+        {
+            response = await Http.SendAsync(
+                request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        }
+        catch (HttpRequestException ex) when (ex.InnerException is not null)
+        {
+            throw new HttpRequestException(
+                "Не удалось установить защищённое HTTPS-соединение с сервером подписки. " +
+                "Проверьте дату и время Windows, доверие к сертификату сайта и доступность адреса. " +
+                "Подробности: " + DescribeExceptionChain(ex),
+                ex,
+                ex.StatusCode);
+        }
+
+        using (response)
+            response.EnsureSuccessStatusCode();
 
         if (response.Content.Headers.ContentLength is > MaxResponseBytes)
             throw new InvalidDataException("Ответ подписки превышает допустимый размер 5 МБ.");
@@ -57,6 +72,18 @@ public sealed class SubscriptionImporter
         source.LastUpdatedAt = DateTimeOffset.Now;
 
         return new SubscriptionRefreshResult(parsed.Count, decoded.Length);
+    }
+
+    private static string DescribeExceptionChain(Exception exception)
+    {
+        var parts = new List<string>();
+        for (var current = exception; current is not null; current = current.InnerException!)
+        {
+            if (!string.IsNullOrWhiteSpace(current.Message))
+                parts.Add(current.GetType().Name + ": " + current.Message);
+            if (current.InnerException is null) break;
+        }
+        return string.Join(" → ", parts);
     }
 
     private static string DecodeSubscription(string value)
