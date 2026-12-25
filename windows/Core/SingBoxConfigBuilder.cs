@@ -88,6 +88,86 @@ public sealed class SingBoxConfigBuilder
     public string BuildOutboundJson(ServerProfile profile) =>
         BuildOutbound(profile).ToJsonString(new JsonSerializerOptions { WriteIndented = true });
 
+
+    /// <summary>
+    /// Builds a complete sing-box client configuration for a Windows TUN session.
+    /// The caller must validate it with the bundled Core before starting a tunnel.
+    /// </summary>
+    public JsonObject BuildConfig(ServerProfile profile, RoutingSettings? routing = null)
+    {
+        routing ??= new RoutingSettings();
+        var proxy = BuildOutbound(profile);
+        proxy["tag"] = "proxy";
+
+        if (routing.Mode == RoutingMode.RuleBased)
+            throw new NotSupportedException("Режим «По правилам» пока не реализован. Выберите «Весь трафик» или «Без VPN».");
+
+        var outbounds = new JsonArray
+        {
+            proxy,
+            new JsonObject { ["type"] = "direct", ["tag"] = "direct" },
+            new JsonObject { ["type"] = "block", ["tag"] = "block" }
+        };
+
+        var routeRules = new JsonArray
+        {
+            new JsonObject
+            {
+                ["protocol"] = "dns",
+                ["action"] = "hijack-dns"
+            }
+        };
+
+        if (routing.BypassPrivateNetworks)
+        {
+            routeRules.Add(new JsonObject
+            {
+                ["ip_is_private"] = true,
+                ["outbound"] = "direct"
+            });
+        }
+
+        return new JsonObject
+        {
+            ["log"] = new JsonObject { ["level"] = "info", ["timestamp"] = true },
+            ["dns"] = new JsonObject
+            {
+                ["servers"] = new JsonArray
+                {
+                    new JsonObject { ["type"] = "local", ["tag"] = "local" }
+                },
+                ["final"] = "local",
+                ["strategy"] = "prefer_ipv4"
+            },
+            ["inbounds"] = new JsonArray
+            {
+                new JsonObject
+                {
+                    ["type"] = "tun",
+                    ["tag"] = "tun-in",
+                    ["interface_name"] = "Sulfat",
+                    ["address"] = new JsonArray("172.19.0.1/30", "fdfe:dcba:9876::1/126"),
+                    ["mtu"] = 9000,
+                    ["auto_route"] = true,
+                    ["strict_route"] = true,
+                    ["stack"] = "mixed"
+                }
+            },
+            ["outbounds"] = outbounds,
+            ["route"] = new JsonObject
+            {
+                ["rules"] = routeRules,
+                ["final"] = routing.Mode == RoutingMode.Direct ? "direct" : "proxy",
+                ["auto_detect_interface"] = true,
+                ["default_domain_resolver"] = "local"
+            }
+        };
+    }
+
+    public string BuildConfigJson(ServerProfile profile, RoutingSettings? routing = null) =>
+        BuildConfig(profile, routing).ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+
+
     private static JsonObject BuildVmess(ServerProfile profile)
     {
         var payload = profile.ConnectionUri["vmess://".Length..].Trim();
