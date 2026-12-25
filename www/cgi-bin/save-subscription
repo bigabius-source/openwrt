@@ -1,6 +1,30 @@
 #!/bin/sh
 if [ -n "${REQUEST_METHOD:-}" ]; then case "${REMOTE_ADDR:-}" in 127.0.0.1|::1) ;; *) . /tmp/sulfat-router/auth-guard.sh;; esac; fi
 APP="${APP:-/tmp/sulfat-router}"
+friendly_name() {
+ uri="$1"
+ scheme="${uri%%://*}"
+ case "$scheme" in
+  vless) protocol="VLESS" ;;
+  vmess) protocol="VMess" ;;
+  trojan) protocol="Trojan" ;;
+  ss) protocol="Shadowsocks" ;;
+  tuic) protocol="TUIC" ;;
+  hy2|hysteria2) protocol="Hysteria 2" ;;
+  hiddify) protocol="Hiddify" ;;
+  https) protocol="HTTPS" ;;
+  http) protocol="HTTP" ;;
+  *) protocol="Подписка" ;;
+ esac
+ case "$uri" in
+  *\#*) label="${uri#*#}"; if [ -n "$label" ]; then printf '%s' "$label"; return; fi ;;
+ esac
+ rest="${uri#*://}"
+ authority="${rest%%[/?#]*}"
+ authority="${authority##*@}"
+ [ -n "$authority" ] || authority="сервер"
+ printf '%s · %s' "$protocol" "$authority"
+}
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 [ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется POST-запрос."}'; exit 0; }
 len="${CONTENT_LENGTH:-0}"
@@ -138,6 +162,5 @@ if [ -z "$ACTIVE" ] || [ ! -s "$PERSIST_DIR/catalog/$ACTIVE/source.txt" ]; then
   cp "$CATALOG/source.txt" "$PERSIST_DIR/subscription.txt"
 fi
 for stored in "$PERSIST_DIR"/*; do [ ! -f "$stored" ] || chmod 0600 "$stored"; done
-host="$(printf '%s' "$subscription" | sed -n 's#^[a-zA-Z]*://\([^/:]*\).*#\1#p')"
-[ -n "$host" ] || host="Подписка $SUB_ID"
-printf '{"ok":true,"id":"%s","name":"%s","prefetched":true,"active":%s,"message":"Подписка добавлена в общий пул серверов. Остальные источники сохранены."}\n' "$SUB_ID" "$(printf '%s' "$host" | sed 's/\\/\\\\/g; s/"/\\"/g')" "$([ "$ACTIVE" = "$SUB_ID" ] && echo true || echo false)"
+name="$(friendly_name "$subscription")"
+printf '{"ok":true,"id":"%s","name":"%s","prefetched":true,"active":%s,"message":"Подписка добавлена в общий пул серверов. Остальные источники сохранены."}\n' "$SUB_ID" "$(printf '%s' "$name" | sed 's/\\/\\\\/g; s/"/\\"/g')" "$([ "$ACTIVE" = "$SUB_ID" ] && echo true || echo false)"

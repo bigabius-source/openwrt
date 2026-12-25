@@ -3,6 +3,30 @@ if [ -n "${REQUEST_METHOD:-}" ]; then case "${REMOTE_ADDR:-}" in 127.0.0.1|::1) 
 APP=/tmp/sulfat-router
 PERSIST_DIR="${SULFAT_PERSIST_DIR:-/etc/sulfat/subscriptions}"
 printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+friendly_name() {
+ uri="$1"
+ scheme="${uri%%://*}"
+ case "$scheme" in
+  vless) protocol="VLESS" ;;
+  vmess) protocol="VMess" ;;
+  trojan) protocol="Trojan" ;;
+  ss) protocol="Shadowsocks" ;;
+  tuic) protocol="TUIC" ;;
+  hy2|hysteria2) protocol="Hysteria 2" ;;
+  hiddify) protocol="Hiddify" ;;
+  https) protocol="HTTPS" ;;
+  http) protocol="HTTP" ;;
+  *) protocol="Подписка" ;;
+ esac
+ case "$uri" in
+  *\#*) label="${uri#*#}"; if [ -n "$label" ]; then printf '%s' "$label"; return; fi ;;
+ esac
+ rest="${uri#*://}"
+ authority="${rest%%[/?#]*}"
+ authority="${authority##*@}"
+ [ -n "$authority" ] || authority="сервер"
+ printf '%s · %s' "$protocol" "$authority"
+}
 escape_json(){ printf '%s' "$1" | tr -d '\000-\011\013-\037\177' | sed 's/\\/\\\\/g; s/"/\\"/g; s/\r//g; s/\n/ /g'; }
 mkdir -p "$PERSIST_DIR/catalog" 2>/dev/null || true
 has_entries=0
@@ -25,10 +49,9 @@ for dir in "$PERSIST_DIR"/catalog/*; do
  [ -d "$dir" ] && [ -s "$dir/source.txt" ] || continue
  id="${dir##*/}"
  url="$(cat "$dir/source.txt")"
- host="$(printf '%s' "$url" | sed -n 's#^[a-zA-Z]*://\([^/]*\).*#\1#p')"
- [ -n "$host" ] || host="Подписка $id"
+ name="$(friendly_name "$url")"
  [ "$first" -eq 1 ] || printf ','
  first=0
- printf '{"id":"%s","name":"%s","url":"%s","active":%s}' "$id" "$(escape_json "$host")" "$(escape_json "$url")" "$([ "$id" = "$active" ] && echo true || echo false)"
+ printf '{"id":"%s","name":"%s","url":"%s","active":%s}' "$id" "$(escape_json "$name")" "$(escape_json "$url")" "$([ "$id" = "$active" ] && echo true || echo false)"
 done
 printf ']}\n'

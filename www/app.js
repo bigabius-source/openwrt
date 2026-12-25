@@ -265,6 +265,20 @@ async function savePanelSettings(button,successMessage){
 }
 $('saveRouteSettings').onclick=()=>savePanelSettings($('saveRouteSettings'),'DNS и правила сохранены.');
 $('savePsiphonSettings').onclick=()=>savePanelSettings($('savePsiphonSettings'),'Настройки Psiphon сохранены.');
+function friendlySubscriptionName(value){
+ try{
+  const url=new URL(String(value||''));
+  const fragment=url.hash.slice(1);
+  if(fragment){try{return decodeURIComponent(fragment)}catch{return fragment}}
+  const protocol=({vless:'VLESS',vmess:'VMess',trojan:'Trojan',ss:'Shadowsocks',tuic:'TUIC',hy2:'Hysteria 2',hysteria2:'Hysteria 2',hiddify:'Hiddify',http:'HTTP',https:'HTTPS'})[url.protocol.slice(0,-1)]||'Подписка';
+  return url.host?protocol+' · '+url.host:protocol;
+ }catch{return 'Подписка'}
+}
+function displaySubscriptionName(item){
+ const name=String(item?.name||'').trim();
+ if(!name)return 'Подписка';
+ try{return decodeURIComponent(name)}catch{return name}
+}
 let selectedSubscriptionUrl='';
 let pendingSavedSubscription=null;
 async function saveSubscriptionValue(value,quiet=false){
@@ -275,7 +289,7 @@ async function saveSubscriptionValue(value,quiet=false){
  if(out.active)selectedSubscriptionUrl=value;
  if(out.id){
   const current=Array.from($('subscriptionList').querySelectorAll('[data-use-sub]')).map(button=>({id:button.dataset.useSub,url:button.dataset.url,name:button.closest('.subscription-entry')?.querySelector('b')?.textContent||'Подписка',active:button.textContent==='Выбрана'}));
-  pendingSavedSubscription={id:out.id,url:value,name:out.name||new URL(value).host,active:!!out.active};
+  pendingSavedSubscription={id:out.id,url:value,name:out.name||friendlySubscriptionName(value),active:!!out.active};
   if(!current.some(item=>item.id===out.id))current.push(pendingSavedSubscription);
   renderSubscriptionItems(current);
  }
@@ -289,7 +303,7 @@ function renderSubscriptionItems(items){
  selectedSubscriptionUrl=items[0]?.url||selectedSubscriptionUrl||'';
  $('subscription').value='';
  if(!items.length){root.innerHTML='<p class="muted">Пока нет сохранённых подписок. Добавь первую ссылку выше.</p>';return}
- root.innerHTML=items.map(item=>'<div class="subscription-entry"><div class="subscription-entry-info"><b>'+esc(item.name||'Подписка')+'</b><small>Источник общего пула · '+esc(item.id)+'</small></div><div class="subscription-entry-actions"><button class="button button-quiet" data-refresh-sub="'+esc(item.id)+'">Обновить</button><button class="button button-danger-quiet" data-delete-sub="'+esc(item.id)+'">Удалить</button></div></div>').join('');
+ root.innerHTML=items.map(item=>'<div class="subscription-entry"><div class="subscription-entry-info"><b>'+esc(displaySubscriptionName(item))+'</b><small>Источник общего пула · '+esc(item.id)+'</small></div><div class="subscription-entry-actions"><button class="button button-quiet" data-refresh-sub="'+esc(item.id)+'">Обновить</button><button class="button button-danger-quiet" data-delete-sub="'+esc(item.id)+'">Удалить</button></div></div>').join('');
 }
 async function refreshSubscriptionList(){
  const root=$('subscriptionList');if(!root)return;
