@@ -80,6 +80,7 @@ jobs:
           ! grep -Fq 'releases/assets/' install.sh
           grep -Fq 'REPO_CDN=' install.sh
           grep -Fq 'download_repo_file()' install.sh
+          grep -Fq 'mkdir -p "$STAGE_DIR/www/cgi-bin"' install.sh
           for f in connection-mode start stop router-mode save-subscription; do
             grep -Fq 'https://${HTTP_HOST:-}' "www/cgi-bin/$f"
           done
