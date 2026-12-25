@@ -1,0 +1,46 @@
+using System.Text.Json.Serialization;
+
+namespace Sulfat.Windows.Core;
+
+public sealed class AppData
+{
+    public int SchemaVersion { get; set; } = 1;
+    public List<SubscriptionSource> Subscriptions { get; set; } = [];
+    public List<ServerProfile> Profiles { get; set; } = [];
+    public string? SelectedProfileId { get; set; }
+    public RoutingSettings Routing { get; set; } = new();
+}
+
+public sealed class SubscriptionSource
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Name { get; set; } = "";
+    public string Url { get; set; } = "";
+    public DateTimeOffset? LastUpdatedAt { get; set; }
+    public int ProfileCount { get; set; }
+}
+
+public sealed class ServerProfile
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Name { get; set; } = "";
+    public string Protocol { get; set; } = "";
+    public string ServerAddress { get; set; } = "";
+    public int? ServerPort { get; set; }
+    public string? SubscriptionId { get; set; }
+}
+
+public sealed class RoutingSettings
+{
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public RoutingMode Mode { get; set; } = RoutingMode.Global;
+
+    public bool BypassPrivateNetworks { get; set; } = true;
+}
+
+public enum RoutingMode
+{
+    Global,
+    RuleBased,
+    Direct
+}
