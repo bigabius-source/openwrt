@@ -42,8 +42,8 @@ public sealed class SubscriptionImporter
                 ex.StatusCode);
         }
 
-        using (response)
-            response.EnsureSuccessStatusCode();
+        using var responseToDispose = response;
+        response.EnsureSuccessStatusCode();
 
         if (response.Content.Headers.ContentLength is > MaxResponseBytes)
             throw new InvalidDataException("Ответ подписки превышает допустимый размер 5 МБ.");
