@@ -172,7 +172,17 @@ if [ -e /etc/nftables.d/0-sing-box-auto-redirect.nft ]; then
   exit 0
 fi
 nft list table inet fw4 >/dev/null 2>&1 || { json_error "Таблица inet fw4 не найдена. Нужен активный firewall4."; exit 0; }
-nft list table inet sing-box >/dev/null 2>&1 && { json_error "Таблица inet sing-box уже существует и не принадлежит текущему запуску Sulfat."; exit 0; }
+if nft list table inet sing-box >/dev/null 2>&1; then
+  if [ "${SULFAT_RECOVERY_RESTART:-0}" = 1 ] && [ ! -e "$APP/router-network-owned" ]; then
+    if ! sh "$RUNTIME" cleanup-orphan-nft; then
+      json_error "Найдена таблица inet sing-box, но её структура не подтверждает безопасное восстановление Sulfat. Таблица сохранена."
+      exit 0
+    fi
+  else
+    json_error "Таблица inet sing-box уже существует и не принадлежит текущему запуску Sulfat."
+    exit 0
+  fi
+fi
 
 # Load only runtime kernel modules; no package installation or config-file writes.
 modprobe tun >/dev/null 2>&1 || true
@@ -298,6 +308,21 @@ if [ -z "$TUN" ] || ! kill -0 "$newpid" 2>/dev/null; then
 fi
 
 printf '%s\n' "$TUN" > "$APP/router.tun"
+# sing-tun creates its nft table asynchronously after the TUN device appears.
+# Wait for that table before taking the ownership snapshot, otherwise SIGKILL
+# can leave an unrecorded table that blocks every subsequent recovery attempt.
+nft_wait=0
+while ! nft list table inet sing-box >/dev/null 2>&1 && [ "$nft_wait" -lt 10 ]; do
+  kill -0 "$newpid" 2>/dev/null || break
+  sleep 1
+  nft_wait=$((nft_wait+1))
+done
+if ! nft list table inet sing-box >/dev/null 2>&1; then
+  stop_core
+  rm -f "$APP/router.mode" "$APP/router.tun" "$APP/tun.before"
+  json_error "Core создал TUN, но не создал таблицу sing-box за отведённое время. Снимок владения не создан."
+  exit 0
+fi
 if ! sh "$RUNTIME" snapshot "$newpid" "$TUN"; then
   stop_core
   rm -f "$APP/router.mode" "$APP/router.tun" "$APP/tun.before"
