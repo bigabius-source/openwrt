@@ -48,7 +48,7 @@ jobs:
           # Preserve any versioned data/resource directories shipped with the official runtime.
           Copy-Item -Path (Join-Path $extract "*") -Destination "publish" -Recurse -Force
           $files = Get-ChildItem -Path $extract -Recurse -File
-          foreach ($required in @("hiddify-core.dll", "libcronet.dll", "HiddifyAdmin.exe")) {
+          foreach ($required in @("hiddify-core.dll", "libcronet.dll", "HiddifyCore.exe", "HiddifyAdmin.exe")) {
             $match = $files | Where-Object { $_.Name -ieq $required } | Select-Object -First 1
             if ($null -eq $match) { throw "Required Hiddify Core $env:HIDDIFY_CORE_VERSION file is missing: $required" }
             Copy-Item -LiteralPath $match.FullName -Destination (Join-Path "publish" $required) -Force
@@ -63,7 +63,7 @@ jobs:
       - name: Verify standalone runtime files
         shell: pwsh
         run: |
-          $required = @("Sulfat.exe", "hostfxr.dll", "hostpolicy.dll", "coreclr.dll", "hiddify-core.dll", "libcronet.dll", "HiddifyAdmin.exe", "HiddifyCoreVersion.txt")
+          $required = @("Sulfat.exe", "hostfxr.dll", "hostpolicy.dll", "coreclr.dll", "hiddify-core.dll", "libcronet.dll", "HiddifyCore.exe", "HiddifyAdmin.exe", "HiddifyCoreVersion.txt")
           foreach ($file in $required) {
             $path = Join-Path "publish" $file
             if (-not (Test-Path $path)) { throw "Required runtime file is missing: $file" }
@@ -71,7 +71,27 @@ jobs:
           $exe = Get-Item "publish/Sulfat.exe"
           if ($exe.Length -le 100KB) { throw "Published executable is unexpectedly small: $($exe.Length) bytes" }
           Write-Host "Sulfat.exe size: $($exe.Length) bytes"
-          Write-Host "Published files: $((Get-ChildItem publish -Recurse -File).Count)"
+          $allFiles = Get-ChildItem "publish" -Recurse -File
+          $totalBytes = ($allFiles | Measure-Object -Property Length -Sum).Sum
+          $coreFiles = $allFiles | Where-Object { $_.Name -match '^(hiddify-core|libcronet|HiddifyCore|HiddifyCoreEngine|HiddifyCli|HiddifyAdmin)' }
+          $runtimeFiles = $allFiles | Where-Object { $_.Name -match '^(coreclr|hostfxr|hostpolicy|Presentation|WindowsBase|System\.|Microsoft\.)' -or $_.FullName -match '\\(Microsoft\.NETCore\.App|Microsoft\.WindowsDesktop\.App)' }
+          $appFiles = $allFiles | Where-Object { $_.FullName -notin @($coreFiles.FullName) -and $_.FullName -notin @($runtimeFiles.FullName) }
+          $manifest = @(
+            "Sulfat Windows x64 build manifest"
+            "Total files: $($allFiles.Count)"
+            "Total unpacked: $([math]::Round($totalBytes / 1MB, 2)) MiB"
+            "Hiddify Core files: $([math]::Round((($coreFiles | Measure-Object Length -Sum).Sum) / 1MB, 2)) MiB"
+            ".NET/WPF runtime files (estimated): $([math]::Round((($runtimeFiles | Measure-Object Length -Sum).Sum) / 1MB, 2)) MiB"
+            "Application and other files: $([math]::Round((($appFiles | Measure-Object Length -Sum).Sum) / 1MB, 2)) MiB"
+            ""
+            "Largest files:"
+          )
+          $manifest += $allFiles | Sort-Object Length -Descending | Select-Object -First 30 | ForEach-Object {
+            "{0,10:N2} MiB  {1}" -f ($_.Length / 1MB), $_.FullName.Substring((Resolve-Path "publish").Path.Length + 1)
+          }
+          $manifest | Set-Content "publish/Sulfat-build-manifest.txt"
+          Write-Host ($manifest -join [Environment]::NewLine)
+          Write-Host "Published files: $($allFiles.Count)"
       - name: Verify embedded Psiphon engine
         shell: pwsh
         run: |
