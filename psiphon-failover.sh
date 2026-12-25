@@ -129,14 +129,14 @@ stop_watch(){
   old="$(cat "$PIDFILE" 2>/dev/null || true)"
   case "$old" in ''|*[!0-9]*) old="";; esac
   if [ -n "$old" ] && [ "$old" != "$$" ] && [ -r "/proc/$old/cmdline" ]; then
-    cmd="$(tr '\\000' ' ' < "/proc/$old/cmdline" 2>/dev/null || true)"
+    cmd="$(tr '\000' ' ' < "/proc/$old/cmdline" 2>/dev/null || true)"
     case "$cmd" in *"$APP/psiphon-failover.sh watch"*) kill "$old" 2>/dev/null || true;; esac
   fi
   rm -f "$PIDFILE"
 }
 router_runtime_healthy(){
   status="$(QUERY_STRING=action=status sh "$APP/www/cgi-bin/router-mode" 2>/dev/null || true)"
-  printf '%s\\n' "$status" | grep -q '"router_mode":true' || return 1
+  printf '%s\n' "$status" | grep -q '"router_mode":true' || return 1
   tun="$(cat "$APP/router.tun" 2>/dev/null || true)"
   [ -n "$tun" ] && [ -r "/sys/class/net/$tun/tun_flags" ]
 }
@@ -149,7 +149,7 @@ recover_router_mode(){
     rm -rf "$RECOVERY_LOCK"
     mkdir "$RECOVERY_LOCK" 2>/dev/null || return 1
   fi
-  printf '%s\\n' "$" > "$RECOVERY_LOCK/pid"
+  printf '%s\n' "$" > "$RECOVERY_LOCK/pid"
   chmod 0700 "$RECOVERY_LOCK" 2>/dev/null || true
   chmod 0600 "$RECOVERY_LOCK/pid" 2>/dev/null || true
 
@@ -160,7 +160,7 @@ recover_router_mode(){
     wp="$(cat "$APP/router-watchdog.pid" 2>/dev/null || true)"
     case "$wp" in ''|*[!0-9]*) wp="";; esac
     if [ -n "$wp" ] && kill -0 "$wp" 2>/dev/null && [ -r "/proc/$wp/cmdline" ] &&
-       tr '\\000' ' ' < "/proc/$wp/cmdline" | grep -Fq "$APP/router-runtime.sh watch"; then
+       tr '\000' ' ' < "/proc/$wp/cmdline" | grep -Fq "$APP/router-runtime.sh watch"; then
       sleep 1
       n=$((n+1))
       continue
@@ -216,7 +216,7 @@ watch_loop(){
     if [ "$owner" = "$" ]; then break; fi
     if [ -n "$owner" ] && kill -0 "$owner" 2>/dev/null &&
        [ -r "/proc/$owner/cmdline" ] &&
-       tr '\\000' ' ' < "/proc/$owner/cmdline" | grep -Fq "$APP/psiphon-failover.sh watch"; then
+       tr '\000' ' ' < "/proc/$owner/cmdline" | grep -Fq "$APP/psiphon-failover.sh watch"; then
       log "Duplicate watcher $ detected; active watcher is $owner"
       return 0
     fi
@@ -330,20 +330,20 @@ start_watch(){
     rmdir "$START_LOCK" 2>/dev/null || return 0
     mkdir "$START_LOCK" 2>/dev/null || return 0
   fi
-  printf '%s\\n' "$" > "$START_LOCK/pid"
+  printf '%s\n' "$" > "$START_LOCK/pid"
   chmod 0700 "$START_LOCK" 2>/dev/null || true
   chmod 0600 "$START_LOCK/pid" 2>/dev/null || true
 
   old="$(cat "$PIDFILE" 2>/dev/null || true)"
   case "$old" in ''|*[!0-9]*) old="";; esac
   if [ -n "$old" ] && kill -0 "$old" 2>/dev/null && [ -r "/proc/$old/cmdline" ] &&
-     tr '\\000' ' ' < "/proc/$old/cmdline" | grep -Fq "$APP/psiphon-failover.sh watch"; then
+     tr '\000' ' ' < "/proc/$old/cmdline" | grep -Fq "$APP/psiphon-failover.sh watch"; then
     # Keep the PIDFILE owner and retire only additional, exact-command matches.
     for proc in /proc/[0-9]*; do
       p="${proc#/proc/}"
       [ "$p" = "$old" ] && continue
       [ -r "$proc/cmdline" ] || continue
-      cmd="$(tr '\\000' ' ' < "$proc/cmdline" 2>/dev/null || true)"
+      cmd="$(tr '\000' ' ' < "$proc/cmdline" 2>/dev/null || true)"
       case "$cmd" in
         *"$APP/psiphon-failover.sh watch"*)
           log "Stopping duplicate watcher PID $p; PIDFILE owner is $old"
@@ -357,7 +357,7 @@ start_watch(){
   rm -f "$PIDFILE"
   sh "$APP/psiphon-failover.sh" watch </dev/null >> "$LOG" 2>&1 &
   watcher=$!
-  printf '%s\\n' "$watcher" > "$PIDFILE"
+  printf '%s\n' "$watcher" > "$PIDFILE"
   chmod 0600 "$PIDFILE"
   rm -rf "$START_LOCK"
 }
