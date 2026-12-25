@@ -145,6 +145,7 @@ public partial class MainWindow : Window
         {
             ConnectButton.IsEnabled = _coreReady &&
                 (App.Services.Data.Profiles.Any(x => x.Id == App.Services.Data.SelectedProfileId) ||
+                 App.Services.VpnController?.IsConnected == true ||
                  App.Services.VpnController?.RequiresServiceCleanup == true);
         }
     }
