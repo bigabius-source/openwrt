@@ -1,27 +1,31 @@
 using System.Windows;
-using Hcommon;
+using System.Windows.Media;
 using Sulfat.Windows.Core;
 
 namespace Sulfat.Windows;
 
 public partial class MainWindow : Window
 {
+    private bool _coreReady;
+
     public MainWindow()
     {
         InitializeComponent();
+        ConnectButton.IsEnabled = false;
         RefreshProfileSummary();
     }
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
         CoreComponentStatus.Text = "Запуск…";
-        CoreComponentStatus.Foreground = System.Windows.Media.Brushes.Goldenrod;
+        CoreComponentStatus.Foreground = Brushes.Goldenrod;
         try
         {
             await App.Services.InitializeCoreAsync();
+            _coreReady = true;
             CoreComponentStatus.Text = "Hiddify Core 6.2.1 готов";
-            CoreComponentStatus.Foreground = System.Windows.Media.Brushes.LightGreen;
-            CoreDetailStatus.Text = "Локальный gRPC API доступен; VPN пока не запущен.";
+            CoreComponentStatus.Foreground = Brushes.LightGreen;
+            CoreDetailStatus.Text = "Локальный gRPC API доступен.";
 
             var selected = App.Services.Data.Profiles.FirstOrDefault(
                 x => x.Id == App.Services.Data.SelectedProfileId);
@@ -37,9 +41,11 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             CoreComponentStatus.Text = "Ошибка запуска Core";
-            CoreComponentStatus.Foreground = System.Windows.Media.Brushes.IndianRed;
+            CoreComponentStatus.Foreground = Brushes.IndianRed;
             CoreDetailStatus.Text = ex.Message;
         }
+
+        RefreshProfileSummary();
     }
 
     private void Servers_Click(object sender, RoutedEventArgs e)
@@ -58,12 +64,14 @@ public partial class MainWindow : Window
             ActiveProfileName.Text = "Профиль не выбран";
             ActiveProfileDescription.Text = "После импорта выберите сервер в разделе «Серверы».";
             ActiveServerText.Text = "—";
+            ConnectButton.IsEnabled = _coreReady;
             return;
         }
 
         ActiveProfileName.Text = selected.Name;
         ActiveProfileDescription.Text = $"Протокол: {selected.Protocol.ToUpperInvariant()}";
         ActiveServerText.Text = $"{selected.ServerAddress}:{selected.ServerPort?.ToString() ?? "—"}";
+        ConnectButton.IsEnabled = _coreReady;
     }
 
     private void Subscriptions_Click(object sender, RoutedEventArgs e)
@@ -74,8 +82,46 @@ public partial class MainWindow : Window
 
     private void AddSubscription_Click(object sender, RoutedEventArgs e) => Subscriptions_Click(sender, e);
 
-    private void Connect_Click(object sender, RoutedEventArgs e) =>
-        MessageBox.Show("Core 6.2.1 загружен, но запуск VPN и настройка TUN ещё не реализованы. Подключение пока отключено.", "Sulfat", MessageBoxButton.OK, MessageBoxImage.Information);
+    private async void Connect_Click(object sender, RoutedEventArgs e)
+    {
+        ConnectButton.IsEnabled = false;
+        try
+        {
+            if (App.Services.VpnController?.IsConnected == true)
+            {
+                await App.Services.DisconnectAsync();
+                ConnectButton.Content = "Подключить";
+                CoreDetailStatus.Text = "VPN отключён.";
+                CoreComponentStatus.Text = "Hiddify Core 6.2.1 готов";
+                CoreComponentStatus.Foreground = Brushes.LightGreen;
+            }
+            else
+            {
+                ConnectButton.Content = "Подключение…";
+                CoreComponentStatus.Text = "Запуск VPN…";
+                CoreComponentStatus.Foreground = Brushes.Goldenrod;
+                CoreDetailStatus.Text = "Hiddify Core проверяет профиль и подготавливает TUN. При необходимости Windows покажет запрос UAC.";
+                await App.Services.ConnectAsync();
+                ConnectButton.Content = "Отключить";
+                CoreComponentStatus.Text = "VPN запущен";
+                CoreComponentStatus.Foreground = Brushes.LightGreen;
+                CoreDetailStatus.Text = "Hiddify Core подтвердил запуск VPN-службы.";
+            }
+        }
+        catch (Exception ex)
+        {
+            ConnectButton.Content = "Подключить";
+            CoreComponentStatus.Text = "VPN не запущен";
+            CoreComponentStatus.Foreground = Brushes.IndianRed;
+            CoreDetailStatus.Text = ex.Message;
+            MessageBox.Show(ex.Message, "Sulfat — ошибка подключения", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            ConnectButton.IsEnabled = _coreReady &&
+                App.Services.Data.Profiles.Any(x => x.Id == App.Services.Data.SelectedProfileId);
+        }
+    }
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => Subscriptions_Click(sender, e);
 }
