@@ -217,18 +217,25 @@ public sealed class HiddifyCoreHost : IAsyncDisposable
             }
             catch { /* shutdown is best-effort; do not hide app exit */ }
 
-            await _channel.ShutdownAsync();
+            try
+            {
+                if (_initialized)
+                {
+                    await Client.CloseAsync(
+                        new CloseRequest { Mode = SetupMode.GrpcNormal },
+                        deadline: DateTime.UtcNow.AddSeconds(5));
+                }
+            }
+            catch { /* the process is exiting; the listener may already be gone */ }
             _channel.Dispose();
         }
 
         _httpHandler?.Dispose();
         _clientCertificate?.Dispose();
 
-        if (_nativeLibrary != IntPtr.Zero)
-        {
-            NativeLibrary.Free(_nativeLibrary);
-            _nativeLibrary = IntPtr.Zero;
-        }
+        // Go's c-shared runtime is not designed to be unloaded from a live process.
+        // Keep the native module mapped until Windows tears down the Sulfat process.
+        GC.KeepAlive(_nativeLibrary);
 
         _initialized = false;
     }
