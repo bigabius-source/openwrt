@@ -11,6 +11,7 @@ The desktop shell includes a local subscription source manager:
 - decode common Base64 subscription payloads;
 - import VLESS, VMess, Trojan, Shadowsocks, Hysteria2 and TUIC URI links;
 - replace profiles belonging to a source only after its response has been downloaded and parsed successfully;
+- browse imported server profiles, select one as the active profile, and show that selection on the dashboard;
 - retain previously imported profiles when a source update fails;
 - persist sources and imported profile records in `%LOCALAPPDATA%\\Sulfat\\data.json`.
 
