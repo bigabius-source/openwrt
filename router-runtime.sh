@@ -123,7 +123,8 @@ cleanup_core_network() {
         # Core may already have removed every recorded policy rule during shutdown.
         # An empty live set is safe: there is nothing left to delete or preserve.
         log_router "all previously-owned IPv$family policy rules are already absent"
-      # Compare each live rule with the ownership snapshot independently.
+      else
+        # Compare each live rule with the ownership snapshot independently.
       # Core/watchdog cleanup may already have removed only part of the snapshot.
       awk '{$1=$1; print}' "$OWNED_DIR/ip$family.rules" > "$current_rules.snapshot-normalized"
       awk '{$1=$1; print}' "$current_rules.filtered" > "$current_rules.live-normalized"
@@ -172,7 +173,8 @@ cleanup_core_network() {
           fi
         done < "$OWNED_DIR/ip$family.rules"
       fi
-      rm -f "$current_rules.snapshot-normalized" "$current_rules.live-normalized"
+        rm -f "$current_rules.snapshot-normalized" "$current_rules.live-normalized"
+      fi
     else
       log_router "cannot inspect IPv$family policy rules; preserving them"
       cleanup_safe=0
