@@ -21,4 +21,16 @@ case "$SULFAT_HAS_NFT:$SULFAT_HAS_FW4:$SULFAT_HAS_TUN:$SULFAT_HAS_NFQUEUE" in
   *[!01:]* ) echo "Capability flags must be boolean" >&2; exit 1;;
 esac
 sulfat_platform_report >/dev/null
+SULFAT_HAS_NFT=1 SULFAT_HAS_FW4=1
+sulfat_platform_router_supported
+SULFAT_HAS_NFT=1 SULFAT_HAS_FW4=0
+if sulfat_platform_router_supported; then
+  echo "Transparent routing must require firewall4." >&2
+  exit 1
+fi
+SULFAT_HAS_NFT=0 SULFAT_HAS_FW4=1
+if sulfat_platform_router_supported; then
+  echo "Transparent routing must require nftables." >&2
+  exit 1
+fi
 echo "Platform adapter version and capability checks passed."
