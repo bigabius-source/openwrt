@@ -167,9 +167,13 @@ public sealed class HiddifyVpnController : IAsyncDisposable
     private void ReportConnectionLost(string message)
     {
         if (!IsConnected) return;
+
         IsConnected = false;
         // Keep the service client so an explicit Disconnect can still try to stop a
         // service that is slow or temporarily unreachable. A subsequent Connect replaces it.
+        // Notify the dashboard: without this callback the UI would continue to show
+        // "Connected" after the Core or its admin service had stopped.
+        ConnectionLost?.Invoke(message);
     }
 
     private async Task EnsureAdminServiceAsync(
