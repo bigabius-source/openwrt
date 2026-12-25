@@ -66,12 +66,15 @@ public sealed class SubscriptionImporter
         if (parsed.Count == 0)
             throw new InvalidDataException("В ответе не найдено поддерживаемых профилей (VLESS, VMess, Trojan, Shadowsocks, Hysteria2 или TUIC).");
 
+        var excluded = new HashSet<string>(data.ExcludedProfileUris, StringComparer.Ordinal);
+        var available = parsed.Where(x => !excluded.Contains(x.ConnectionUri)).ToList();
+
         data.Profiles.RemoveAll(x => string.Equals(x.SubscriptionId, source.Id, StringComparison.Ordinal));
-        data.Profiles.AddRange(parsed);
-        source.ProfileCount = parsed.Count;
+        data.Profiles.AddRange(available);
+        source.ProfileCount = available.Count;
         source.LastUpdatedAt = DateTimeOffset.Now;
 
-        return new SubscriptionRefreshResult(parsed.Count, decoded.Length);
+        return new SubscriptionRefreshResult(available.Count, decoded.Length);
     }
 
     private static string DescribeExceptionChain(Exception exception)
