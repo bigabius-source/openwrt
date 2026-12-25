@@ -236,6 +236,36 @@ core_matches() {
   tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -Fq "$APP/hiddify-core" && tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -Fq -- "--router"
 }
 
+router_recover_if_enabled() {
+  # The per-Core watchdog must not be the end of supervision. Keep this process
+  # alive after a Core/TUN failure and hand off to a fresh generation only after
+  # the previous generation has been fully cleaned up.
+  delay=5
+  while [ -s /etc/sulfat/router-mode.enabled ] && [ ! -s /etc/sulfat/router-mode.disabled ]; do
+    status="$(QUERY_STRING=action=status sh "$APP/www/cgi-bin/router-mode" 2>/dev/null || true)"
+    if printf '%s\n' "$status" | grep -q '"router_mode":true'; then
+      log_router "router-mode recovery already completed by another start request"
+      return 0
+    fi
+    log_router "persistent router mode is enabled; attempting Core/TUN recovery"
+    QUERY_STRING=action=enable REQUEST_METHOD=POST CONTENT_LENGTH=8 SULFAT_INTERNAL_ACTION=1 SULFAT_RECOVERY_RESTART=1 sh "$APP/www/cgi-bin/router-mode" >/dev/null 2>&1 <<'ACTION'
+action=1
+ACTION
+    status="$(QUERY_STRING=action=status sh "$APP/www/cgi-bin/router-mode" 2>/dev/null || true)"
+    if printf '%s\n' "$status" | grep -q '"router_mode":true'; then
+      log_router "Core/TUN recovery succeeded; new generation owns its watchdog"
+      return 0
+    fi
+    # A user-requested disable always wins over automatic recovery.
+    [ -s /etc/sulfat/router-mode.enabled ] && [ ! -s /etc/sulfat/router-mode.disabled ] || break
+    log_router "Core/TUN recovery did not start; retrying in $delay seconds"
+    sleep "$delay"
+    [ "$delay" -ge 60 ] || delay=$((delay*2))
+    [ "$delay" -le 60 ] || delay=60
+  done
+  log_router "automatic router-mode recovery stopped because persistent mode is disabled"
+}
+
 router_watch() {
   core_pid="$1"
   tun="$2"
@@ -254,16 +284,27 @@ router_watch() {
     if [ "$retries" -ge 5 ]; then
       log_router "firewall4 did not recover after retries; stopping router-mode Core"
       if core_matches "$core_pid"; then kill "$core_pid" 2>/dev/null || true; fi
-      n=0
-      while kill -0 "$core_pid" 2>/dev/null && [ "$n" -lt 8 ]; do sleep 1; n=$((n+1)); done
       break
     fi
     sleep 2
   done
+
+  # Do not clean up routing while the old Core is still tearing down its TUN.
+  n=0
+  while core_matches "$core_pid" && [ "$n" -lt 8 ]; do sleep 1; n=$((n+1)); done
+  if core_matches "$core_pid"; then
+    log_router "Core did not exit gracefully; sending SIGKILL to the same verified Core process"
+    kill -9 "$core_pid" 2>/dev/null || true
+    n=0
+    while core_matches "$core_pid" && [ "$n" -lt 3 ]; do sleep 1; n=$((n+1)); done
+  fi
+
   cleanup_fw4_rules "$tun"
   cleanup_core_network
   rm -f "$APP/router.mode" "$APP/router.tun" "$APP/router-watchdog.pid" "$APP/core.pid"
-  log_router "router-mode watchdog exited"
+  log_router "router-mode generation stopped; owned network cleanup finished"
+  router_recover_if_enabled
+  log_router "router-mode watchdog/supervisor exited"
 }
 
 case "${1:-}" in
