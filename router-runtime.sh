@@ -29,6 +29,46 @@ prepare_router_path() {
 }
 
 
+# Recover a table left by a crashed Sulfat Core only when its complete
+# generated structure matches the known sing-tun signature. Unknown tables are
+# never deleted. This path is used only when no ownership manifest exists.
+cleanup_orphaned_sulfat_nft() {
+  [ ! -e "$OWNED_DIR" ] || return 1
+  dump="$(nft -a list table inet sing-box 2>/dev/null)" || return 0
+  printf '%s\n' "$dump" | grep -Fq 'set inet4_local_address_set' || return 1
+  printf '%s\n' "$dump" | grep -Fq 'set inet6_local_address_set' || return 1
+  for chain in prerouting_prematch output_prematch output output_udp_icmp input prerouting prerouting_udp_icmp; do
+    printf '%s\n' "$dump" | grep -Eq "^[[:space:]]*chain $chain \\{" || {
+      log_router "orphan nft recovery refused: expected Sulfat chain $chain is missing"
+      return 1
+    }
+  done
+  # Require distinctive sing-tun rules, including both queue redirects and marks.
+  for signature in 'queue flags bypass to 100' 'meta mark 0x00002023' 'meta mark & 0x00002025 == 0x00002024' 'redirect to :44467' 'dnat ip to 172.19.0.2' 'dnat ip6 to fdfe:dcba:9876::2'; do
+    printf '%s\n' "$dump" | grep -Fq "$signature" || {
+      log_router "orphan nft recovery refused: Sulfat signature missing ($signature)"
+      return 1
+    }
+  done
+  # Reject additional chains or sets: the table must have the expected layout.
+  chain_count="$(printf '%s\n' "$dump" | awk '/^[[:space:]]*chain [A-Za-z0-9_]+ \\{/ {n++} END {print n+0}')"
+  set_count="$(printf '%s\n' "$dump" | awk '/^[[:space:]]*set [A-Za-z0-9_]+ \\{/ {n++} END {print n+0}')"
+  [ "$chain_count" = 7 ] && [ "$set_count" = 2 ] || {
+    log_router "orphan nft recovery refused: unexpected chain/set count ($chain_count/$set_count)"
+    return 1
+  }
+  nft delete table inet sing-box >/dev/null 2>&1 || {
+    log_router "orphan nft recovery failed to delete verified Sulfat table"
+    return 1
+  }
+  nft list table inet sing-box >/dev/null 2>&1 && {
+    log_router "orphan nft recovery verification failed: table remains"
+    return 1
+  }
+  log_router "removed verified orphaned Sulfat nft table inet sing-box"
+  return 0
+}
+
 # Recover only orphaned Sulfat policy rules when the ownership manifest is absent.
 # Require the exact distinctive mark/action signatures and empty table 2022 before
 # deleting anything; any unexpected rule at a reserved priority aborts recovery.
