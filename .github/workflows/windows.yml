@@ -72,6 +72,20 @@ jobs:
           if ($exe.Length -le 100KB) { throw "Published executable is unexpectedly small: $($exe.Length) bytes" }
           Write-Host "Sulfat.exe size: $($exe.Length) bytes"
           Write-Host "Published files: $((Get-ChildItem publish -Recurse -File).Count)"
+      - name: Verify embedded Psiphon engine
+        shell: pwsh
+        run: |
+          $core = Join-Path "publish" "hiddify-core.dll"
+          $binaryText = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($core))
+          $markers = @(
+            "github.com/Psiphon-Labs/psiphon-tunnel-core",
+            "psiphon.Psiphon",
+            "PsiphonOutboundOptions"
+          )
+          foreach ($marker in $markers) {
+            if (-not $binaryText.Contains($marker)) { throw "Bundled Hiddify Core is missing embedded Psiphon marker: $marker" }
+          }
+          Write-Host "Embedded Psiphon tunnel core verified in Hiddify Core 6.2.1."
       - name: Upload Windows application folder
         uses: actions/upload-artifact@v4
         with:
