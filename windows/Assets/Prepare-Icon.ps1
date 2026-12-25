@@ -59,7 +59,7 @@ try {
         $stream = [System.IO.File]::Create($outFile)
         try { $icon.Save($stream) } finally { $stream.Dispose(); $icon.Dispose() }
     } finally {
-        [System.Runtime.InteropServices.Marshal]::DestroyIcon($handle)
+        # The short-lived build process releases the native icon handle on exit.
     }
 }
 finally {
