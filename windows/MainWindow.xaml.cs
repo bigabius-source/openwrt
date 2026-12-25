@@ -29,7 +29,8 @@ public partial class MainWindow : Window
                     ConnectButton.Content = App.Services.VpnController?.RequiresServiceCleanup == true
                         ? "Отключить" : "Подключить";
                     ConnectButton.IsEnabled = _coreReady &&
-                        App.Services.Data.Profiles.Any(x => x.Id == App.Services.Data.SelectedProfileId);
+                        (App.Services.Data.Profiles.Any(x => x.Id == App.Services.Data.SelectedProfileId) ||
+                         App.Services.VpnController?.RequiresServiceCleanup == true);
                     CoreComponentStatus.Text = "VPN остановлен";
                     CoreComponentStatus.Foreground = Brushes.IndianRed;
                     CoreDetailStatus.Text = message;
@@ -76,7 +77,9 @@ public partial class MainWindow : Window
             ActiveProfileName.Text = "Профиль не выбран";
             ActiveProfileDescription.Text = "После импорта выберите сервер в разделе «Серверы».";
             ActiveServerText.Text = "—";
-            ConnectButton.IsEnabled = false;
+            ConnectButton.IsEnabled = _coreReady &&
+                (App.Services.VpnController?.IsConnected == true ||
+                 App.Services.VpnController?.RequiresServiceCleanup == true);
             return;
         }
 
@@ -132,7 +135,8 @@ public partial class MainWindow : Window
         finally
         {
             ConnectButton.IsEnabled = _coreReady &&
-                App.Services.Data.Profiles.Any(x => x.Id == App.Services.Data.SelectedProfileId);
+                (App.Services.Data.Profiles.Any(x => x.Id == App.Services.Data.SelectedProfileId) ||
+                 App.Services.VpnController?.RequiresServiceCleanup == true);
         }
     }
 
