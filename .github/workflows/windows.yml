@@ -53,7 +53,7 @@ jobs:
             if ($null -eq $match) { throw "Required Hiddify Core $env:HIDDIFY_CORE_VERSION file is missing: $required" }
             Copy-Item -LiteralPath $match.FullName -Destination (Join-Path "publish" $required) -Force
           }
-          foreach ($optional in @("HiddifyCoreEngine.exe", "HiddifyCli.exe")) {
+          foreach ($optional in @("HiddifyCli.exe")) {
             $match = $files | Where-Object { $_.Name -ieq $optional } | Select-Object -First 1
             if ($null -ne $match) { Copy-Item -LiteralPath $match.FullName -Destination (Join-Path "publish" $optional) -Force }
           }
