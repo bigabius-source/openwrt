@@ -107,6 +107,7 @@ stop_matching() {
 [ -r /etc/openwrt_release ] || die "Это не OpenWrt."
 . /etc/openwrt_release
 mkdir -p "$STAGE_DIR"
+mkdir -p "$STAGE_DIR/www/cgi-bin"
 download_repo_file "platform.sh" "$STAGE_DIR/platform.sh" || die "Не удалось загрузить адаптер платформы Sulfat."
 . "$STAGE_DIR/platform.sh"
 sulfat_platform_detect
