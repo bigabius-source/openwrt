@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+env:
+  HIDDIFY_CORE_VERSION: "6.2.1"
+  HIDDIFY_CORE_SHA256: "ac8a029bc76f9b753e758e910ea4e7e485b98aa1cd6b63e253b359449d32636f"
+
 jobs:
   build:
     runs-on: windows-latest
@@ -28,13 +32,39 @@ jobs:
         run: dotnet restore windows/Sulfat.Windows.csproj
       - name: Publish self-contained Windows folder
         run: dotnet publish windows/Sulfat.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish
+      - name: Download and verify Hiddify Core
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "hiddify-core-windows-amd64.tar.gz"
+          $extract = Join-Path $env:RUNNER_TEMP "hiddify-core-extract"
+          $url = "https://github.com/hiddify/hiddify-core/releases/download/v$env:HIDDIFY_CORE_VERSION/hiddify-lib-windows-amd64.tar.gz"
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          $actual = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $env:HIDDIFY_CORE_SHA256) {
+            throw "Hiddify Core archive SHA-256 mismatch. Expected $env:HIDDIFY_CORE_SHA256, got $actual"
+          }
+          New-Item -ItemType Directory -Force -Path $extract | Out-Null
+          tar -xzf $archive -C $extract
+          $files = Get-ChildItem -Path $extract -Recurse -File
+          foreach ($required in @("hiddify-core.dll", "libcronet.dll", "HiddifyAdmin.exe")) {
+            $match = $files | Where-Object { $_.Name -ieq $required } | Select-Object -First 1
+            if ($null -eq $match) { throw "Required Hiddify Core $env:HIDDIFY_CORE_VERSION file is missing: $required" }
+            Copy-Item -LiteralPath $match.FullName -Destination (Join-Path "publish" $required) -Force
+          }
+          foreach ($optional in @("HiddifyCore.exe", "HiddifyCoreEngine.exe", "HiddifyCli.exe")) {
+            $match = $files | Where-Object { $_.Name -ieq $optional } | Select-Object -First 1
+            if ($null -ne $match) { Copy-Item -LiteralPath $match.FullName -Destination (Join-Path "publish" $optional) -Force }
+          }
+          Set-Content -Path "publish/HiddifyCoreVersion.txt" -Value "6.2.1" -NoNewline
+          Write-Host "Bundled Hiddify Core $env:HIDDIFY_CORE_VERSION"
+          Get-ChildItem publish -File | Where-Object { $_.Name -match "Hiddify|cronet" } | Format-Table Name,Length
       - name: Verify standalone runtime files
         shell: pwsh
         run: |
-          $required = @("Sulfat.exe", "hostfxr.dll", "hostpolicy.dll", "coreclr.dll")
+          $required = @("Sulfat.exe", "hostfxr.dll", "hostpolicy.dll", "coreclr.dll", "hiddify-core.dll", "libcronet.dll", "HiddifyAdmin.exe", "HiddifyCoreVersion.txt")
           foreach ($file in $required) {
             $path = Join-Path "publish" $file
-            if (-not (Test-Path $path)) { throw "Required self-contained runtime file is missing: $file" }
+            if (-not (Test-Path $path)) { throw "Required runtime file is missing: $file" }
           }
           $exe = Get-Item "publish/Sulfat.exe"
           if ($exe.Length -le 100KB) { throw "Published executable is unexpectedly small: $($exe.Length) bytes" }
