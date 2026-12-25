@@ -50,6 +50,25 @@ public sealed class HiddifyVpnController : IAsyncDisposable
             throw new InvalidOperationException("Профиль пуст.");
 
         var parsed = await _host.ParseAsync(profileContent, cancellationToken);
+        await ConnectParsedAsync(parsed, profileName, cancellationToken);
+    }
+
+    public async Task ConnectPsiphonAsync(CancellationToken cancellationToken = default)
+    {
+        if (IsConnected) return;
+
+        // Hiddify Core 6.2.1 contains Psiphon as a native outbound. This is the same
+        // standalone input used by Sulfat's OpenWrt build; no external Psiphon process.
+        const string input = """{"outbounds":[{"type":"psiphon","tag":"Psiphon"}],"endpoints":[]}""";
+        var parsed = await _host.ParseAsync(input, cancellationToken);
+        await ConnectParsedAsync(parsed, "Psiphon (резервный выход)", cancellationToken);
+    }
+
+    private async Task ConnectParsedAsync(
+        ParseResponse parsed,
+        string profileName,
+        CancellationToken cancellationToken)
+    {
         if ((int)parsed.ResponseCode != 0 || string.IsNullOrWhiteSpace(parsed.Content))
             throw new InvalidOperationException("Hiddify Core не смог разобрать профиль: " + parsed.Message);
 
@@ -94,6 +113,8 @@ public sealed class HiddifyVpnController : IAsyncDisposable
 
         IsConnected = true;
         StartConnectionMonitor(cancellationToken);
+    }
+
     }
 
     private void StartConnectionMonitor(CancellationToken cancellationToken)
