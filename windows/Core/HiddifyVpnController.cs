@@ -34,6 +34,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
     public HiddifyVpnController(HiddifyCoreHost host) => _host = host;
 
     public bool IsConnected { get; private set; }
+    public bool RequiresServiceCleanup => _usingAdminService;
 
     public async Task ConnectAsync(string profileContent, string profileName, CancellationToken cancellationToken = default)
     {
@@ -413,7 +414,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
     {
         try
         {
-            if (IsConnected) await DisconnectAsync();
+            if (IsConnected || _usingAdminService) await DisconnectAsync();
         }
         catch
         {
