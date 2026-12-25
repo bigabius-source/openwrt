@@ -167,6 +167,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            HiddifyVpnController.TraceFailure("MainWindow Connect_Click", ex);
             ConnectButton.Content =
                 App.Services.VpnController?.IsConnected == true ||
                 App.Services.VpnController?.RequiresServiceCleanup == true
