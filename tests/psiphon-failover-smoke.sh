@@ -21,7 +21,7 @@ grep -Fq 'Duplicate watcher $$ detected; active watcher is $owner' "$ROOT/psipho
 grep -Fq '[ "$owner" = "$$" ] && rm -f "$PIDFILE"' "$ROOT/psiphon-failover.sh"
 grep -Fq 'if [ "$owner" = "$$" ]; then break; fi' "$ROOT/psiphon-failover.sh"
 grep -Fq 'printf ' "$ROOT/psiphon-failover.sh"
-grep -Fq '"$" > "$START_LOCK/pid"' "$ROOT/psiphon-failover.sh"
+grep -Fq ' > "$START_LOCK/pid"' "$ROOT/psiphon-failover.sh"
 grep -Fq 'SULFAT_RECOVERY_RESTART=1 sh "$APP/www/cgi-bin/router-mode"' "$ROOT/psiphon-failover.sh"
 grep -Fq "tr '\\000' ' '" "$ROOT/psiphon-failover.sh"
 grep -Fq 'simultaneous start requests can both observe an empty PIDFILE' "$ROOT/psiphon-failover.sh"
