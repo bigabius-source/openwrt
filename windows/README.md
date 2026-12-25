@@ -38,7 +38,7 @@ The desktop shell includes a local subscription source manager:
 - import VLESS, VMess, Trojan, Shadowsocks, Hysteria2 and TUIC URI links;
 - replace profiles belonging to a source only after its response has been downloaded and parsed successfully;
 - browse imported server profiles, select one as the active profile, and show that selection on the dashboard;
-- locally inspect supported URI profiles as a temporary compatibility/diagnostic feature; Hiddify Core will become authoritative for parsing and runtime configuration;
+- use Hiddify Core 6.2.1 as the authoritative parser for the selected profile after the local Core API starts; the legacy URI parser remains only for displaying imported server metadata;
 - validate a selected profile from the server manager without launching the core or changing system networking;
 - use a custom Sulfat application icon in Explorer, the taskbar and the window;
 - create a Sulfat.lnk desktop shortcut automatically on first launch (without overwriting an existing shortcut);
@@ -52,10 +52,10 @@ A refresh of all sources reports per-source errors. Changes are saved atomically
 This is not yet a functional VPN client. In particular:
 - the old standalone sing-box config-generation path has been removed; the app must use Hiddify Core's parser and gRPC lifecycle API;
 - unsupported transport variants and provider-specific subscription formats may be rejected or skipped;
-- Hiddify Core 6.2.1 is bundled and its release archive is SHA-256 verified, but the gRPC/FFI runtime integration is not yet wired into the UI;
-- no VPN tunnel, DNS integration, Windows service, firewall changes, or traffic routing is implemented;
+- Hiddify Core 6.2.1 is bundled and its release archive is SHA-256 verified; the app now initializes the native Core frontend on startup, authenticates to its loopback gRPC API with mTLS, verifies the reported Core version, and sends the selected profile to `Core.Parse`; the dashboard reports Core startup or parser errors;
+- no VPN tunnel, DNS integration, Windows admin background-service flow, firewall changes, or traffic routing is implemented;
 - no privileged operation currently invokes the elevation helper; UAC behavior will become active as networking and system integration are implemented;
-- the Connect action remains unavailable until the core lifecycle and routing components are implemented and tested.
+- the Connect action remains intentionally unavailable until Core.Start/Stop, admin background-service/TUN setup, routing, and real Windows traffic tests are implemented.
 
 ## Build
 
