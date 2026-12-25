@@ -77,9 +77,11 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            HiddifyCoreHost.TraceFailure(ex);
             CoreComponentStatus.Text = "Ошибка запуска Core";
             CoreComponentStatus.Foreground = Brushes.IndianRed;
-            CoreDetailStatus.Text = ex.Message;
+            CoreDetailStatus.Text = ex.Message + Environment.NewLine +
+                "Диагностика: " + HiddifyCoreHost.DiagnosticsFilePath;
         }
 
         RefreshProfileSummary();
