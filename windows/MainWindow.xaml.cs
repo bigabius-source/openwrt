@@ -23,6 +23,15 @@ public partial class MainWindow : Window
         {
             await App.Services.InitializeCoreAsync();
             _coreReady = true;
+            App.Services.VpnController!.OutboundInfoUpdated += (name, delay, upload, download) =>
+                Dispatcher.Invoke(() =>
+                {
+                    ActiveDelayText.Text = delay > 0 ? $"{delay} мс" : "Нет измерения";
+                    TrafficTotalText.Text = FormatBytes(Math.Max(0, upload) + Math.Max(0, download));
+                    TrafficDetailText.Text = $"Через Core: ↓ {FormatBytes(Math.Max(0, download))}  ↑ {FormatBytes(Math.Max(0, upload))}";
+                    if (!string.IsNullOrWhiteSpace(name) && !name.StartsWith("Нет данных от Core:", StringComparison.Ordinal))
+                        ActiveProfileDescription.Text = $"Выход Core: {name}";
+                });
             App.Services.VpnController!.ConnectionLost += message =>
                 Dispatcher.Invoke(() =>
                 {
@@ -192,6 +201,20 @@ public partial class MainWindow : Window
             TunComponentStatus.Text = "Не активен";
             TunComponentStatus.Foreground = Brushes.Gray;
         }
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        if (bytes < 0) return "—";
+        string[] units = { "B", "KB", "MB", "GB", "TB" };
+        double value = bytes;
+        var unit = 0;
+        while (value >= 1024 && unit < units.Length - 1)
+        {
+            value /= 1024;
+            unit++;
+        }
+        return $"{value:0.##} {units[unit]}";
     }
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => Subscriptions_Click(sender, e);
