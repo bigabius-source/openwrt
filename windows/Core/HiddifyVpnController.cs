@@ -1,0 +1,327 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net.Security;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using Grpc.Core;
+using Grpc.Net.Client;
+using Google.Protobuf;
+using Hcommon;
+using Hcore;
+using Adminbgservice;
+
+namespace Sulfat.Windows.Core;
+
+/// <summary>
+/// Owns the Windows VPN lifecycle through Hiddify Core 6.2.1.
+/// The UI process stays unelevated; Hiddify's own admin background service owns TUN.
+/// </summary>
+public sealed class HiddifyVpnController : IAsyncDisposable
+{
+    private const int AdminServicePort = 18020;
+    private static readonly TimeSpan RpcTimeout = TimeSpan.FromSeconds(15);
+    private readonly HiddifyCoreHost _host;
+    private GrpcChannel? _serviceChannel;
+    private HiddifyAdminBG.HiddifyAdminBGClient? _serviceClient;
+    private Metadata? _serviceHeaders;
+    private bool _usingAdminService;
+
+    public HiddifyVpnController(HiddifyCoreHost host) => _host = host;
+
+    public bool IsConnected { get; private set; }
+
+    public async Task ConnectAsync(string profileContent, string profileName, CancellationToken cancellationToken = default)
+    {
+        if (IsConnected) return;
+        if (string.IsNullOrWhiteSpace(profileContent))
+            throw new InvalidOperationException("Профиль пуст.");
+
+        var parsed = await _host.ParseAsync(profileContent, cancellationToken);
+        if ((int)parsed.ResponseCode != 0 || string.IsNullOrWhiteSpace(parsed.Content))
+            throw new InvalidOperationException("Hiddify Core не смог разобрать профиль: " + parsed.Message);
+
+        var settings = BuildSettingsJson(enableTun: true);
+        var foregroundSettings = BuildSettingsJson(enableTun: false);
+        var settingsResponse = await _host.Client.ChangeHiddifySettingsAsync(
+            new ChangeHiddifySettingsRequest { HiddifySettingsJson = foregroundSettings },
+            deadline: DateTime.UtcNow.Add(RpcTimeout),
+            cancellationToken: cancellationToken);
+        EnsureCoreResponse(settingsResponse);
+
+        var decision = await _host.Client.NeedAdminBgServiceAsync(
+            new NeedAdminBgServiceRequest
+            {
+                ServiceMode = "vpn",
+                HiddifySettingsJson = settings,
+                AdminPreference = (AdminPreference)0
+            },
+            deadline: DateTime.UtcNow.Add(RpcTimeout),
+            cancellationToken: cancellationToken);
+
+        switch ((int)decision.Decision)
+        {
+            case 1: // service already installed and connected
+            case 2: // needs elevation / install
+                await EnsureAdminServiceAsync(parsed.Content, profileName, settings, cancellationToken);
+                break;
+            case 0: // already elevated; the foreground Core can own TUN
+                await StartForegroundAsync(parsed.Content, profileName, cancellationToken);
+                break;
+            case 3:
+                throw new InvalidOperationException(
+                    "Hiddify Core сообщает, что этому профилю нужны права администратора. Для VPN требуется штатная служба Hiddify.");
+            default:
+                throw new InvalidOperationException("Неизвестное решение Hiddify Core по службе администратора.");
+        }
+
+        IsConnected = true;
+    }
+
+    private async Task EnsureAdminServiceAsync(
+        string configContent,
+        string configName,
+        string settingsJson,
+        CancellationToken cancellationToken)
+    {
+        var cliPath = Path.Combine(AppContext.BaseDirectory, "HiddifyCore.exe");
+        var adminPath = Path.Combine(AppContext.BaseDirectory, "HiddifyAdmin.exe");
+        if (!File.Exists(cliPath) || !File.Exists(adminPath))
+            throw new FileNotFoundException("В комплекте Sulfat отсутствуют HiddifyCore.exe или HiddifyAdmin.exe.");
+
+        var request = new EnsureAdminBgServiceRequest
+        {
+            ConfigContent = configContent,
+            ConfigName = configName,
+            SettingsJson = settingsJson,
+            DisableMemoryLimit = false,
+            OwnerPid = Environment.ProcessId,
+            CliPath = cliPath,
+            OwnerUser = Environment.UserName,
+            ProxyOnly = false
+        };
+
+        EnsureAdminBgServiceProgress? lastProgress = null;
+        string? lastMessage = null;
+        using var call = _host.Client.EnsureAdminBgService(
+            request,
+            deadline: DateTime.UtcNow.AddMinutes(3),
+            cancellationToken: cancellationToken);
+
+        while (await call.ResponseStream.MoveNext(cancellationToken))
+        {
+            var item = call.ResponseStream.Current;
+            lastProgress = item.Progress;
+            lastMessage = item.Message;
+
+            if ((int)item.Progress == 3)
+                throw new UnauthorizedAccessException(
+                    string.IsNullOrWhiteSpace(item.Message) ? "Пользователь отменил запрос UAC." : item.Message);
+            if ((int)item.Progress == 4)
+                throw new InvalidOperationException(
+                    string.IsNullOrWhiteSpace(item.Message) ? "Не удалось запустить службу Hiddify." : item.Message);
+        }
+
+        if ((int?)lastProgress != 2)
+            throw new InvalidOperationException(
+                string.IsNullOrWhiteSpace(lastMessage) ? "Служба Hiddify не подтвердила запуск." : lastMessage);
+
+        var dataDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            "Hiddify", "AdminBgService");
+        var secretPath = Path.Combine(dataDir, "control.secret");
+        var certificatePath = Path.Combine(dataDir, "control.crt");
+
+        if (!File.Exists(secretPath) || !File.Exists(certificatePath))
+            throw new FileNotFoundException("Служба Hiddify запущена, но её управляющие credentials не найдены в ProgramData.");
+
+        var secret = (await File.ReadAllTextAsync(secretPath, cancellationToken)).Trim();
+        if (secret.Length < 32)
+            throw new InvalidOperationException("Секрет управляющего API службы Hiddify повреждён.");
+
+        var certificatePem = await File.ReadAllTextAsync(certificatePath, cancellationToken);
+        var pinned = X509Certificate2.CreateFromPem(certificatePem);
+        var handler = new SocketsHttpHandler
+        {
+            SslOptions = new SslClientAuthenticationOptions
+            {
+                RemoteCertificateValidationCallback = (_, certificate, _, _) =>
+                {
+                    if (certificate is null) return false;
+                    using var presented = new X509Certificate2(certificate);
+                    return CryptographicOperations.FixedTimeEquals(presented.RawData, pinned.RawData);
+                }
+            }
+        };
+
+        _serviceChannel = GrpcChannel.ForAddress(
+            $"https://127.0.0.1:{AdminServicePort}",
+            new GrpcChannelOptions { HttpHandler = handler });
+        _serviceClient = new HiddifyAdminBG.HiddifyAdminBGClient(_serviceChannel);
+        _serviceHeaders = new Metadata { { "x-hiddify-secret", secret } };
+
+        var status = await _serviceClient.StatusAsync(
+            new Empty(),
+            headers: _serviceHeaders,
+            deadline: DateTime.UtcNow.Add(RpcTimeout),
+            cancellationToken: cancellationToken);
+        if (!string.Equals(status.Message, "started", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Служба Hiddify ответила, но движок не запущен: " + status.Message);
+
+        _usingAdminService = true;
+    }
+
+    private async Task StartForegroundAsync(
+        string configContent,
+        string configName,
+        CancellationToken cancellationToken)
+    {
+        var response = await _host.Client.StartAsync(
+            new StartRequest
+            {
+                ConfigContent = configContent,
+                ConfigName = configName,
+                DisableMemoryLimit = false
+            },
+            deadline: DateTime.UtcNow.Add(RpcTimeout),
+            cancellationToken: cancellationToken);
+        if ((int)response.MessageType != 0 && (int)response.MessageType != 6)
+            throw new InvalidOperationException("Hiddify Core не принял запуск: " + response.Message);
+
+        using var call = _host.Client.CoreInfoListener(
+            new Empty(),
+            deadline: DateTime.UtcNow.AddMinutes(2),
+            cancellationToken: cancellationToken);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromMinutes(2));
+
+        while (await call.ResponseStream.MoveNext(timeout.Token))
+        {
+            var state = (int)call.ResponseStream.Current.CoreState;
+            if (state is 2 or 5) return; // STARTED or WAITING: engine is up
+            if (state == 6)
+                throw new InvalidOperationException("Ядро запущено, но все серверы недоступны.");
+            if (state == 0)
+                throw new InvalidOperationException("Hiddify Core остановился во время подключения.");
+        }
+
+        throw new InvalidOperationException("Hiddify Core не подтвердил запуск VPN.");
+    }
+
+    public async Task DisconnectAsync(CancellationToken cancellationToken = default)
+    {
+        if (_usingAdminService && _serviceClient is not null && _serviceHeaders is not null)
+        {
+            try
+            {
+                await _serviceClient.StopAsync(
+                    new Empty(),
+                    headers: _serviceHeaders,
+                    deadline: DateTime.UtcNow.AddSeconds(15),
+                    cancellationToken: cancellationToken);
+            }
+            finally
+            {
+                _serviceChannel?.Dispose();
+                _serviceChannel = null;
+                _serviceClient = null;
+                _serviceHeaders = null;
+                _usingAdminService = false;
+            }
+        }
+        else
+        {
+            var response = await _host.Client.StopAsync(
+                new Empty(),
+                deadline: DateTime.UtcNow.AddSeconds(15),
+                cancellationToken: cancellationToken);
+            if ((int)response.MessageType != 0 && (int)response.MessageType != 7)
+                throw new InvalidOperationException("Не удалось остановить Hiddify Core: " + response.Message);
+        }
+
+        IsConnected = false;
+    }
+
+    private static void EnsureCoreResponse(CoreInfoResponse response)
+    {
+        if ((int)response.MessageType is not (0 or 6))
+            throw new InvalidOperationException("Hiddify Core: " + response.Message);
+    }
+
+    private static string BuildSettingsJson(bool enableTun)
+    {
+        // Defaults are taken from Hiddify Core v6.2.1 DefaultHiddifyOptions.
+        // Sulfat currently exposes no DNS/routing editor; keep the engine defaults explicit.
+        var settings = new
+        {
+            enable_full_config = false,
+            log_level = "warn",
+            log_file = "data/box.log",
+            enable_clash_api = true,
+            clash_api_port = 16756,
+            web_secret = "",
+            region = "other",
+            block_ads = false,
+            use_xray_core_when_possible = false,
+            rules = Array.Empty<object>(),
+            dns_options = new
+            {
+                remote_dns_address = "1.1.1.1",
+                remote_dns_domain_strategy = 0,
+                direct_dns_address = "1.1.1.1",
+                direct_dns_domain_strategy = 0,
+                independent_dns_cache = false,
+                enable_fake_dns = false,
+                enable_dns_routing = false
+            },
+            inbound_options = new
+            {
+                enable_tun = enableTun,
+                enable_tun_service = false,
+                set_system_proxy = false,
+                mixed_port = 12334,
+                tproxy_port = 12335,
+                redirect_port = 12336,
+                direct_port = 12337,
+                mtu = 9000,
+                strict_route = true,
+                tun_stack = "mixed"
+            },
+            url_test_options = new
+            {
+                connection_test_url = "http://cp.cloudflare.com/",
+                url_test_interval = 600000
+            },
+            route_options = new
+            {
+                resolve_destination = false,
+                ipv6_mode = 0,
+                bypass_lan = true,
+                allow_connection_from_lan = false
+            },
+            tls_tricks = new
+            {
+                enable_fragment = false,
+                fragment_size = new { from = 10, to = 100 },
+                fragment_sleep = new { from = 50, to = 200 },
+                mixed_sni_case = false,
+                enable_padding = false,
+                padding_size = new { from = 1200, to = 1500 }
+            }
+        };
+
+        return System.Text.Json.JsonSerializer.Serialize(settings);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (IsConnected) await DisconnectAsync();
+        }
+        catch
+        {
+            // App shutdown must remain possible if the service has already disappeared.
+        }
+        _serviceChannel?.Dispose();
+    }
+}
