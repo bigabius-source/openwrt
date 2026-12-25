@@ -21,6 +21,30 @@ public partial class ServerManagerWindow : Window
         }
     }
 
+    private void Validate_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProfilesList.SelectedItem is not ServerProfile selected)
+        {
+            MessageBox.Show("Сначала выберите сервер.", "Sulfat",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            var outbound = _services.SingBoxConfigBuilder.BuildOutbound(selected);
+            var protocol = outbound["type"]?.GetValue<string>() ?? selected.Protocol;
+            MessageBox.Show(
+                $"Профиль «{selected.Name}» успешно преобразован в outbound sing-box.\n\nПротокол: {protocol}\nСервер: {selected.ServerAddress}:{selected.ServerPort?.ToString() ?? "—"}\n\nЭто проверка генератора. Ядро ещё не запущено, трафик через VPN не направляется.",
+                "Проверка профиля", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Не удалось создать outbound-конфигурацию:\n\n" + ex.Message,
+                "Проверка профиля", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void Select_Click(object sender, RoutedEventArgs e)
     {
         if (ProfilesList.SelectedItem is not ServerProfile selected)
