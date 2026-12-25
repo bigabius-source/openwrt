@@ -3,6 +3,8 @@ set -eu
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 sh -n "$ROOT/psiphon-failover.sh"
 sh -n "$ROOT/router-supervisor.sh"
+sh -n "$ROOT/router-runtime.sh"
+grep -Fq 'core_matches "$core_pid" && [ "$n" -lt 8 ]' "$ROOT/router-runtime.sh"
 sh -n "$ROOT/www/cgi-bin/router-mode"
 grep -Fq 'BAD_LIMIT=3' "$ROOT/psiphon-failover.sh"
 grep -Fq 'GOOD_LIMIT=2' "$ROOT/psiphon-failover.sh"
