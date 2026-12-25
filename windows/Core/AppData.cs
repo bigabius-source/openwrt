@@ -9,6 +9,7 @@ public sealed class AppData
     public List<ServerProfile> Profiles { get; set; } = [];
     public string? SelectedProfileId { get; set; }
     public RoutingSettings Routing { get; set; } = new();
+    public PsiphonSettings Psiphon { get; set; } = new();
 }
 
 public sealed class SubscriptionSource
@@ -44,4 +45,11 @@ public enum RoutingMode
     Global,
     RuleBased,
     Direct
+}
+
+public sealed class PsiphonSettings
+{
+    // Matches the OpenWrt edition: automatic fallback is enabled by default.
+    public bool AutomaticFallbackEnabled { get; set; } = true;
+    public string EgressRegion { get; set; } = "AUTO";
 }
