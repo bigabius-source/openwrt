@@ -67,10 +67,14 @@ jobs:
           grep -Fq 'platform.sh' install.sh
           grep -Fq 'sulfat_platform_require_install' install.sh
           grep -Fq 'SULFAT_PACKAGE_MANAGER' install.sh
+          grep -Fq 'sulfat_platform_router_supported' install.sh
+          grep -Fq 'sulfat_platform_router_supported()' platform.sh
           grep -Fq 'apk extract --allow-untrusted --destination' core-fetch.sh
           grep -Fq 'opkg --offline-root' core-fetch.sh
           grep -Fq 'browser_download_url' core-fetch.sh
           grep -Fq 'sha256:' core-fetch.sh
+          grep -Fq 'core-mirror-v6.2.1' core-fetch.sh
+          grep -Fq 'CORE_API=' core-fetch.sh
           ! grep -Fq 'releases/assets/' install.sh
           grep -Fq 'REPO_CDN=' install.sh
           grep -Fq 'download_repo_file()' install.sh
