@@ -6,14 +6,14 @@
 
 <h3 align="center">A lightweight proxy control panel for OpenWrt</h3>
 <p align="center">
-  <strong>Powered by Hiddify Core</strong> · OpenWrt 25.12+ · x86_64
+  <strong>Powered by Hiddify Core</strong> · OpenWrt 23.05+ · multi-architecture (experimental)
 </p>
 
 <p align="center">
   <a href="https://github.com/bigabius-source/openwrt/actions/workflows/validate.yml"><img src="https://github.com/bigabius-source/openwrt/actions/workflows/validate.yml/badge.svg?branch=main" alt="Validation"></a>
   <a href="https://github.com/bigabius-source/openwrt/actions/workflows/core-smoke.yml"><img src="https://github.com/bigabius-source/openwrt/actions/workflows/core-smoke.yml/badge.svg?branch=main" alt="Hiddify Core smoke tests"></a>
-  <img src="https://img.shields.io/badge/platform-OpenWrt%2025.12%2B-00A67D" alt="OpenWrt 25.12+">
-  <img src="https://img.shields.io/badge/architecture-x86__64-64748b" alt="x86_64">
+  <img src="https://img.shields.io/badge/platform-OpenWrt%2023.05%2B-00A67D" alt="OpenWrt 23.05+">
+  <img src="https://img.shields.io/badge/architectures-multi--arch-64748b" alt="Multi-architecture experimental">
   <img src="https://img.shields.io/badge/status-experimental-orange" alt="Experimental">
 </p>
 
@@ -125,7 +125,21 @@ See [current implementation and limitations](docs/STATUS.md) for platform requir
 
 ## Quick start
 
-**Supported target:** OpenWrt 25.12 or newer, x86_64.
+### Universal installer (experimental)
+
+A multi-architecture installer is available on the dedicated [`test/universal-openwrt-platform` branch](https://github.com/bigabius-source/openwrt/tree/test/universal-openwrt-platform). It detects the OpenWrt release, CPU/package architecture and package manager (APK or OPKG), checks platform capabilities and selects a pinned Hiddify Core package for supported architecture names. The branch is experimental: x86_64 on OpenWrt 25.12.2 has been installed and tested on a real router, including restoration of saved subscriptions/profile and working transparent routing. Other architecture families have passed package-matrix and upstream SHA-256 metadata audits, but have **not** been run on physical devices. Do not interpret package availability as an end-to-end compatibility guarantee.
+
+Run the universal test-branch installer as root:
+
+```sh
+wget -O /tmp/sulfat-router-install.sh https://raw.githubusercontent.com/bigabius-source/openwrt/test/universal-openwrt-platform/install.sh && SULFAT_REPO_BRANCH=test/universal-openwrt-platform sh /tmp/sulfat-router-install.sh
+```
+
+The installer currently considers OpenWrt 23.05+; transparent router mode additionally requires compatible `firewall4`/`nftables`, TUN and NFQUEUE support. Devices without the required transparent-routing capabilities may be limited to proxy-only operation. RAM, writable temporary storage, kernel configuration, target-specific package ABI and Core runtime performance must also be suitable. See [platform compatibility and test status](docs/STATUS.md#platform-compatibility) and [installation requirements](docs/INSTALLATION.md#platform-selection).
+
+### Current main-branch installer (tested target)
+
+**Supported and device-tested target for the main branch:** OpenWrt 25.12 or newer, x86_64. This is the established main-branch install link and remains available below the experimental universal installer.
 
 **Web panel:** after installation, open `https://<router-address>:8088` in a browser, or use **LuCI → Services → Sulfat**. The LuCI shortcut opens the same HTTPS panel; it does not change router networking. Replace `<router-address>` with the router's LAN IP address or hostname. Sign in as `root` with the router's actual OpenWrt password. A configured root password is required; passwordless login is not supported. The installer creates a self-signed HTTPS certificate, so the browser will show a certificate warning until you trust that certificate.
 
@@ -162,7 +176,7 @@ Hiddify Core is the work of its original authors. Sulfat is a separate project a
 
 ## Documentation
 
-- [Project status, supported platform and known limitations](docs/STATUS.md)
+- [Project status, platform compatibility matrix and known limitations](docs/STATUS.md)
 - [Installation, updates and safety notes](docs/INSTALLATION.md)
 - [Hiddify Core attribution and licensing](docs/HIDDIFY-CORE.md)
 - [Psiphon component, maintenance-connectivity behavior and legal notices](docs/PSIPHON.md)
