@@ -52,7 +52,7 @@ Acceptance by the input handler only means that Sulfat recognizes the link forma
 
 The following Core protocol and feature families have not each been independently validated end to end by the Sulfat project: VMess, Trojan, Shadowsocks, Hysteria 2, TUIC, WireGuard, AmneziaWG, SOCKS, HTTP proxy, ShadowTLS, NaiveProxy, Mieru, Psiphon, DNSTT, MasterDNS and Soar. Their presence in the Core build or upstream documentation must not be read as a Sulfat compatibility guarantee.
 
-Sulfat also accepts **HTTP/HTTPS subscription URLs** and the **Hiddify** `hiddify://` profile-link format. HTTP/HTTPS are delivery methods, not proxy protocols.
+Sulfat accepts **HTTP/HTTPS subscription URLs**, the **Hiddify** `hiddify://` profile-link format, and individual proxy URIs: `vless://`, `vmess://`, `trojan://`, `ss://`, `tuic://`, `hy2://` and `hysteria2://`. HTTP/HTTPS are delivery methods, not proxy protocols. Individual proxy URIs are passed directly to Hiddify Core; they are not downloaded as subscription URLs. A URI is accepted only when the bundled Core can parse it.
 
 ### Server selection
 
