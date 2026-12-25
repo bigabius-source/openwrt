@@ -82,3 +82,7 @@ sulfat_platform_require_install() {
   command -v wget >/dev/null 2>&1 || { echo "wget is required." >&2; return 1; }
   command -v tar >/dev/null 2>&1 || { echo "tar is required." >&2; return 1; }
 }
+
+sulfat_platform_router_supported() {
+  [ "$SULFAT_HAS_NFT" = 1 ] && [ "$SULFAT_HAS_FW4" = 1 ]
+}
