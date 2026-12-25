@@ -264,6 +264,10 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         _serviceClient = new HiddifyAdminBG.HiddifyAdminBGClient(_serviceChannel);
         _serviceHeaders = new Metadata { { "x-hiddify-secret", secret } };
 
+        // Keep the stop handle as soon as the authenticated channel exists. If the
+        // status probe fails, the UI must still be able to clean up the started service.
+        _usingAdminService = true;
+
         var status = await _serviceClient.StatusAsync(
             new Empty(),
             headers: _serviceHeaders,
@@ -272,7 +276,6 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         if (!string.Equals(status.Message, "started", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Служба Hiddify ответила, но движок не запущен: " + status.Message);
 
-        _usingAdminService = true;
     }
 
     private async Task StartForegroundAsync(
