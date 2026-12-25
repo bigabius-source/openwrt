@@ -71,6 +71,11 @@ public sealed class HiddifyVpnController : IAsyncDisposable
                 await EnsureAdminServiceAsync(parsed.Content, profileName, settings, cancellationToken);
                 break;
             case 0: // already elevated; the foreground Core can own TUN
+                var elevatedSettings = await _host.Client.ChangeHiddifySettingsAsync(
+                    new ChangeHiddifySettingsRequest { HiddifySettingsJson = settings },
+                    deadline: DateTime.UtcNow.Add(RpcTimeout),
+                    cancellationToken: cancellationToken);
+                EnsureCoreResponse(elevatedSettings);
                 await StartForegroundAsync(parsed.Content, profileName, cancellationToken);
                 break;
             case 3:
