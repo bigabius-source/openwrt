@@ -136,7 +136,7 @@ public partial class SubscriptionManagerWindow : Window
         }
     }
 
-    private void Delete_Click(object sender, RoutedEventArgs e)
+    private async void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (SubscriptionsList.SelectedItem is not SubscriptionSource selected)
         {
@@ -145,27 +145,58 @@ public partial class SubscriptionManagerWindow : Window
             return;
         }
 
+        var profilesToRemove = _services.Data.Profiles
+            .Where(x => string.Equals(x.SubscriptionId, selected.Id, StringComparison.Ordinal))
+            .ToList();
+        var selectedProfileWillBeRemoved = profilesToRemove.Any(
+            x => string.Equals(x.Id, _services.Data.SelectedProfileId, StringComparison.Ordinal));
+
         var answer = MessageBox.Show(
-            $"Удалить источник «{selected.Name}»? Это действие удалит только сохранённую ссылку.",
-            "Удаление подписки", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            $"Удалить подписку «{selected.Name}» вместе со всеми её серверами ({profilesToRemove.Count})?\n\n" +
+            "Выбранный сервер будет сброшен. Если он сейчас используется, VPN будет отключён. " +
+            "Удалённые серверы не должны появляться снова после перезапуска.",
+            "Удаление подписки и серверов", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes)
             return;
 
         var index = _subscriptions.IndexOf(selected);
-        _subscriptions.Remove(selected);
-        _services.Data.Subscriptions.Remove(selected);
+        var previousSelectedProfileId = _services.Data.SelectedProfileId;
+        var removedProfiles = profilesToRemove.ToList();
 
         try
         {
+            if (selectedProfileWillBeRemoved && _services.VpnController is not null &&
+                (_services.VpnController.IsConnected || _services.VpnController.RequiresServiceCleanup))
+            {
+                await _services.DisconnectAsync();
+            }
+
+            _services.Data.Profiles.RemoveAll(
+                x => string.Equals(x.SubscriptionId, selected.Id, StringComparison.Ordinal));
+            if (selectedProfileWillBeRemoved)
+                _services.Data.SelectedProfileId = null;
+
+            _subscriptions.Remove(selected);
+            _services.Data.Subscriptions.Remove(selected);
             _services.Save();
             UpdateView();
         }
         catch (Exception ex)
         {
-            _subscriptions.Insert(Math.Clamp(index, 0, _subscriptions.Count), selected);
-            _services.Data.Subscriptions.Add(selected);
-            MessageBox.Show("Не удалось сохранить удаление. Исходная запись восстановлена.\n\n" + ex.Message,
-                "Ошибка сохранения", MessageBoxButton.OK, MessageBoxImage.Error);
+            // Restore memory if saving fails. A stopped tunnel remains stopped; never
+            // silently reconnect a profile the user explicitly asked to delete.
+            _services.Data.Profiles.RemoveAll(x => removedProfiles.Any(
+                removed => string.Equals(removed.Id, x.Id, StringComparison.Ordinal)));
+            _services.Data.Profiles.AddRange(removedProfiles);
+            _services.Data.SelectedProfileId = previousSelectedProfileId;
+            if (!_services.Data.Subscriptions.Any(x => x.Id == selected.Id))
+                _services.Data.Subscriptions.Add(selected);
+            if (!_subscriptions.Any(x => x.Id == selected.Id))
+                _subscriptions.Insert(Math.Clamp(index, 0, _subscriptions.Count), selected);
+
+            MessageBox.Show("Не удалось завершить удаление. Данные восстановлены.\n\n" + ex.Message,
+                "Ошибка удаления", MessageBoxButton.OK, MessageBoxImage.Error);
+            UpdateView();
         }
     }
 
