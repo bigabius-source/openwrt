@@ -63,5 +63,5 @@ if APP="$TMP" STATE="$TMP/state" sh "$ROOT/psiphon-failover.sh" resolve-mode 0 1
 fi
 [ "$(APP="$TMP" STATE="$TMP/state" sh "$ROOT/psiphon-failover.sh" resolve-mode 1 0)" = subscription ]
 [ "$(APP="$TMP" STATE="$TMP/state" sh "$ROOT/psiphon-failover.sh" resolve-mode 0 0)" = standalone ]
-! grep -Eq 'uci[[:space:]]+(set|commit).*network|/etc/config/network' "$ROOT/psiphon-failover.sh"
+! grep -Eq 'uci[[:space:]]+set.*network|uci[[:space:]]+commit.*network|/etc/config/network' "$ROOT/psiphon-failover.sh"
 echo "Automatic Psiphon fallback state machine and shared router-mode integration checks passed."
