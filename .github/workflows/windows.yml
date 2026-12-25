@@ -1,0 +1,40 @@
+name: Build Sulfat for Windows
+
+on:
+  push:
+    branches: [windows]
+    paths:
+      - "windows/**"
+      - ".github/workflows/windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Restore
+        run: dotnet restore windows/Sulfat.Windows.csproj
+      - name: Publish single EXE
+        run: dotnet publish windows/Sulfat.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          $exe = Get-Item "publish/Sulfat.exe"
+          if ($exe.Length -le 1MB) { throw "Published executable is unexpectedly small: $($exe.Length) bytes" }
+          Write-Host "Sulfat.exe size: $($exe.Length) bytes"
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sulfat-Windows-x64
+          path: publish/Sulfat.exe
+          if-no-files-found: error
+          retention-days: 14
