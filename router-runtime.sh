@@ -434,6 +434,7 @@ case "${1:-}" in
   prepare-path) prepare_router_path ;;
   ensure) ensure_fw4_rules "$2" ;;
   preflight) check_route_collisions ;;
+  cleanup-orphan-nft) cleanup_orphaned_sulfat_nft ;;
   snapshot) snapshot_core_network "$2" "$3" ;;
   cleanup) cleanup_fw4_rules "$2"; cleanup_core_network ;;
   watch) router_watch "$2" "$3" ;;
