@@ -68,14 +68,22 @@ public sealed class HiddifyVpnController : IAsyncDisposable
 
         // Hiddify Core 6.2.1 contains Psiphon as a native outbound. This is the same
         // standalone input used by Sulfat's OpenWrt build; no external Psiphon process.
-        var outbound = new Dictionary<string, object>
+        // Hiddify Core v6.2.1 models Psiphon as a sing-box outbound whose
+        // PsiphonOutboundOptions live under the "options" object. The "hiddify"
+        // config key selects the Psiphon server list embedded in this exact Core build.
+        var psiphonOptions = new Dictionary<string, object>
         {
-            ["type"] = "psiphon",
-            ["tag"] = "Psiphon"
+            ["config"] = "hiddify"
         };
         var region = _psiphonRegion;
         if (!string.IsNullOrWhiteSpace(region) && !region.Equals("AUTO", StringComparison.OrdinalIgnoreCase))
-            outbound["egress_region"] = region.ToUpperInvariant();
+            psiphonOptions["egress_region"] = region.ToUpperInvariant();
+        var outbound = new
+        {
+            type = "psiphon",
+            tag = "Psiphon",
+            options = psiphonOptions
+        };
         var input = JsonSerializer.Serialize(new
         {
             outbounds = new[] { outbound },
