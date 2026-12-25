@@ -78,6 +78,10 @@ jobs:
           "$CORE" parse /tmp/sample-subscription.txt -o /tmp/parsed.json
           test -s /tmp/parsed.json
           grep -q '"outbounds"' /tmp/parsed.json
+          # A single VLESS URI must be accepted as a direct profile, not only as a subscription list.
+          sed -n '1p' /tmp/sample-subscription.txt > /tmp/single-vless-uri.txt
+          "$CORE" parse /tmp/single-vless-uri.txt -o /tmp/single-vless-parsed.json
+          jq -e '[.outbounds[]? | select(.type=="vless")]|length==1' /tmp/single-vless-parsed.json
       - name: Build config with DNS and RU routing settings
         run: |
           set -eu
