@@ -43,7 +43,14 @@ public sealed class AppServices : IAsyncDisposable
 
         var profile = Data.Profiles.FirstOrDefault(x => x.Id == Data.SelectedProfileId);
         if (profile is null)
+        {
+            if (Data.Profiles.Count == 0 && Data.Psiphon.AutomaticFallbackEnabled)
+            {
+                await _vpnController.ConnectPsiphonAsync(cancellationToken);
+                return;
+            }
             throw new InvalidOperationException("Сначала выберите сервер в разделе «Серверы».");
+        }
 
         await _vpnController.ConnectAsync(profile.ConnectionUri, profile.Name, cancellationToken);
     }
