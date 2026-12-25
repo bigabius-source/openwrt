@@ -21,7 +21,7 @@
      <TextBlock Text="РАБОЧЕЕ ПРОСТРАНСТВО" Foreground="{StaticResource Muted}" FontSize="9" Margin="8,0,0,12"/>
      <Button Content="◈   Обзор" HorizontalContentAlignment="Left" Background="#29243B" BorderBrush="#51456F" Margin="0,0,0,7"/>
      <Button Content="◎   Подписки" HorizontalContentAlignment="Left" Margin="0,0,0,7" Click="Subscriptions_Click"/>
-     <Button Content="◇   Серверы" HorizontalContentAlignment="Left" Margin="0,0,0,7"/>
+     <Button Content="◇   Серверы" HorizontalContentAlignment="Left" Margin="0,0,0,7" Click="Servers_Click"/>
      <Button Content="⇄   Маршрутизация" HorizontalContentAlignment="Left" Margin="0,0,0,7"/>
      <Button Content="⚙   Настройки" HorizontalContentAlignment="Left" Margin="0,0,0,7"/>
     </StackPanel>
@@ -58,10 +58,10 @@
      <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="18" Margin="0,0,0,16">
       <StackPanel>
        <TextBlock Text="Активный профиль" Foreground="{StaticResource Muted}" FontSize="11"/>
-       <TextBlock Text="Профиль не выбран" FontSize="18" FontWeight="SemiBold" Margin="0,7,0,5"/>
-       <TextBlock Text="После добавления подписки профили появятся здесь." Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap"/>
+       <TextBlock x:Name="ActiveProfileName" Text="Профиль не выбран" FontSize="18" FontWeight="SemiBold" Margin="0,7,0,5"/>
+       <TextBlock x:Name="ActiveProfileDescription" Text="После добавления подписки профили появятся здесь." Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap"/>
        <Separator Background="#303548" Margin="0,16,0,12"/>
-       <Grid><TextBlock Text="Сервер" Foreground="{StaticResource Muted}" FontSize="11"/><TextBlock Text="—" HorizontalAlignment="Right" FontSize="11"/></Grid>
+       <Grid><TextBlock Text="Сервер" Foreground="{StaticResource Muted}" FontSize="11"/><TextBlock x:Name="ActiveServerText" Text="—" HorizontalAlignment="Right" FontSize="11"/></Grid>
        <Grid Margin="0,9,0,0"><TextBlock Text="Задержка" Foreground="{StaticResource Muted}" FontSize="11"/><TextBlock Text="—" HorizontalAlignment="Right" FontSize="11"/></Grid>
       </StackPanel>
      </Border>
