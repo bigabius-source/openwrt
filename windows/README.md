@@ -55,8 +55,8 @@ This is not yet a functional VPN client. In particular:
 - the old standalone sing-box config-generation path has been removed; the app must use Hiddify Core's parser and gRPC lifecycle API;
 - unsupported transport variants and provider-specific subscription formats may be rejected or skipped;
 - Hiddify Core 6.2.1 is bundled and its release archive is SHA-256 verified; startup initializes the native Core frontend, authenticates to its loopback gRPC API with mTLS, verifies the reported Core version and validates the selected profile with `Core.Parse`;
-- the dashboard Connect/Disconnect action is wired to the Core and admin background-service lifecycle; CI verifies compilation and the complete native runtime bundle, but an actual VPN/TUN connection still needs testing on Windows 10/11 x64;
-- automatic detection/recovery if the Windows admin background service dies, reconnection, and live traffic statistics are not implemented yet;
+- the dashboard Connect/Disconnect action is wired to the Core and admin background-service lifecycle; it uses the service when TUN needs elevation, or starts TUN in the foreground Core if the app is already elevated; CI verifies compilation and the complete native runtime bundle, but an actual VPN/TUN connection still needs testing on Windows 10/11 x64;
+- the dashboard monitors the admin service while connected and reports a stopped/unresponsive service; automatic recovery/reconnection and live traffic statistics are not implemented yet;
 - DNS and routing settings still use explicit initial Hiddify defaults; their dedicated Sulfat UI and the full mapping of Sulfat routing modes are not implemented;
 - firewall/kill-switch options and safe recovery behavior have not been exposed or tested in Sulfat yet.
 
