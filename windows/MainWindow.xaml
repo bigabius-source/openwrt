@@ -1,0 +1,96 @@
+<Window x:Class="Sulfat.Windows.MainWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Sulfat" Width="1180" Height="760" MinWidth="980" MinHeight="650"
+ WindowStartupLocation="CenterScreen" Background="{StaticResource Bg}"
+ Foreground="{StaticResource TextMain}" FontFamily="Segoe UI">
+ <Grid>
+  <Grid.ColumnDefinitions><ColumnDefinition Width="238"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+  <Border Grid.Column="0" Background="#10131D" BorderBrush="#252A3A" BorderThickness="0,0,1,0">
+   <DockPanel Margin="20">
+    <StackPanel DockPanel.Dock="Top">
+     <StackPanel Orientation="Horizontal" Margin="4,8,0,34">
+      <Border Width="34" Height="34" CornerRadius="11" Background="{StaticResource Accent}">
+       <TextBlock Text="S" Foreground="#171326" FontSize="23" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+       <TextBlock Text="SULFAT" FontSize="18" FontWeight="Bold" LetterSpacing="2"/>
+       <TextBlock Text="WINDOWS CLIENT" FontSize="9" Foreground="{StaticResource Muted}" CharacterSpacing="120"/>
+      </StackPanel>
+     </StackPanel>
+     <TextBlock Text="РАБОЧЕЕ ПРОСТРАНСТВО" Foreground="{StaticResource Muted}" FontSize="9" Margin="8,0,0,12"/>
+     <Button Content="◈   Обзор" HorizontalContentAlignment="Left" Background="#29243B" BorderBrush="#51456F" Margin="0,0,0,7"/>
+     <Button Content="◎   Подписки" HorizontalContentAlignment="Left" Margin="0,0,0,7"/>
+     <Button Content="◇   Серверы" HorizontalContentAlignment="Left" Margin="0,0,0,7"/>
+     <Button Content="⇄   Маршрутизация" HorizontalContentAlignment="Left" Margin="0,0,0,7"/>
+     <Button Content="⚙   Настройки" HorizontalContentAlignment="Left" Margin="0,0,0,7"/>
+    </StackPanel>
+    <Border DockPanel.Dock="Bottom" Background="{StaticResource Panel}" CornerRadius="12" Padding="12" Margin="0,20,0,4">
+     <StackPanel>
+      <TextBlock Text="СОСТОЯНИЕ СИСТЕМЫ" Foreground="{StaticResource Muted}" FontSize="9" Margin="0,0,0,7"/>
+      <StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" Fill="#E8B96A" Margin="0,0,8,0"/><TextBlock Text="Не подключено" FontSize="12"/></StackPanel>
+      <TextBlock Text="Служба ещё не запущена" Foreground="{StaticResource Muted}" FontSize="10" Margin="15,4,0,0"/>
+     </StackPanel>
+    </Border>
+   </DockPanel>
+  </Border>
+  <Grid Grid.Column="1" Margin="34,28,34,28">
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <Grid Grid.Row="0" Margin="0,0,0,26">
+    <StackPanel><TextBlock Text="Обзор" FontSize="27" FontWeight="SemiBold"/><TextBlock Text="Управление защищённым подключением" Foreground="{StaticResource Muted}" Margin="0,5,0,0"/></StackPanel>
+    <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="{StaticResource Panel}" CornerRadius="8" Padding="12,7"><TextBlock Text="SULFAT  •  v0.1.0" Foreground="{StaticResource Muted}" FontSize="11"/></Border>
+   </Grid>
+   <Border Grid.Row="1" Background="#19172A" BorderBrush="#51456F" BorderThickness="1" CornerRadius="16" Padding="24" Margin="0,0,0,20">
+    <Grid>
+     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <StackPanel VerticalAlignment="Center">
+      <StackPanel Orientation="Horizontal"><Ellipse Width="9" Height="9" Fill="#E8B96A" Margin="0,0,9,0"/><TextBlock Text="ПОДКЛЮЧЕНИЕ НЕ АКТИВНО" Foreground="#C9B9FF" FontSize="10" FontWeight="SemiBold" CharacterSpacing="100"/></StackPanel>
+      <TextBlock Text="Готовы подключиться?" FontSize="24" FontWeight="SemiBold" Margin="0,12,0,5"/>
+      <TextBlock Text="Добавьте подписку и выберите сервер, чтобы начать работу." Foreground="{StaticResource Muted}" FontSize="12"/>
+     </StackPanel>
+     <Button Grid.Column="1" Content="Подключить" Width="142" Height="44" Background="{StaticResource Accent}" Foreground="#171326" FontWeight="SemiBold" VerticalAlignment="Center" Click="Connect_Click"/>
+    </Grid>
+   </Border>
+   <Grid Grid.Row="2">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="1.25*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+    <StackPanel Grid.Column="0" Margin="0,0,12,0">
+     <TextBlock Text="ТЕКУЩИЙ ПРОФИЛЬ" Foreground="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" CharacterSpacing="100" Margin="2,0,0,12"/>
+     <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="18" Margin="0,0,0,16">
+      <StackPanel>
+       <TextBlock Text="Активный профиль" Foreground="{StaticResource Muted}" FontSize="11"/>
+       <TextBlock Text="Профиль не выбран" FontSize="18" FontWeight="SemiBold" Margin="0,7,0,5"/>
+       <TextBlock Text="После добавления подписки профили появятся здесь." Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap"/>
+       <Separator Background="#303548" Margin="0,16,0,12"/>
+       <Grid><TextBlock Text="Сервер" Foreground="{StaticResource Muted}" FontSize="11"/><TextBlock Text="—" HorizontalAlignment="Right" FontSize="11"/></Grid>
+       <Grid Margin="0,9,0,0"><TextBlock Text="Задержка" Foreground="{StaticResource Muted}" FontSize="11"/><TextBlock Text="—" HorizontalAlignment="Right" FontSize="11"/></Grid>
+      </StackPanel>
+     </Border>
+     <TextBlock Text="БЫСТРЫЕ ДЕЙСТВИЯ" Foreground="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" CharacterSpacing="100" Margin="2,2,0,12"/>
+     <UniformGrid Columns="2">
+      <Button Content="＋  Добавить подписку" Margin="0,0,7,0" Click="AddSubscription_Click"/>
+      <Button Content="↻  Обновить данные" Margin="7,0,0,0" Click="Refresh_Click"/>
+     </UniformGrid>
+    </StackPanel>
+    <StackPanel Grid.Column="1" Margin="12,0,0,0">
+     <TextBlock Text="ТРАФИК" Foreground="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" CharacterSpacing="100" Margin="2,0,0,12"/>
+     <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="18" Margin="0,0,0,16">
+      <StackPanel>
+       <TextBlock Text="Использовано данных" Foreground="{StaticResource Muted}" FontSize="11"/>
+       <TextBlock Text="0 B" FontSize="26" FontWeight="SemiBold" Margin="0,7,0,4"/>
+       <TextBlock Text="Статистика появится после подключения" Foreground="{StaticResource Muted}" FontSize="10" TextWrapping="Wrap"/>
+      </StackPanel>
+     </Border>
+     <TextBlock Text="КОМПОНЕНТЫ" Foreground="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" CharacterSpacing="100" Margin="2,2,0,12"/>
+     <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="16">
+      <StackPanel>
+       <Grid><TextBlock Text="Core" FontSize="12"/><TextBlock Text="Не установлен" Foreground="#E8B96A" FontSize="10" HorizontalAlignment="Right"/></Grid>
+       <Separator Background="#303548" Margin="0,12"/>
+       <Grid><TextBlock Text="Служба Windows" FontSize="12"/><TextBlock Text="Не настроена" Foreground="{StaticResource Muted}" FontSize="10" HorizontalAlignment="Right"/></Grid>
+      </StackPanel>
+     </Border>
+    </StackPanel>
+   </Grid>
+   <TextBlock Grid.Row="3" Text="Sulfat для Windows • Независимое приложение" Foreground="#656C7E" FontSize="10" Margin="2,18,0,0"/>
+  </Grid>
+ </Grid>
+</Window>
