@@ -2,7 +2,7 @@ name: Validate
 
 on:
   push:
-    branches: [main]
+    branches: [main, test/universal-openwrt-platform]
   pull_request:
     branches: [main]
 
@@ -13,12 +13,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test portable OpenWrt platform detection
         run: sh tests/platform-smoke.sh
+      - name: Test portable OpenWrt platform detection
+        run: sh tests/platform-smoke.sh
       - name: Verify vendored RU rule-set checksums
         run: (cd assets/rules && sha256sum -c SHA256SUMS)
       - name: Check shell scripts
         run: |
           sh -n install.sh
           sh -n platform.sh
+          sh -n core-fetch.sh
           sh -n tests/platform-smoke.sh
           sh -n update-panel.sh
           sh -n luci-shortcut.sh
@@ -62,9 +65,14 @@ jobs:
           grep -Fq 'REPO_BRANCH="${SULFAT_REPO_BRANCH:-main}"' install.sh
           grep -Fq 'SULFAT_REPO_BRANCH=__SULFAT_REPO_BRANCH__ sh /tmp/sulfat-router-install.sh' install.sh
           grep -Fq 'repo-branch' www/cgi-bin/system-update
-          grep -Fq 'CORE_MIRROR_BRANCH="core-mirror-v6.2.1"' install.sh
-          grep -Fq 'CORE_MIRROR_RAW=' install.sh
-          grep -Fq 'CORE_MIRROR_CDN=' install.sh
+          grep -Fq 'core-fetch.sh' install.sh
+          grep -Fq 'platform.sh' install.sh
+          grep -Fq 'sulfat_platform_require_install' install.sh
+          grep -Fq 'SULFAT_PACKAGE_MANAGER' install.sh
+          grep -Fq 'apk extract --allow-untrusted --destination' core-fetch.sh
+          grep -Fq 'opkg --offline-root' core-fetch.sh
+          grep -Fq 'browser_download_url' core-fetch.sh
+          grep -Fq 'sha256:' core-fetch.sh
           ! grep -Fq 'releases/assets/' install.sh
           grep -Fq 'REPO_CDN=' install.sh
           grep -Fq 'download_repo_file()' install.sh
@@ -76,8 +84,8 @@ jobs:
           from pathlib import Path
           from pathlib import Path
           s=Path('install.sh').read_text()
-          stage=s.index('say "Загружаю манифест зеркала Hiddify Core Sulfat')
-          verify=s.index('CORE_ACTUAL_SHA256="$(sha256sum "$STAGE_DIR/core.tar.gz"')
+          stage=s.index('download_repo_file "core-fetch.sh"')
+          verify=s.index('SULFAT_PLATFORM_LIB="$STAGE_DIR/platform.sh" sh "$STAGE_DIR/core-fetch.sh"')
           persist=s.index('mkdir -p "$PERSIST_DIR"')
           cert=s.index('PANEL_CERT="$PERSIST_DIR/panel.crt"')
           stop=s.index('Останавливаю предыдущую установку Sulfat после проверки новой версии')
@@ -93,19 +101,22 @@ jobs:
           assert 'BACKUP_DIR' in s and 'mv "$BACKUP_DIR" "$APP_DIR"' in s
 
           assert rollback < stop, 'Rollback handler must be installed before replacement'
-          assert '[ "$CORE_MIRROR_VERSION" = "$CORE_VERSION" ]' in s
-          assert '[ "$CORE_MIRROR_SHA256" = "$CORE_SHA256" ]' in s
-          assert 'tar -tzf "$STAGE_DIR/core.tar.gz"' in s
+          core=Path('core-fetch.sh').read_text()
+          assert 'CORE_ASSET="hiddify-core-${CORE_VERSION}-r0_${SULFAT_PACKAGE_ARCH}.apk"' in core
+          assert 'CORE_ASSET="hiddify-core_${CORE_VERSION}_${SULFAT_PACKAGE_ARCH}.ipk"' in core
+          assert 'CORE_ACTUAL=$(sha256sum "$CORE_PACKAGE"' in core
+          assert 'apk extract --allow-untrusted --destination' in core
+          assert 'opkg --offline-root' in core
           assert 'CORE_VERSION_OUTPUT="$("$STAGE_DIR/hiddify-core" version 2>&1)"' in s
           assert 'sh -n "$script" || die' in s
           assert '[ -s "$PERSIST_DIR/$f" ] || cp "$APP_DIR/$f" "$PERSIST_DIR/$f"' in s
-          assert 'mv "$CORE_BIN" "$STAGE_DIR/hiddify-core"' in s
+          assert 'cp "$CORE_BIN" "$CORE_STAGE/hiddify-core"' in core
           assert 'mv "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"' in s
           assert 'cp "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"' not in s
           assert 'if [ "$REPLACEMENT_ACTIVE" = 1 ] && [ "$result" -ne 0 ]; then' in s
           assert '"$APP_DIR/hiddify-core" grpcweb --listen 127.0.0.1:18088 --workdir "$APP_DIR/work"' in s
           assert '"$APP_DIR/hiddify-core" grpcweb --connect --grpc 127.0.0.1:17078' not in s
-          print('Installer preflight, payload integrity, rollback ordering and low-memory staging verified.')
+          print('Installer preflight, architecture-aware Core integrity, rollback ordering and low-memory staging verified.')
           PY
           awk '/^cat > \/etc\/init.d\/sulfat-router <<.SULFAT_INIT.$/ {copy=1; next} copy && /^SULFAT_INIT$/ {exit} copy {print}' install.sh > /tmp/sulfat-init
           test -s /tmp/sulfat-init
