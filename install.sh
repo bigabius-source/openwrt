@@ -267,6 +267,7 @@ if [ -d "$APP_DIR" ]; then
   stop_managed "$APP_DIR/router-supervisor.pid" "$APP_DIR/router-supervisor.sh"
   stop_managed "$APP_DIR/router-watchdog.pid" "$APP_DIR/router-runtime.sh"
   stop_managed "$APP_DIR/connection-watch.pid" "$APP_DIR/connection-watch.sh"
+  stop_managed "$APP_DIR/psiphon-failover.pid" "$APP_DIR/psiphon-failover.sh"
   stop_managed "$APP_DIR/core.pid" "$APP_DIR/hiddify-core"
   stop_managed "$APP_DIR/grpcweb.pid" "$APP_DIR/hiddify-core"
   stop_managed "$APP_DIR/log-cap.pid" "$APP_DIR/log-cap.sh"
