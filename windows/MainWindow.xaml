@@ -62,7 +62,7 @@
        <TextBlock x:Name="ActiveProfileDescription" Text="После добавления подписки профили появятся здесь." Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap"/>
        <Separator Background="#303548" Margin="0,16,0,12"/>
        <Grid><TextBlock Text="Сервер" Foreground="{StaticResource Muted}" FontSize="11"/><TextBlock x:Name="ActiveServerText" Text="—" HorizontalAlignment="Right" FontSize="11"/></Grid>
-       <Grid Margin="0,9,0,0"><TextBlock Text="Задержка" Foreground="{StaticResource Muted}" FontSize="11"/><TextBlock Text="—" HorizontalAlignment="Right" FontSize="11"/></Grid>
+       <Grid Margin="0,9,0,0"><TextBlock Text="Задержка" Foreground="{StaticResource Muted}" FontSize="11"/><TextBlock x:Name="ActiveDelayText" Text="—" HorizontalAlignment="Right" FontSize="11"/></Grid>
       </StackPanel>
      </Border>
      <TextBlock Text="БЫСТРЫЕ ДЕЙСТВИЯ" Foreground="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" Margin="2,2,0,12"/>
@@ -76,8 +76,8 @@
      <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="18" Margin="0,0,0,16">
       <StackPanel>
        <TextBlock Text="Использовано данных" Foreground="{StaticResource Muted}" FontSize="11"/>
-       <TextBlock Text="0 B" FontSize="26" FontWeight="SemiBold" Margin="0,7,0,4"/>
-       <TextBlock Text="Статистика появится после подключения" Foreground="{StaticResource Muted}" FontSize="10" TextWrapping="Wrap"/>
+       <TextBlock x:Name="TrafficTotalText" Text="—" FontSize="26" FontWeight="SemiBold" Margin="0,7,0,4"/>
+       <TextBlock x:Name="TrafficDetailText" Text="Ожидание данных Hiddify Core" Foreground="{StaticResource Muted}" FontSize="10" TextWrapping="Wrap"/>
       </StackPanel>
      </Border>
      <TextBlock Text="КОМПОНЕНТЫ" Foreground="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" Margin="2,2,0,12"/>
