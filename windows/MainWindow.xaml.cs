@@ -64,7 +64,7 @@ public partial class MainWindow : Window
             ActiveProfileName.Text = "Профиль не выбран";
             ActiveProfileDescription.Text = "После импорта выберите сервер в разделе «Серверы».";
             ActiveServerText.Text = "—";
-            ConnectButton.IsEnabled = _coreReady;
+            ConnectButton.IsEnabled = false;
             return;
         }
 
