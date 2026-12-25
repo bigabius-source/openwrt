@@ -1,2 +1,38 @@
+using System.IO;
+using System.Windows;
+using Sulfat.Windows.Core;
+
 namespace Sulfat.Windows;
-public partial class App : System.Windows.Application { }
+
+public partial class App : Application
+{
+    public static AppServices Services { get; private set; } = null!;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        var dataDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Sulfat");
+        var store = new AppDataStore(Path.Combine(dataDirectory, "data.json"));
+
+        AppData data;
+        try
+        {
+            data = store.Load();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                "Не удалось прочитать локальные данные Sulfat. Исходный файл сохранён без изменений.\n\n" + ex.Message,
+                "Sulfat — ошибка хранилища",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            data = new AppData();
+        }
+
+        Services = new AppServices(store, data);
+        new MainWindow().Show();
+    }
+}
