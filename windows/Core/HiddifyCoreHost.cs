@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Security;
+using System.Net.Http;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -25,7 +26,7 @@ public sealed class HiddifyCoreHost : IAsyncDisposable
     private SocketsHttpHandler? _httpHandler;
     private bool _initialized;
 
-    public Core.CoreClient Client { get; private set; } = null!;
+    public CoreClient Client { get; private set; } = null!;
     public int Port { get; private set; }
 
     [DllImport("hiddify-core.dll", EntryPoint = "setup", CallingConvention = CallingConvention.Cdecl)]
@@ -116,7 +117,7 @@ public sealed class HiddifyCoreHost : IAsyncDisposable
             $"https://127.0.0.1:{Port}",
             new GrpcChannelOptions { HttpHandler = _httpHandler });
 
-        Client = new Core.CoreClient(_channel);
+        Client = new CoreClient(_channel);
         var version = await Client.GetCoreVersionAsync(
             new Empty(),
             deadline: DateTime.UtcNow.Add(RpcTimeout),
