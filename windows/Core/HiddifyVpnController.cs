@@ -19,7 +19,7 @@ namespace Sulfat.Windows.Core;
 /// </summary>
 public sealed class HiddifyVpnController : IAsyncDisposable
 {
-    private const int AdminServicePort = 18020;
+    private int _adminServicePort;
     private static readonly TimeSpan RpcTimeout = TimeSpan.FromSeconds(15);
     private readonly HiddifyCoreHost _host;
     private GrpcChannel? _serviceChannel;
@@ -201,6 +201,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
 
         EnsureAdminBgServiceProgress? lastProgress = null;
         string? lastMessage = null;
+        var servicePort = 0;
         using var call = _host.Client.EnsureAdminBgService(
             request,
             deadline: DateTime.UtcNow.AddMinutes(3),
@@ -211,6 +212,8 @@ public sealed class HiddifyVpnController : IAsyncDisposable
             var item = call.ResponseStream.Current;
             lastProgress = item.Progress;
             lastMessage = item.Message;
+            if (item.ServicePort is > 0 and <= 65535)
+                servicePort = (int)item.ServicePort;
 
             if ((int)item.Progress == 3)
                 throw new UnauthorizedAccessException(
@@ -223,6 +226,9 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         if ((int?)lastProgress != 2)
             throw new InvalidOperationException(
                 string.IsNullOrWhiteSpace(lastMessage) ? "Служба Hiddify не подтвердила запуск." : lastMessage);
+
+        if (servicePort == 0)
+            throw new InvalidOperationException("Служба Hiddify не сообщила порт управляющего API.");
 
         var dataDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
@@ -254,9 +260,10 @@ public sealed class HiddifyVpnController : IAsyncDisposable
 
         _serviceChannel?.Dispose();
         _serviceChannel = GrpcChannel.ForAddress(
-            $"https://127.0.0.1:{AdminServicePort}",
+            $"https://127.0.0.1:{servicePort}",
             new GrpcChannelOptions { HttpHandler = handler });
         _serviceClient = new HiddifyAdminBG.HiddifyAdminBGClient(_serviceChannel);
+        _adminServicePort = servicePort;
         _serviceHeaders = new Metadata { { "x-hiddify-secret", secret } };
 
         var status = await _serviceClient.StatusAsync(
@@ -332,6 +339,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
                 _serviceChannel = null;
                 _serviceClient = null;
                 _serviceHeaders = null;
+                _adminServicePort = 0;
                 _usingAdminService = false;
             }
         }
