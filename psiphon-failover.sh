@@ -149,7 +149,7 @@ recover_router_mode(){
     rm -rf "$RECOVERY_LOCK"
     mkdir "$RECOVERY_LOCK" 2>/dev/null || return 1
   fi
-  printf '%s\n' "$" > "$RECOVERY_LOCK/pid"
+  printf '%s\n' "$$" > "$RECOVERY_LOCK/pid"
   chmod 0700 "$RECOVERY_LOCK" 2>/dev/null || true
   chmod 0600 "$RECOVERY_LOCK/pid" 2>/dev/null || true
 
@@ -193,7 +193,7 @@ recover_router_mode(){
   fi
 
   log "Transparent router runtime is down; attempting serialized Core/TUN recovery"
-  QUERY_STRING=action=enable REQUEST_METHOD=POST CONTENT_LENGTH=8 SULFAT_INTERNAL_ACTION=1 SULFAT_FAILOVER_TRANSITION=1 sh "$APP/www/cgi-bin/router-mode" >> "$LOG" 2>&1 <<'ACTION'
+  QUERY_STRING=action=enable REQUEST_METHOD=POST CONTENT_LENGTH=8 SULFAT_INTERNAL_ACTION=1 SULFAT_FAILOVER_TRANSITION=1 SULFAT_RECOVERY_RESTART=1 sh "$APP/www/cgi-bin/router-mode" >> "$LOG" 2>&1 <<'ACTION'
 action=1
 ACTION
   if router_runtime_healthy; then
@@ -213,7 +213,7 @@ watch_loop(){
   while [ "$n" -lt 10 ]; do
     owner="$(cat "$PIDFILE" 2>/dev/null || true)"
     case "$owner" in ''|*[!0-9]*) owner="";; esac
-    if [ "$owner" = "$" ]; then break; fi
+    if [ "$owner" = "$$" ]; then break; fi
     if [ -n "$owner" ] && kill -0 "$owner" 2>/dev/null &&
        [ -r "/proc/$owner/cmdline" ] &&
        tr '\000' ' ' < "/proc/$owner/cmdline" | grep -Fq "$APP/psiphon-failover.sh watch"; then
@@ -223,8 +223,8 @@ watch_loop(){
     sleep 1
     n=$((n+1))
   done
-  if [ "$owner" != "$" ]; then
-    log "Watcher $ did not acquire PIDFILE; exiting without changing it"
+  if [ "$owner" != "$$" ]; then
+    log "Watcher $$ did not acquire PIDFILE; exiting without changing it"
     return 1
   fi
   bad=0; good=0; next_check=0
@@ -309,7 +309,7 @@ watch_loop(){
     sleep 5
   done
   owner="$(cat "$PIDFILE" 2>/dev/null || true)"
-  [ "$owner" = "$" ] && rm -f "$PIDFILE"
+  [ "$owner" = "$$" ] && rm -f "$PIDFILE"
   log "Automatic Psiphon failover/recovery watcher stopped"
 }
 start_watch(){
@@ -330,7 +330,7 @@ start_watch(){
     rmdir "$START_LOCK" 2>/dev/null || return 0
     mkdir "$START_LOCK" 2>/dev/null || return 0
   fi
-  printf '%s\n' "$" > "$START_LOCK/pid"
+  printf '%s\n' "$$" > "$START_LOCK/pid"
   chmod 0700 "$START_LOCK" 2>/dev/null || true
   chmod 0600 "$START_LOCK/pid" 2>/dev/null || true
 
