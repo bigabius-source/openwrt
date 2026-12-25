@@ -123,13 +123,33 @@ cleanup_core_network() {
         # Core may already have removed every recorded policy rule during shutdown.
         # An empty live set is safe: there is nothing left to delete or preserve.
         log_router "all previously-owned IPv$family policy rules are already absent"
-      elif cmp -s "$OWNED_DIR/ip$family.rules" "$current_rules.filtered"; then
+      # Compare each live rule with the ownership snapshot independently.
+      # Core/watchdog cleanup may already have removed only part of the snapshot.
+      awk '{$1=$1; print}' "$OWNED_DIR/ip$family.rules" > "$current_rules.snapshot-normalized"
+      awk '{$1=$1; print}' "$current_rules.filtered" > "$current_rules.live-normalized"
+      rules_safe=1
+      while IFS= read -r live_rule; do
+        [ -n "$live_rule" ] || continue
+        matches="$(awk -v r="$live_rule" '$0 == r {n++} END {print n+0}' "$current_rules.snapshot-normalized")"
+        if [ "$matches" != 1 ]; then
+          log_router "unowned or duplicate IPv$family policy rule detected; preserving policy rules"
+          rules_safe=0
+          cleanup_safe=0
+        fi
+      done < "$current_rules.live-normalized"
+      while IFS= read -r snapshot_rule; do
+        [ -n "$snapshot_rule" ] || continue
+        matches="$(awk -v r="$snapshot_rule" '$0 == r {n++} END {print n+0}' "$current_rules.live-normalized")"
+        [ "$matches" -le 1 ] || { log_router "duplicate IPv$family snapshot rule is present; preserving policy rules"; rules_safe=0; cleanup_safe=0; }
+      done < "$current_rules.snapshot-normalized"
+      if [ "$rules_safe" = 1 ]; then
         while IFS= read -r rule; do
           [ -n "$rule" ] || continue
-          priority="${rule%%:*}"
-          case "$priority" in ''|*[!0-9]*) continue;; esac
-          count="$(awk -F: -v p="$priority" '$1+0 == p+0 {n++} END {print n+0}' "$OWNED_DIR/ip$family.rules")"
-          if [ "$count" = 1 ]; then
+          normalized_rule="$(printf '%s\n' "$rule" | awk '{$1=$1; print}')"
+          matches="$(awk -v r="$normalized_rule" '$0 == r {n++} END {print n+0}' "$current_rules.live-normalized")"
+          if [ "$matches" = 1 ]; then
+            priority="${rule%%:*}"
+            case "$priority" in ''|*[!0-9]*) log_router "invalid priority in IPv$family ownership snapshot"; cleanup_safe=0; continue;; esac
             selectors="${rule#*: }"
             set -f
             set --
@@ -137,16 +157,22 @@ cleanup_core_network() {
               [ "$token" != lookup ] || token=table
               set -- "$@" "$token"
             done
-            if ! ip "-$family" rule del priority "$priority" "$@" >/dev/null 2>&1; then log_router "failed to delete unchanged IPv$family rule priority $priority"; cleanup_safe=0; fi
-          else
-            log_router "duplicate IPv$family rule priority $priority; preserving it"
-            cleanup_safe=0
+            if ip "-$family" rule del priority "$priority" "$@" >/dev/null 2>&1; then
+              remaining="$(ip "-$family" rule show 2>/dev/null | awk -v r="$normalized_rule" '{$1=$1; if ($0 == r) n++} END {print n+0}')"
+              if [ "$remaining" = 0 ]; then
+                log_router "removed owned IPv$family rule priority $priority"
+              else
+                log_router "IPv$family rule priority $priority remains after delete; preserving ownership manifest"
+                cleanup_safe=0
+              fi
+            else
+              log_router "failed to delete unchanged IPv$family rule priority $priority"
+              cleanup_safe=0
+            fi
           fi
         done < "$OWNED_DIR/ip$family.rules"
-      else
-        log_router "IPv$family policy rules changed since ownership snapshot; preserving them"
-        cleanup_safe=0
       fi
+      rm -f "$current_rules.snapshot-normalized" "$current_rules.live-normalized"
     else
       log_router "cannot inspect IPv$family policy rules; preserving them"
       cleanup_safe=0
