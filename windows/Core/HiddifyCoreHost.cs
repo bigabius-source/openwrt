@@ -221,9 +221,36 @@ public sealed class HiddifyCoreHost : IAsyncDisposable
             new("1.3.6.1.5.5.7.3.2")  // Client Authentication
         };
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(eku, false));
-        return request.CreateSelfSigned(
+        // CreateSelfSigned() returns a certificate backed by an ephemeral key.
+        // Windows Schannel/.NET gRPC cannot always acquire client credentials from
+        // that key ("platform does not support ephemeral keys"). Export the freshly
+        // generated identity to PKCS#12 and re-import it into the current user's
+        // persistent key store before handing it to SslStream.
+        using var generated = request.CreateSelfSigned(
             DateTimeOffset.UtcNow.AddMinutes(-5),
             DateTimeOffset.UtcNow.AddYears(10));
+        var pfx = generated.Export(X509ContentType.Pkcs12);
+        try
+        {
+            var persisted = new X509Certificate2(
+                pfx,
+                (string?)null,
+                X509KeyStorageFlags.UserKeySet |
+                X509KeyStorageFlags.PersistKeySet |
+                X509KeyStorageFlags.Exportable);
+            if (!persisted.HasPrivateKey)
+            {
+                persisted.Dispose();
+                throw new CryptographicException(
+                    "Windows не сохранила закрытый ключ клиентского TLS-сертификата.");
+            }
+            Trace("Client certificate imported with persistent user key; private key available");
+            return persisted;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(pfx);
+        }
     }
 
     private static async Task<int> PickLoopbackPortAsync(
