@@ -37,7 +37,7 @@ case "$url" in
   fi
   ;;
  hiddify://*|vless://*|vmess://*|trojan://*|ss://*|tuic://*|hy2://*|hysteria2://*)
-  printf '%s\\n' "$url" > "$tmp" || { echo '{"error":"Не удалось подготовить ссылку для Hiddify Core. Старые данные сохранены."}'; exit 0; }
+  printf '%s\n' "$url" > "$tmp" || { echo '{"error":"Не удалось подготовить ссылку для Hiddify Core. Старые данные сохранены."}'; exit 0; }
   ;;
  *)
   echo '{"error":"Сохранённая ссылка имеет неподдерживаемый формат. Старые данные сохранены."}'; exit 0;;
