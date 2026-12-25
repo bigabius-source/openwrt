@@ -58,7 +58,9 @@ CORE_API="/tmp/.sulfat-core-release.$.json"
 CORE_PACKAGE="$CORE_STAGE/$CORE_ASSET"
 CORE_ROOT="$CORE_STAGE/root"
 mkdir -p "$CORE_STAGE" "$CORE_ROOT"
-trap 'rm -f "$CORE_API" "$CORE_PACKAGE"; rm -rf "$CORE_ROOT"' EXIT HUP INT TERM
+cleanup_core_stage() { rm -f "$CORE_API" "$CORE_PACKAGE"; rm -rf "$CORE_ROOT"; }
+trap cleanup_core_stage EXIT
+trap 'exit 1' HUP INT TERM
 echo "Resolving pinned Hiddify Core $CORE_TAG asset for $SULFAT_PACKAGE_ARCH ($SULFAT_PACKAGE_MANAGER)…"
 wget -q -O "$CORE_API" "https://api.github.com/repos/hiddify/hiddify-core/releases/tags/$CORE_TAG" || {
   echo "Could not retrieve pinned Hiddify Core release metadata." >&2; exit 1;
