@@ -4,7 +4,7 @@ A new, standalone Windows client. This project is implemented independently and 
 
 ## Current stage
 
-The first commit establishes a native WPF desktop shell and a single-file x64 publish target. The dashboard is a UI foundation; connection, subscription parsing, core lifecycle, DNS and Windows routing are not implemented yet.
+The initial desktop shell is now backed by an independent domain model and a local JSON data store. Subscription sources, server profiles and routing preferences have their own data types. The store writes through a temporary file and replaces the previous file only after the new data is flushed. Data is kept under `%LOCALAPPDATA%\\Sulfat\\data.json`. Subscription parsing, Core lifecycle, DNS and Windows routing are not implemented yet.
 
 ## Build
 
