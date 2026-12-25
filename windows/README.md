@@ -13,6 +13,15 @@ The current target is **Windows x64 (win-x64)**. The application is published as
 
 Keep the published files together when moving or installing the application. Do not copy only Sulfat.exe.
 
+## Windows administrator permissions
+
+Sulfat must run normally without requesting administrator rights for everyday UI, subscription, and profile-management tasks. Privileged networking or system-wide operations will request elevation only when they are actually needed:
+- if Sulfat is already running with an elevated administrator token, the operation continues without a second UAC prompt;
+- otherwise, Sulfat relaunches the requested operation through the standard Windows UAC flow;
+- cancelling the UAC prompt cancels that privileged operation, not ordinary application use.
+
+Do not set the whole application manifest to require administrator privileges. The reusable elevation helper is in `Core/WindowsPrivilege.cs`; privileged operation handlers must call it at the point where elevation is required and handle all three results.
+
 ## Current stage
 
 The desktop shell includes a local subscription source manager:
@@ -39,6 +48,7 @@ This is not yet a functional VPN client. In particular:
 - unsupported transport variants and provider-specific subscription formats may be rejected or skipped;
 - no core binary is bundled, verified, updated or launched;
 - no VPN tunnel, DNS integration, Windows service, firewall changes, or traffic routing is implemented;
+- no privileged operation currently invokes the elevation helper; UAC behavior will become active as networking and system integration are implemented;
 - the Connect action remains unavailable until the core lifecycle and routing components are implemented and tested.
 
 ## Build
