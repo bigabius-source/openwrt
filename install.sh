@@ -112,6 +112,9 @@ download_repo_file "platform.sh" "$STAGE_DIR/platform.sh" || die "Не удал�
 sulfat_platform_detect
 sulfat_platform_require_install || die "Проверка платформы не пройдена."
 say "Платформа: OpenWrt $SULFAT_RELEASE, архитектура $SULFAT_PACKAGE_ARCH, пакетный менеджер $SULFAT_PACKAGE_MANAGER."
+required_tmp_kb=200000
+[ ! -d "$APP_DIR" ] || required_tmp_kb=350000
+[ "$SULFAT_TMP_KB" -ge "$required_tmp_kb" ] || die "Недостаточно свободного места в /tmp: нужно не менее $required_tmp_kb KiB (сейчас $SULFAT_TMP_KB KiB). Старый runtime не затронут."
 pkg_update() {
   case "$SULFAT_PACKAGE_MANAGER" in
     apk) apk update >/dev/null 2>&1 ;;
