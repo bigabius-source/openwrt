@@ -16,6 +16,12 @@ The installer downloads the split archive from the Sulfat-owned branch through r
 
 Normal installation, panel updates and boot recovery use Sulfat-controlled sources and do not contact Hiddify. The optional maintainer workflow contacts upstream only when deliberately rebuilding the mirror.
 
+## OpenWrt package architecture coverage
+
+The universal test branch maintains pinned Hiddify Core v6.2.1 APK and IPK assets for 31 OpenWrt package-architecture identifiers (62 package assets in total). Its CI audit compares every pinned SHA-256 value with the digest metadata on the exact upstream `v6.2.1` GitHub release. The audited matrix includes x86_64, AArch64 variants, ARM variants, MIPS/MIPSel variants, MIPS64 and RISC-V64. Unknown or unpinned package names are rejected.
+
+This confirms that matching upstream package assets and integrity pins are present; it does not prove that each binary executes on every device bearing a similar architecture label. Actual compatibility also depends on the OpenWrt target ABI, libc, kernel, available memory/storage and required networking features. Physical validation of the universal installer is currently limited to OpenWrt 25.12.2 x86_64. See the [platform compatibility status](STATUS.md#platform-compatibility).
+
 ## Embedded Psiphon dependency
 
 Hiddify Core v6.2.1 includes the upstream `Psiphon-Labs/psiphon-tunnel-core` Go module as a dependency. The exact module pseudo-version, source commit, GPL-3.0 notice, corresponding source archive and service-use caveats are documented in [Psiphon component and maintenance-connectivity notes](PSIPHON.md) and [third-party notices](../licenses/THIRD-PARTY-NOTICES.md). Sulfat does not distribute a separate Psiphon executable.
