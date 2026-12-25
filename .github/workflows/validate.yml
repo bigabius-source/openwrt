@@ -112,7 +112,7 @@ jobs:
           assert 'CORE_PINNED_SHA256=' in core
           assert '.digest' not in core, 'Upstream release metadata must not be its own checksum trust anchor'
           import re
-          pins=re.findall(r'^  (hiddify-core[^)]*)\\) CORE_PINNED_SHA256="([0-9a-f]{64})" ;;', core, re.M)
+          pins=re.findall(r'^  (hiddify-core[^)]*)[)] CORE_PINNED_SHA256="([0-9a-f]{64})" ;;', core, re.M)
           assert len(pins)==62, f'Expected 62 independently pinned Core packages, found {len(pins)}'
           pin_names={name for name, digest in pins}
           for name in ['hiddify-core-6.2.1-r0_aarch64_generic.apk','hiddify-core_6.2.1_aarch64_generic.ipk','hiddify-core-6.2.1-r0_arm_cortex-a7.apk','hiddify-core_6.2.1_mipsel_24kc.ipk','hiddify-core-6.2.1-r0_riscv64_generic.apk']:
