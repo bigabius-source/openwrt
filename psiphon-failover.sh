@@ -206,6 +206,27 @@ ACTION
   return 1
 }
 watch_loop(){
+  # A watcher must own PIDFILE before entering the recovery loop. This also
+  # makes pre-fix duplicate processes self-retire if they are restarted.
+  owner=""
+  n=0
+  while [ "$n" -lt 10 ]; do
+    owner="$(cat "$PIDFILE" 2>/dev/null || true)"
+    case "$owner" in ''|*[!0-9]*) owner="";; esac
+    if [ "$owner" = "$" ]; then break; fi
+    if [ -n "$owner" ] && kill -0 "$owner" 2>/dev/null &&
+       [ -r "/proc/$owner/cmdline" ] &&
+       tr '\\000' ' ' < "/proc/$owner/cmdline" | grep -Fq "$APP/psiphon-failover.sh watch"; then
+      log "Duplicate watcher $ detected; active watcher is $owner"
+      return 0
+    fi
+    sleep 1
+    n=$((n+1))
+  done
+  if [ "$owner" != "$" ]; then
+    log "Watcher $ did not acquire PIDFILE; exiting without changing it"
+    return 1
+  fi
   bad=0; good=0; next_check=0
   # Stay alive independently of an individual Core process. The per-Core
   # watchdog intentionally stops a Core whose TUN disappears; recover it here.
@@ -287,7 +308,8 @@ watch_loop(){
     fi
     sleep 5
   done
-  rm -f "$PIDFILE"
+  owner="$(cat "$PIDFILE" 2>/dev/null || true)"
+  [ "$owner" = "$" ] && rm -f "$PIDFILE"
   log "Automatic Psiphon failover/recovery watcher stopped"
 }
 start_watch(){
@@ -316,6 +338,19 @@ start_watch(){
   case "$old" in ''|*[!0-9]*) old="";; esac
   if [ -n "$old" ] && kill -0 "$old" 2>/dev/null && [ -r "/proc/$old/cmdline" ] &&
      tr '\\000' ' ' < "/proc/$old/cmdline" | grep -Fq "$APP/psiphon-failover.sh watch"; then
+    # Keep the PIDFILE owner and retire only additional, exact-command matches.
+    for proc in /proc/[0-9]*; do
+      p="${proc#/proc/}"
+      [ "$p" = "$old" ] && continue
+      [ -r "$proc/cmdline" ] || continue
+      cmd="$(tr '\\000' ' ' < "$proc/cmdline" 2>/dev/null || true)"
+      case "$cmd" in
+        *"$APP/psiphon-failover.sh watch"*)
+          log "Stopping duplicate watcher PID $p; PIDFILE owner is $old"
+          kill "$p" 2>/dev/null || true
+          ;;
+      esac
+    done
     rm -rf "$START_LOCK"
     return 0
   fi
