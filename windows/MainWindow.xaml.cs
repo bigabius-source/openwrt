@@ -136,6 +136,12 @@ public partial class MainWindow : Window
                 CoreComponentStatus.Foreground = Brushes.LightGreen;
                 CoreDetailStatus.Text = "Hiddify Core подтвердил запуск VPN-службы.";
                 RefreshConnectionStatus("VPN работает через Hiddify Core 6.2.1.");
+                if (App.Services.VpnController?.UsesAdminService == true)
+                {
+                    ActiveDelayText.Text = "Ожидание API";
+                    TrafficTotalText.Text = "—";
+                    TrafficDetailText.Text = "Текущая служба Hiddify подтверждает состояние VPN; поток статистики ещё не подключён.";
+                }
             }
         }
         catch (Exception ex)
