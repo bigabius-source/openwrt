@@ -27,10 +27,23 @@ public partial class MainWindow : Window
                 Dispatcher.Invoke(() =>
                 {
                     ActiveDelayText.Text = delay > 0 ? $"{delay} мс" : "Нет измерения";
-                    TrafficTotalText.Text = FormatBytes(Math.Max(0, upload) + Math.Max(0, download));
-                    TrafficDetailText.Text = $"Через Core: ↓ {FormatBytes(Math.Max(0, download))}  ↑ {FormatBytes(Math.Max(0, upload))}";
-                    if (!string.IsNullOrWhiteSpace(name) && !name.StartsWith("Нет данных от Core:", StringComparison.Ordinal))
-                        ActiveProfileDescription.Text = $"Выход Core: {name}";
+                    if (name == "Hiddify Core")
+                    {
+                        TrafficTotalText.Text = $"↓ {FormatSpeed(download)}  ↑ {FormatSpeed(upload)}";
+                        TrafficDetailText.Text = "Текущая скорость через административную службу Hiddify.";
+                    }
+                    else if (name.StartsWith("Нет данных от Clash API:", StringComparison.Ordinal))
+                    {
+                        TrafficTotalText.Text = "—";
+                        TrafficDetailText.Text = name;
+                    }
+                    else
+                    {
+                        TrafficTotalText.Text = FormatBytes(Math.Max(0, upload) + Math.Max(0, download));
+                        TrafficDetailText.Text = $"Через Core: ↓ {FormatBytes(Math.Max(0, download))}  ↑ {FormatBytes(Math.Max(0, upload))}";
+                        if (!string.IsNullOrWhiteSpace(name))
+                            ActiveProfileDescription.Text = $"Выход Core: {name}";
+                    }
                 });
             App.Services.VpnController!.ConnectionLost += message =>
                 Dispatcher.Invoke(() =>
@@ -139,8 +152,8 @@ public partial class MainWindow : Window
                 if (App.Services.VpnController?.UsesAdminService == true)
                 {
                     ActiveDelayText.Text = "Ожидание API";
-                    TrafficTotalText.Text = "—";
-                    TrafficDetailText.Text = "Текущая служба Hiddify подтверждает состояние VPN; поток статистики ещё не подключён.";
+                    TrafficTotalText.Text = "Подключение…";
+                    TrafficDetailText.Text = "Ожидание потока трафика Hiddify Core.";
                 }
             }
         }
@@ -207,6 +220,12 @@ public partial class MainWindow : Window
             TunComponentStatus.Text = "Не активен";
             TunComponentStatus.Foreground = Brushes.Gray;
         }
+    }
+
+    private static string FormatSpeed(long bytesPerSecond)
+    {
+        if (bytesPerSecond < 0) return "—";
+        return $"{FormatBytes(bytesPerSecond)}/с";
     }
 
     private static string FormatBytes(long bytes)
