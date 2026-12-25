@@ -157,7 +157,7 @@ cleanup_core_network() {
             # fwmark masks, goto actions, and "not from all" rules).
             live_priority="$(ip "-$family" rule show 2>/dev/null | awk -F: -v p="$priority" '$1+0 == p { $1=""; sub(/^:[[:space:]]*/, ""); gsub(/[[:space:]]+/, " "); print }')"
             live_priority_count="$(ip "-$family" rule show 2>/dev/null | awk -F: -v p="$priority" '$1+0 == p { n++ } END { print n+0 }')"
-            snapshot_body="$(printf '%s\\n' "$normalized_rule" | awk -F: '{$1=""; sub(/^:[[:space:]]*/, ""); gsub(/[[:space:]]+/, " "); print}')"
+            snapshot_body="$(printf '%s\n' "$normalized_rule" | awk -F: '{$1=""; sub(/^:[[:space:]]*/, ""); gsub(/[[:space:]]+/, " "); print}')"
             if [ "$live_priority_count" = 1 ] && [ "$live_priority" = "$snapshot_body" ]; then
               if ip "-$family" rule del priority "$priority" >/dev/null 2>&1; then
                 remaining="$(ip "-$family" rule show 2>/dev/null | awk -F: -v p="$priority" '$1+0 == p { n++ } END { print n+0 }')"
