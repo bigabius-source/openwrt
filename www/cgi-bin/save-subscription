@@ -1,6 +1,30 @@
 #!/bin/sh
 if [ -n "${REQUEST_METHOD:-}" ]; then case "${REMOTE_ADDR:-}" in 127.0.0.1|::1) ;; *) . /tmp/sulfat-router/auth-guard.sh;; esac; fi
 APP="${APP:-/tmp/sulfat-router}"
+friendly_name() {
+ uri="$1"
+ scheme="${uri%%://*}"
+ case "$scheme" in
+  vless) protocol="VLESS" ;;
+  vmess) protocol="VMess" ;;
+  trojan) protocol="Trojan" ;;
+  ss) protocol="Shadowsocks" ;;
+  tuic) protocol="TUIC" ;;
+  hy2|hysteria2) protocol="Hysteria 2" ;;
+  hiddify) protocol="Hiddify" ;;
+  https) protocol="HTTPS" ;;
+  http) protocol="HTTP" ;;
+  *) protocol="Подписка" ;;
+ esac
+ case "$uri" in
+  *\#*) label="${uri#*#}"; if [ -n "$label" ]; then printf '%s' "$label"; return; fi ;;
+ esac
+ rest="${uri#*://}"
+ authority="${rest%%[/?#]*}"
+ authority="${authority##*@}"
+ [ -n "$authority" ] || authority="сервер"
+ printf '%s · %s' "$protocol" "$authority"
+}
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 [ "${REQUEST_METHOD:-GET}" = POST ] || { echo '{"error":"Требуется POST-запрос."}'; exit 0; }
 len="${CONTENT_LENGTH:-0}"
