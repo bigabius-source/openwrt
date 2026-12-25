@@ -174,7 +174,7 @@ done
 for f in auth-lib.sh auth-guard.sh; do
   download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Текущая установка Sulfat не затронута; повтори запуск после восстановления доступа к GitHub."
 done
-for f in platform.sh core-fetch.sh server-pool.sh router-runtime.sh log-cap.sh connection-watch.sh psiphon-failover.sh; do
+for f in platform.sh core-fetch.sh server-pool.sh router-runtime.sh log-cap.sh connection-watch.sh psiphon-failover.sh router-supervisor.sh; do
   download_repo_file "$f" "$STAGE_DIR/$f" || die "Не удалось загрузить $f с обоих адресов. Текущая установка Sulfat не затронута."
 done
 say "Проверяю синтаксис всех загруженных shell-скриптов…"
@@ -300,7 +300,8 @@ cp "$STAGE_DIR/router-runtime.sh" "$APP_DIR/router-runtime.sh"
 cp "$STAGE_DIR/log-cap.sh" "$APP_DIR/log-cap.sh"
 cp "$STAGE_DIR/connection-watch.sh" "$APP_DIR/connection-watch.sh"
 cp "$STAGE_DIR/psiphon-failover.sh" "$APP_DIR/psiphon-failover.sh"
-chmod 0755 "$APP_DIR/router-runtime.sh" "$APP_DIR/log-cap.sh" "$APP_DIR/server-pool.sh" "$APP_DIR/connection-watch.sh" "$APP_DIR/psiphon-failover.sh" "$APP_DIR/www/cgi-bin/"*
+cp "$STAGE_DIR/router-supervisor.sh" "$APP_DIR/router-supervisor.sh"
+chmod 0755 "$APP_DIR/router-runtime.sh" "$APP_DIR/log-cap.sh" "$APP_DIR/server-pool.sh" "$APP_DIR/connection-watch.sh" "$APP_DIR/psiphon-failover.sh" "$APP_DIR/router-supervisor.sh" "$APP_DIR/www/cgi-bin/"*
 say "Собираю общий пул серверов из сохранённых подписок…"
 SULFAT_PERSIST_DIR="$PERSIST_DIR" sh "$APP_DIR/server-pool.sh" >/dev/null 2>&1 || say "Общий пул будет собран при открытии вкладки серверов."
 chmod 0755 "$APP_DIR" "$APP_DIR/www" "$APP_DIR/www/cgi-bin"
@@ -390,6 +391,8 @@ start() {
         n=$((n+1)); sleep 15
       done
     fi
+    # Start the independent recovery supervisor; it waits for the persistent enable marker.
+    if [ -x /tmp/sulfat-router/router-supervisor.sh ]; then APP=/tmp/sulfat-router sh /tmp/sulfat-router/router-supervisor.sh start; fi
     # Transparent routing is restored only when its persistent enable marker exists.
     [ -s /etc/sulfat/router-mode.enabled ] && [ ! -s /etc/sulfat/router-mode.disabled ] || exit 0
     n=0
