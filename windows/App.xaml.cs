@@ -33,6 +33,7 @@ public partial class App : Application
         }
 
         Services = new AppServices(store, data);
+        DesktopShortcut.EnsureCreated();
         new MainWindow().Show();
     }
 }
