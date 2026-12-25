@@ -68,6 +68,8 @@ jobs:
           grep -Fq 'sulfat_platform_require_install' install.sh
           grep -Fq 'SULFAT_PACKAGE_MANAGER' install.sh
           grep -Fq 'sulfat_platform_router_supported' install.sh
+          grep -Fq 'required_tmp_kb=200000' install.sh
+          grep -Fq 'required_tmp_kb=350000' install.sh
           grep -Fq 'sulfat_platform_router_supported()' platform.sh
           grep -Fq 'apk extract --allow-untrusted --destination' core-fetch.sh
           grep -Fq 'opkg --offline-root' core-fetch.sh
@@ -111,7 +113,7 @@ jobs:
           assert 'CORE_VERSION_OUTPUT="$("$STAGE_DIR/hiddify-core" version 2>&1)"' in s
           assert 'sh -n "$script" || die' in s
           assert '[ -s "$PERSIST_DIR/$f" ] || cp "$APP_DIR/$f" "$PERSIST_DIR/$f"' in s
-          assert 'cp "$CORE_BIN" "$CORE_STAGE/hiddify-core"' in core
+          assert 'mv "$CORE_BIN" "$CORE_STAGE/hiddify-core"' in core
           assert 'mv "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"' in s
           assert 'cp "$STAGE_DIR/hiddify-core" "$APP_DIR/hiddify-core"' not in s
           assert 'if [ "$REPLACEMENT_ACTIVE" = 1 ] && [ "$result" -ne 0 ]; then' in s
