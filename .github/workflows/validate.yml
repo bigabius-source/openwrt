@@ -165,15 +165,18 @@ jobs:
           PERSIST_DIR="$(mktemp -d)"
           trap 'rm -rf "$PERSIST_DIR"' EXIT
           printf '%s\n' 'https://example.com/sub?token=test' > "$PERSIST_DIR/subscription-source.txt"
+          SULFAT_PERSIST_DIR="$PERSIST_DIR" sh www/cgi-bin/subscription-list | sed '1,3d' > /tmp/sulfat-legacy-list.json
           mkdir -p "$PERSIST_DIR/catalog/vless-test"
           printf '%s\n' 'vless://secret-uuid@198.51.100.10:443?security=reality#My%20Node' > "$PERSIST_DIR/catalog/vless-test/source.txt"
           SULFAT_PERSIST_DIR="$PERSIST_DIR" sh www/cgi-bin/subscription-list | sed '1,3d' > /tmp/sulfat-subscription-list.json
           python3 - <<'PY'
           import json
+          legacy_data=json.load(open("/tmp/sulfat-legacy-list.json"))
+          assert len(legacy_data["items"]) == 1, legacy_data
+          assert legacy_data["items"][0]["url"] == "https://example.com/sub?token=test", legacy_data
+          assert legacy_data["items"][0]["active"] is True, legacy_data
           data=json.load(open("/tmp/sulfat-subscription-list.json"))
-          assert len(data["items"]) == 1, data
-          assert data["items"][0]["url"] == "https://example.com/sub?token=test", data
-          assert data["items"][0]["active"] is True, data
+          assert len(data["items"]) == 2, data
           legacy=next(item for item in data["items"] if item["id"] != "vless-test")
           vless=next(item for item in data["items"] if item["id"] == "vless-test")
           assert legacy["name"] == "HTTPS · example.com", legacy
