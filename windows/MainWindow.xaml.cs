@@ -26,7 +26,8 @@ public partial class MainWindow : Window
             App.Services.VpnController!.ConnectionLost += message =>
                 Dispatcher.Invoke(() =>
                 {
-                    ConnectButton.Content = "Подключить";
+                    ConnectButton.Content = App.Services.VpnController?.RequiresServiceCleanup == true
+                        ? "Отключить" : "Подключить";
                     ConnectButton.IsEnabled = _coreReady &&
                         App.Services.Data.Profiles.Any(x => x.Id == App.Services.Data.SelectedProfileId);
                     CoreComponentStatus.Text = "VPN остановлен";
@@ -98,7 +99,8 @@ public partial class MainWindow : Window
         ConnectButton.IsEnabled = false;
         try
         {
-            if (App.Services.VpnController?.IsConnected == true)
+            if (App.Services.VpnController?.IsConnected == true ||
+                App.Services.VpnController?.RequiresServiceCleanup == true)
             {
                 await App.Services.DisconnectAsync();
                 ConnectButton.Content = "Подключить";
