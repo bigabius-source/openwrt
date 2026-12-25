@@ -151,23 +151,28 @@ cleanup_core_network() {
           if [ "$matches" = 1 ]; then
             priority="${rule%%:*}"
             case "$priority" in ''|*[!0-9]*) log_router "invalid priority in IPv$family ownership snapshot"; cleanup_safe=0; continue;; esac
-            selectors="${rule#*: }"
-            set -f
-            set --
-            for token in $selectors; do
-              [ "$token" != lookup ] || token=table
-              set -- "$@" "$token"
-            done
-            if ip "-$family" rule del priority "$priority" "$@" >/dev/null 2>&1; then
-              remaining="$(ip "-$family" rule show 2>/dev/null | awk -v r="$normalized_rule" '{$1=$1; if ($0 == r) n++} END {print n+0}')"
-              if [ "$remaining" = 0 ]; then
-                log_router "removed owned IPv$family rule priority $priority"
+            # Delete by unique priority only. The full live rule was just
+            # compared with the ownership snapshot above; passing a reconstructed
+            # selector to "ip rule del" is fragile across iproute2 builds (notably
+            # fwmark masks, goto actions, and "not from all" rules).
+            live_priority="$(ip "-$family" rule show 2>/dev/null | awk -F: -v p="$priority" '$1+0 == p { $1=""; sub(/^:[[:space:]]*/, ""); gsub(/[[:space:]]+/, " "); print }')"
+            live_priority_count="$(ip "-$family" rule show 2>/dev/null | awk -F: -v p="$priority" '$1+0 == p { n++ } END { print n+0 }')"
+            snapshot_body="$(printf '%s\\n' "$normalized_rule" | awk -F: '{$1=""; sub(/^:[[:space:]]*/, ""); gsub(/[[:space:]]+/, " "); print}')"
+            if [ "$live_priority_count" = 1 ] && [ "$live_priority" = "$snapshot_body" ]; then
+              if ip "-$family" rule del priority "$priority" >/dev/null 2>&1; then
+                remaining="$(ip "-$family" rule show 2>/dev/null | awk -F: -v p="$priority" '$1+0 == p { n++ } END { print n+0 }')"
+                if [ "$remaining" = 0 ]; then
+                  log_router "removed owned IPv$family rule priority $priority"
+                else
+                  log_router "IPv$family rule priority $priority remains after delete; preserving ownership manifest"
+                  cleanup_safe=0
+                fi
               else
-                log_router "IPv$family rule priority $priority remains after delete; preserving ownership manifest"
+                log_router "failed to delete unchanged IPv$family rule priority $priority by unique priority"
                 cleanup_safe=0
               fi
             else
-              log_router "failed to delete unchanged IPv$family rule priority $priority"
+              log_router "IPv$family rule priority $priority changed or is not unique at deletion time; preserving it"
               cleanup_safe=0
             fi
           fi
