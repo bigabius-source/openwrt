@@ -18,12 +18,5 @@ public partial class MainWindow : Window
     private void Connect_Click(object sender, RoutedEventArgs e) =>
         MessageBox.Show("Подключение станет доступно после реализации Windows Core Service.", "Sulfat", MessageBoxButton.OK, MessageBoxImage.Information);
 
-    private void Refresh_Click(object sender, RoutedEventArgs e)
-    {
-        MessageBox.Show(
-            "Источники подписок сохранены локально. Загрузка и разбор содержимого подписок будут добавлены вместе с сетевым модулем.",
-            "Sulfat",
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
-    }
+    private void Refresh_Click(object sender, RoutedEventArgs e) => Subscriptions_Click(sender, e);
 }
