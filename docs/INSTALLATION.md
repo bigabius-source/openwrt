@@ -1,9 +1,22 @@
 # Installation and safety notes
 
+## Platform selection
+
+Two installer tracks are documented:
+
+- **Main branch (`main`) — device-tested target:** OpenWrt 25.12+ on x86_64. Use the main-branch command in the [README](../README.md) for the established target.
+- **Universal test branch (`test/universal-openwrt-platform`) — experimental:** OpenWrt 23.05+ with architecture/package selection for APK or OPKG. [Universal installer script](https://raw.githubusercontent.com/bigabius-source/openwrt/test/universal-openwrt-platform/install.sh). This branch has been physically tested on OpenWrt 25.12.2 x86_64 only. Other architecture packages are pinned and audited, but are not hardware-validated.
+
+The universal installer checks platform identity and selected capabilities. Transparent router mode requires compatible `firewall4` and `nftables`, plus usable TUN and NFQUEUE support. When those router-mode capabilities are absent, installation may be limited to proxy-only mode. A supported CPU package name alone does not guarantee that the Core can run correctly with the device's kernel, libc, storage, RAM or vendor modifications.
+
 ## Requirements
+
+For the **main-branch installer**:
 
 - OpenWrt 25.12 or newer.
 - x86_64 architecture.
+
+For the **universal test installer**, see the platform-selection notes above; the minimum release gate is OpenWrt 23.05+, subject to package and runtime compatibility.
 - Root SSH access.
 - Working access to at least one Sulfat-controlled download route: the pinned Core release mirror and the Sulfat repository's raw GitHub/jsDelivr copies. Network filters, DNS, TLS inspection and provider routing can affect these routes differently.
 - `uhttpd` with TLS support for the public panel listener. The installer may install `uhttpd`, `libustream-wolfssl20201210` and `px5g-wolfssl` if missing. BusyBox `httpd` may still be used for the private loopback subscription relay.
@@ -12,7 +25,7 @@ The installer may install the small `jq` package if it is missing. It does not b
 
 ## Install
 
-Run the one-line command from the [README](../README.md) as root. Before stopping or replacing an existing runtime, the installer downloads required files into a separate staging directory. It downloads the pinned Hiddify Core v6.2.1 archive in 8 MiB parts from the Sulfat-owned `core-mirror-v6.2.1` branch through raw GitHub, with jsDelivr as a fallback. The installer validates the manifest version and pinned SHA-256, checks the tar archive, then checks the Core version and required CLI commands. Panel files and RU geosite/geoip rule sets are fetched from this Sulfat repository; repository-file mirrors use raw GitHub and jsDelivr. If staging or validation fails, the previous runtime is left in place.
+Run the command for the intended installer track from the [README](../README.md) as root. Do not substitute the test-branch installer for the main-branch installer unless you intend to test the experimental multi-architecture path. Before stopping or replacing an existing runtime, the installer downloads required files into a separate staging directory. It downloads the pinned Hiddify Core v6.2.1 archive in 8 MiB parts from the Sulfat-owned `core-mirror-v6.2.1` branch through raw GitHub, with jsDelivr as a fallback. The installer validates the manifest version and pinned SHA-256, checks the tar archive, then checks the Core version and required CLI commands. Panel files and RU geosite/geoip rule sets are fetched from this Sulfat repository; repository-file mirrors use raw GitHub and jsDelivr. If staging or validation fails, the previous runtime is left in place.
 
 The installer reads the current LAN IPv4 address from UCI and starts the Sulfat panel on `https://<router-LAN-address>:8088`. It creates a self-signed certificate under `/etc/sulfat/subscriptions/` and protects the login session with an `HttpOnly`, `Secure`, `SameSite=Strict` cookie. The login uses the OpenWrt `rpcd` session API and accepts only `root`; Sulfat does not store the router password. The browser will show a trust warning for the self-signed certificate until you accept or install it as trusted. The installer does not rewrite the router’s existing LuCI/uhttpd configuration or UCI network/firewall configuration. However, if a saved transparent-mode marker exists—or a saved subscription causes the default transparent mode to be enabled—the installer invokes Sulfat's router-mode handler to restore runtime routing rules. This can change active packet routing even though the persistent UCI configuration is not rewritten.
 
