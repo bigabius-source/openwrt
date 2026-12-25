@@ -10,6 +10,7 @@ public sealed class AppServices
 
     public AppDataStore DataStore { get; }
     public AppData Data { get; }
+    public SubscriptionImporter SubscriptionImporter { get; } = new();
 
     public void Save() => DataStore.Save(Data);
 }
