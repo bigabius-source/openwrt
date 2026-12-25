@@ -217,7 +217,7 @@ watch_loop(){
     if [ -n "$owner" ] && kill -0 "$owner" 2>/dev/null &&
        [ -r "/proc/$owner/cmdline" ] &&
        tr '\000' ' ' < "/proc/$owner/cmdline" | grep -Fq "$APP/psiphon-failover.sh watch"; then
-      log "Duplicate watcher $ detected; active watcher is $owner"
+      log "Duplicate watcher $$ detected; active watcher is $owner"
       return 0
     fi
     sleep 1
