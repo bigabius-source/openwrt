@@ -25,11 +25,13 @@ public sealed class HiddifyVpnController : IAsyncDisposable
     private readonly HiddifyCoreHost _host;
     private GrpcChannel? _serviceChannel;
     private HiddifyAdminBG.HiddifyAdminBGClient? _serviceClient;
+    private Hcore.Core.CoreClient? _serviceCoreClient;
     private Metadata? _serviceHeaders;
     private bool _usingAdminService;
     private CancellationTokenSource? _monitorCancellation;
     private Task? _monitorTask;
     private Task? _outboundsTask;
+    private Task? _systemInfoTask;
     private readonly string _clashSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
     public event Action<string>? ConnectionLost;
@@ -103,72 +105,43 @@ public sealed class HiddifyVpnController : IAsyncDisposable
             ? MonitorAdminServiceAsync(_monitorCancellation.Token)
             : MonitorForegroundCoreAsync(_monitorCancellation.Token);
 
-        // The foreground Core exposes live outbound counters and URL-test delay over gRPC.
-        // The separate admin service currently exposes lifecycle only, so do not fabricate
-        // traffic figures when it owns the tunnel.
-        _outboundsTask = _usingAdminService
-            ? MonitorClashTrafficAsync(_monitorCancellation.Token)
-            : MonitorOutboundsAsync(_monitorCancellation.Token);
+        // Hiddify's desktop app attaches its background Core client to the authenticated
+        // admin-service channel. Outbounds and system statistics must come from the Core
+        // that actually owns the tunnel, not from the foreground parser Core.
+        _outboundsTask = MonitorOutboundsAsync(_monitorCancellation.Token);
+        _systemInfoTask = MonitorSystemInfoAsync(_monitorCancellation.Token);
     }
 
-    private async Task MonitorClashTrafficAsync(CancellationToken cancellationToken)
+    private async Task MonitorSystemInfoAsync(CancellationToken cancellationToken)
     {
-        // The admin background service exposes lifecycle RPCs only. Its embedded
-        // Hiddify Core exposes the local Clash-compatible traffic websocket instead.
-        var endpoint = new Uri("ws://127.0.0.1:16756/traffic");
-        while (!cancellationToken.IsCancellationRequested && IsConnected)
+        var client = _usingAdminService ? _serviceCoreClient : _host.Client;
+        if (client is null) return;
+
+        try
         {
-            using var socket = new ClientWebSocket();
-            socket.Options.SetRequestHeader("Authorization", "Bearer " + _clashSecret);
-            try
-            {
-                await socket.ConnectAsync(endpoint, cancellationToken);
-                var buffer = new byte[8192];
-                using var message = new MemoryStream();
-                while (socket.State == WebSocketState.Open &&
-                       !cancellationToken.IsCancellationRequested)
-                {
-                    message.SetLength(0);
-                    WebSocketReceiveResult result;
-                    do
-                    {
-                        result = await socket.ReceiveAsync(
-                            new ArraySegment<byte>(buffer), cancellationToken);
-                        if (result.MessageType == WebSocketMessageType.Close)
-                            break;
-                        message.Write(buffer, 0, result.Count);
-                    }
-                    while (!result.EndOfMessage);
+            using var call = client.GetSystemInfoStream(
+                new Empty(),
+                headers: _usingAdminService ? _serviceHeaders : null,
+                cancellationToken: cancellationToken);
 
-                    if (result.MessageType == WebSocketMessageType.Close)
-                        break;
-
-                    using var json = JsonDocument.Parse(message.ToArray());
-                    var root = json.RootElement;
-                    if (root.TryGetProperty("up", out var upValue) &&
-                        root.TryGetProperty("down", out var downValue))
-                    {
-                        var upload = upValue.GetInt64();
-                        var download = downValue.GetInt64();
-                        OutboundInfoUpdated?.Invoke("Hiddify Core", -1, upload, download);
-                    }
-                }
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            while (await call.ResponseStream.MoveNext(cancellationToken))
             {
-                return;
-            }
-            catch (Exception ex)
-            {
-                if (!cancellationToken.IsCancellationRequested)
-                    OutboundInfoUpdated?.Invoke("Нет данных от Clash API: " + ex.Message, -1, 0, 0);
-            }
+                var info = call.ResponseStream.Current;
+                if (!info.TrafficAvailable) continue;
 
+                var outbound = string.IsNullOrWhiteSpace(info.CurrentOutbound)
+                    ? "Hiddify Core"
+                    : info.CurrentOutbound;
+                OutboundInfoUpdated?.Invoke(outbound, -1, info.Uplink, info.Downlink);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
             if (!cancellationToken.IsCancellationRequested)
-            {
-                try { await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken); }
-                catch (OperationCanceledException) { return; }
-            }
+                OutboundInfoUpdated?.Invoke("Нет данных статистики Core: " + ex.Message, -1, 0, 0);
         }
     }
 
@@ -177,13 +150,19 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         try
         {
             // Ask Core to measure the currently selected route before publishing its delay.
-            await _host.Client.UrlTestActiveAsync(
+            var client = _usingAdminService ? _serviceCoreClient : _host.Client;
+            if (client is null) return;
+            var headers = _usingAdminService ? _serviceHeaders : null;
+
+            await client.UrlTestActiveAsync(
                 new Empty(),
+                headers: headers,
                 deadline: DateTime.UtcNow.AddSeconds(90),
                 cancellationToken: cancellationToken);
 
-            using var call = _host.Client.MainOutboundsInfo(
+            using var call = client.MainOutboundsInfo(
                 new Empty(),
+                headers: headers,
                 cancellationToken: cancellationToken);
 
             while (await call.ResponseStream.MoveNext(cancellationToken))
@@ -391,8 +370,9 @@ public sealed class HiddifyVpnController : IAsyncDisposable
         _serviceChannel = GrpcChannel.ForAddress(
             $"https://127.0.0.1:{servicePort}",
             new GrpcChannelOptions { HttpHandler = handler });
-        _serviceClient = new HiddifyAdminBG.HiddifyAdminBGClient(_serviceChannel);
         _serviceHeaders = new Metadata { { "x-hiddify-secret", secret } };
+        _serviceClient = new HiddifyAdminBG.HiddifyAdminBGClient(_serviceChannel);
+        _serviceCoreClient = new Hcore.Core.CoreClient(_serviceChannel, callInvoker: null);
 
         // Keep the stop handle as soon as the authenticated channel exists. If the
         // status probe fails, the UI must still be able to clean up the started service.
@@ -458,6 +438,11 @@ public sealed class HiddifyVpnController : IAsyncDisposable
             try { await _outboundsTask; } catch { }
             _outboundsTask = null;
         }
+        if (_systemInfoTask is not null)
+        {
+            try { await _systemInfoTask; } catch { }
+            _systemInfoTask = null;
+        }
 
         if (_usingAdminService && _serviceClient is not null && _serviceHeaders is not null)
         {
@@ -472,6 +457,7 @@ public sealed class HiddifyVpnController : IAsyncDisposable
             _serviceChannel?.Dispose();
             _serviceChannel = null;
             _serviceClient = null;
+            _serviceCoreClient = null;
             _serviceHeaders = null;
             _usingAdminService = false;
         }
