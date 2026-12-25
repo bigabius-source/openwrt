@@ -15,7 +15,7 @@ jobs:
         run: sh tests/platform-smoke.sh
       - name: Audit pinned Hiddify Core architecture matrix
         run: python3 tests/core-arch-matrix.py
-      - name: Verify vendored RU rule-set checksums
+      - name: Verify pinned Core checksums against upstream release\n        run: python3 tests/core-release-audit.py\n      - name: Verify vendored RU rule-set checksums
         run: (cd assets/rules && sha256sum -c SHA256SUMS)
       - name: Check shell scripts
         run: |
