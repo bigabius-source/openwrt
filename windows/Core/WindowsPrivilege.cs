@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Security.Principal;
+using System.Text;
 
 namespace Sulfat.Windows.Core;
 
@@ -47,11 +48,9 @@ public static class WindowsPrivilege
             FileName = executablePath,
             WorkingDirectory = Path.GetDirectoryName(executablePath) ?? Environment.CurrentDirectory,
             UseShellExecute = true,
-            Verb = "runas"
+            Verb = "runas",
+            Arguments = string.Join(" ", arguments.Select(QuoteArgument))
         };
-
-        foreach (var argument in arguments)
-            startInfo.ArgumentList.Add(argument);
 
         try
         {
@@ -62,5 +61,40 @@ public static class WindowsPrivilege
         {
             return ElevationResult.Cancelled;
         }
+    }
+
+    private static string QuoteArgument(string argument)
+    {
+        if (argument.Length > 0 && !argument.Any(char.IsWhiteSpace) && !argument.Contains('"'))
+            return argument;
+
+        var builder = new StringBuilder();
+        builder.Append('"');
+        var backslashes = 0;
+
+        foreach (var character in argument)
+        {
+            if (character == '\\\\')
+            {
+                backslashes++;
+                continue;
+            }
+
+            if (character == '"')
+            {
+                builder.Append('\\', backslashes * 2 + 1);
+                builder.Append('"');
+                backslashes = 0;
+                continue;
+            }
+
+            builder.Append('\\', backslashes);
+            backslashes = 0;
+            builder.Append(character);
+        }
+
+        builder.Append('\\', backslashes * 2);
+        builder.Append('"');
+        return builder.ToString();
     }
 }
