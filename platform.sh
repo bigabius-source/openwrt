@@ -39,10 +39,8 @@ sulfat_platform_detect() {
   if [ -d /sys/module/nfnetlink_queue ] && [ -d /sys/module/nft_queue ]; then SULFAT_HAS_NFQUEUE=1; fi
   [ "$SULFAT_HAS_FW4" = 1 ] && SULFAT_FIREWALL=firewall4
   [ "$SULFAT_HAS_NFT" = 1 ] && [ "$SULFAT_HAS_FW4" != 1 ] && SULFAT_FIREWALL=nftables
-  grep -E '^MemTotal:' /proc/meminfo 2>/dev/null | awk '{print $2}' | {
-    read value || value=0
-    SULFAT_RAM_KB=${value:-0}
-  }
+  SULFAT_RAM_KB=$(awk '/^MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null)
+  SULFAT_RAM_KB=${SULFAT_RAM_KB:-0}
   SULFAT_TMP_KB=$(df -Pk /tmp 2>/dev/null | awk 'NR==2 {print $4}')
   SULFAT_OVERLAY_KB=$(df -Pk /overlay 2>/dev/null | awk 'NR==2 {print $4}')
   SULFAT_TMP_KB=${SULFAT_TMP_KB:-0}
