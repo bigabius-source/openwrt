@@ -19,7 +19,6 @@ namespace Sulfat.Windows.Core;
 /// </summary>
 public sealed class HiddifyVpnController : IAsyncDisposable
 {
-    private int _adminServicePort;
     private static readonly TimeSpan RpcTimeout = TimeSpan.FromSeconds(15);
     private readonly HiddifyCoreHost _host;
     private GrpcChannel? _serviceChannel;
@@ -263,7 +262,6 @@ public sealed class HiddifyVpnController : IAsyncDisposable
             $"https://127.0.0.1:{servicePort}",
             new GrpcChannelOptions { HttpHandler = handler });
         _serviceClient = new HiddifyAdminBG.HiddifyAdminBGClient(_serviceChannel);
-        _adminServicePort = servicePort;
         _serviceHeaders = new Metadata { { "x-hiddify-secret", secret } };
 
         var status = await _serviceClient.StatusAsync(
@@ -339,7 +337,6 @@ public sealed class HiddifyVpnController : IAsyncDisposable
                 _serviceChannel = null;
                 _serviceClient = null;
                 _serviceHeaders = null;
-                _adminServicePort = 0;
                 _usingAdminService = false;
             }
         }
