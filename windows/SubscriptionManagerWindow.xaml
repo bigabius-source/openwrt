@@ -41,6 +41,7 @@
           <Trigger Property="IsSelected" Value="True"><Setter TargetName="ItemBorder" Property="Background" Value="#302A46"/></Trigger>
          </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value>
+      </Setter>
       </Style>
      </ListBox.ItemContainerStyle>
      <ListBox.ItemTemplate>
