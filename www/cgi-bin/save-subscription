@@ -9,7 +9,27 @@ case "$len" in ''|*[!0-9]*) echo '{"error":"Некорректный запро�
 body="$(dd bs=1 count="$len" 2>/dev/null)"
 case "$body" in action=1\&subscription=*) encoded="${body#action=1\&subscription=}";; subscription=*) [ "${HTTP_X_SULFAT_ACTION:-}" = 1 ] || { echo '{"error":"Нет маркера защищённого действия"}'; exit 0; }; encoded="${body#subscription=}";; *) echo '{"error":"Не найдена ссылка подписки"}'; exit 0;; esac
 case "${HTTP_ORIGIN:-}" in "http://${HTTP_HOST:-}"|"https://${HTTP_HOST:-}") ;; *) echo '{"error":"Запрос должен поступать с адреса панели."}'; exit 0;; esac
-subscription="$(printf '%b' "$(printf '%s' "$encoded" | sed 's/+/ /g; s/%/\\x/g')")"
+subscription="$(printf '%s' "$encoded" | LC_ALL=C awk '
+  BEGIN { hex = "0123456789ABCDEF" }
+  {
+    for (i = 1; i <= length($0); i++) {
+      c = substr($0, i, 1)
+      if (c == "%") {
+        if (i + 2 > length($0)) { bad = 1; exit }
+        hi = index(hex, toupper(substr($0, i + 1, 1))) - 1
+        lo = index(hex, toupper(substr($0, i + 2, 1))) - 1
+        if (hi < 0 || lo < 0) { bad = 1; exit }
+        printf "%c", hi * 16 + lo
+        i += 2
+      } else if (c == "+") {
+        printf " "
+      } else {
+        printf "%s", c
+      }
+    }
+  }
+  END { if (bad) exit 1 }
+')" || { echo '{"error":"Некорректное URL-кодирование ссылки."}'; exit 0; }
 case "$subscription" in
   http://*|https://*|hiddify://*|vless://*|vmess://*|trojan://*|ss://*|tuic://*|hy2://*|hysteria2://*) ;;
   *) echo '{"error":"Неподдерживаемый формат. Используй HTTP(S)-подписку или поддерживаемую ссылку прокси."}'; exit 0;;
