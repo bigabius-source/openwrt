@@ -36,4 +36,19 @@ public partial class App : Application
         DesktopShortcut.EnsureCreated();
         new MainWindow().Show();
     }
+
+    protected override async void OnExit(ExitEventArgs e)
+    {
+        try
+        {
+            if (Services is not null)
+                await Services.DisposeAsync();
+        }
+        catch
+        {
+            // Core shutdown is best-effort; do not block the Windows app from exiting.
+        }
+
+        base.OnExit(e);
+    }
 }
