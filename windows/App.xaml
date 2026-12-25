@@ -1,7 +1,7 @@
 <Application x:Class="Sulfat.Windows.App"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- StartupUri="MainWindow.xaml">
+>
  <Application.Resources>
   <Color x:Key="BgColor">#0B0E14</Color>
   <Color x:Key="PanelColor">#141824</Color>
