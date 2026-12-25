@@ -12,6 +12,8 @@ The desktop shell includes a local subscription source manager:
 - import VLESS, VMess, Trojan, Shadowsocks, Hysteria2 and TUIC URI links;
 - replace profiles belonging to a source only after its response has been downloaded and parsed successfully;
 - browse imported server profiles, select one as the active profile, and show that selection on the dashboard;
+- use a custom Sulfat application icon in Explorer, the taskbar and the window;
+- create a `Sulfat.lnk` desktop shortcut automatically on first launch (without overwriting an existing shortcut).
 - retain previously imported profiles when a source update fails;
 - persist sources and imported profile records in `%LOCALAPPDATA%\\Sulfat\\data.json`.
 
@@ -31,7 +33,7 @@ This is not yet a functional VPN client. In particular:
 Requires the .NET 8 SDK on Windows:
 
 ```powershell
-dotnet restore .\\Sulfat.Windows.csproj
+powershell -ExecutionPolicy Bypass -File .\\Assets\\Prepare-Icon.ps1\ndotnet restore .\\Sulfat.Windows.csproj
 dotnet publish .\\Sulfat.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\\publish
 ```
 
