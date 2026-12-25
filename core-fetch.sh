@@ -48,7 +48,7 @@ if [ "$SULFAT_PACKAGE_ARCH" = x86_64 ]; then
   tar -xzf "$CORE_STAGE/core.tar.gz" -C "$CORE_STAGE/root"
   CORE_BIN=$(find "$CORE_STAGE/root" -type f -name hiddify-core | head -n 1)
   [ -n "$CORE_BIN" ] || { echo "Sulfat Core mirror contains no hiddify-core binary." >&2; exit 1; }
-  cp "$CORE_BIN" "$CORE_STAGE/hiddify-core"
+  mv "$CORE_BIN" "$CORE_STAGE/hiddify-core"
   chmod 0755 "$CORE_STAGE/hiddify-core"
   rm -rf "$MIRROR_DIR" "$CORE_STAGE/core.tar.gz" "$CORE_STAGE/root"
   echo "Staged the pinned Sulfat x86_64 Core mirror (SHA-256 verified)."
