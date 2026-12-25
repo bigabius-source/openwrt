@@ -45,6 +45,8 @@ jobs:
           }
           New-Item -ItemType Directory -Force -Path $extract | Out-Null
           tar -xzf $archive -C $extract
+          # Preserve any versioned data/resource directories shipped with the official runtime.
+          Copy-Item -Path (Join-Path $extract "*") -Destination "publish" -Recurse -Force
           $files = Get-ChildItem -Path $extract -Recurse -File
           foreach ($required in @("hiddify-core.dll", "libcronet.dll", "HiddifyAdmin.exe")) {
             $match = $files | Where-Object { $_.Name -ieq $required } | Select-Object -First 1
