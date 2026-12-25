@@ -12,9 +12,9 @@ Sulfat Router uses the official Hiddify Core as its proxy engine. The currently 
 - Sulfat split-mirror branch: `core-mirror-v6.2.1`
 - License text included in this repository: [LICENSE-HIDDIFY-CORE-GPL-3.0.txt](../licenses/LICENSE-HIDDIFY-CORE-GPL-3.0.txt)
 
-The installer downloads the split archive from the Sulfat-owned branch through raw GitHub, with jsDelivr as a fallback. It verifies the manifest version, pinned SHA-256 checksum, archive structure and executable version before replacing the active runtime. The mirror workflow also publishes the complete binary archive, its split download parts, the matching upstream source archive, license text, manifest and checksums as assets of the Sulfat mirror release.
+On x86_64, the installer downloads the split archive from the Sulfat-owned branch through raw GitHub, with jsDelivr as a fallback. It verifies the manifest version, pinned SHA-256 checksum, archive structure and executable version. On other OpenWrt package architectures, it selects the matching `.apk` or `.ipk` asset from the exact upstream v6.2.1 release and verifies the SHA-256 digest published in GitHub release metadata before extracting the binary into the temporary runtime. The Core package itself is not installed onto the router's flash. The mirror workflow publishes the x86_64 binary archive, its split download parts, the matching upstream source archive, license text, manifest and checksums as assets of the Sulfat mirror release.
 
-Normal installation, panel updates and boot recovery use Sulfat-controlled sources and do not contact Hiddify. The optional maintainer workflow contacts upstream only when deliberately rebuilding the mirror.
+On x86_64, normal installation, panel updates and boot recovery use Sulfat-controlled sources and do not contact Hiddify. On other architectures, installation contacts the pinned Hiddify Core release to obtain its architecture-specific package; it does not follow a moving `latest` tag. Panel updates and boot recovery continue to use Sulfat-controlled sources.
 
 ## Embedded Psiphon dependency
 
