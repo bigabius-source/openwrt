@@ -83,6 +83,7 @@ disable_router() {
 }
 
 if [ "$action" = disable ]; then
+  if [ "${SULFAT_FAILOVER_TRANSITION:-0}" != 1 ] && [ -x "$APP/router-supervisor.sh" ]; then APP="$APP" sh "$APP/router-supervisor.sh" stop >/dev/null 2>&1 || true; fi
   if [ "${SULFAT_FAILOVER_TRANSITION:-0}" != 1 ] && [ -x "$APP/psiphon-failover.sh" ]; then
     APP="$APP" sh "$APP/psiphon-failover.sh" stop >/dev/null 2>&1 || true
   fi
@@ -354,4 +355,5 @@ if [ -x "$APP/psiphon-failover.sh" ] && jq -e '.["sulfat-psiphon-mode"]=="auto"'
   }
   APP="$APP" sh "$APP/psiphon-failover.sh" start >> "$APP/psiphon-failover.log" 2>&1 || true
 fi
+if [ -x "$APP/router-supervisor.sh" ]; then APP="$APP" sh "$APP/router-supervisor.sh" start >> "$APP/router-supervisor.log" 2>&1 || true; fi
 echo '{"ok":true,"router_mode":true,"message":"Прозрачная маршрутизация включена и будет восстановлена после перезагрузки."}'
