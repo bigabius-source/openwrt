@@ -7,12 +7,23 @@ A new, standalone Windows client. This project is implemented independently and 
 The desktop shell includes a local subscription source manager:
 - add a source with a display name and HTTP(S) URL;
 - validate URL format and reject duplicate source URLs;
-- list saved sources and delete a selected source with confirmation;
-- persist changes in `%LOCALAPPDATA%\\Sulfat\\data.json`.
+- download subscription content over HTTP(S), with a 30-second timeout and a 5 MiB response limit;
+- decode common Base64 subscription payloads;
+- import VLESS, VMess, Trojan, Shadowsocks, Hysteria2 and TUIC URI links;
+- replace profiles belonging to a source only after its response has been downloaded and parsed successfully;
+- retain previously imported profiles when a source update fails;
+- persist sources and imported profile records in `%LOCALAPPDATA%\\Sulfat\\data.json`.
 
-Writes use a temporary file and replace the previous data file only after the new content is flushed. If saving a change fails, the in-memory operation is rolled back.
+A refresh of all sources reports per-source errors. Changes are saved atomically; if saving fails, the in-memory profile list and source metadata are rolled back.
 
-This stage stores subscription source URLs only. It does not download subscription contents, parse server profiles, start a VPN core, configure DNS, or change Windows routing. The Connect action remains unavailable until those components are implemented and tested.
+## Not implemented yet
+
+This is not yet a functional VPN client. In particular:
+- imported profiles are metadata plus their original connection URI; protocol-specific configuration generation is not implemented;
+- VMess JSON links and common URI subscription formats are supported, but provider-specific formats and legacy Shadowsocks encodings may be skipped;
+- no core binary is bundled or launched;
+- no VPN tunnel, DNS integration, Windows service, firewall changes, or traffic routing is implemented;
+- the Connect action remains unavailable until the core lifecycle and routing components are implemented and tested.
 
 ## Build
 
