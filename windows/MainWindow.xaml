@@ -48,7 +48,7 @@
       <TextBlock Text="Готовы подключиться?" FontSize="24" FontWeight="SemiBold" Margin="0,12,0,5"/>
       <TextBlock Text="Добавьте подписку и выберите сервер, чтобы начать работу." Foreground="{StaticResource Muted}" FontSize="12"/>
      </StackPanel>
-     <Button Grid.Column="1" Content="Подключить" Width="142" Height="44" Background="{StaticResource Accent}" Foreground="#171326" FontWeight="SemiBold" VerticalAlignment="Center" Click="Connect_Click"/>
+     <Button Grid.Column="1" x:Name="ConnectButton" Content="Подключить" Width="142" Height="44" Background="{StaticResource Accent}" Foreground="#171326" FontWeight="SemiBold" VerticalAlignment="Center" Click="Connect_Click"/>
     </Grid>
    </Border>
    <Grid Grid.Row="2">
